@@ -112,6 +112,9 @@ def addNoISAOptions(parser):
                       help="Specify the physical memory size (single memory)")
     parser.add_option("--enable-dram-powerdown", action="store_true",
                        help="Enable low-power states in DRAMCtrl")
+    parser.add_option("--ramulator-config", type="string",
+                      dest="ramulator_config",
+                      help="Specify the Ramulator configuration file")
 
 
     parser.add_option("--memchecker", action="store_true")

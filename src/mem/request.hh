@@ -797,8 +797,12 @@ class Request
     ContextID
     contextId() const
     {
-        assert(privateFlags.isSet(VALID_CONTEXT_ID));
-        return _contextId;
+        if (privateFlags.isSet(VALID_CONTEXT_ID))
+        {
+            return _contextId;
+        }
+        else
+        return 0;
     }
 
     uint32_t
