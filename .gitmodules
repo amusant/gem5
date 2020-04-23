@@ -1,3 +1,6 @@
 [submodule "ext/ramulator/Ramulator"]
 	path = ext/ramulator/Ramulator
 	url = https://gite.lirmm.fr/qhuppert/ramulator
+[submodule "simpoint"]
+	path = simpoint
+	url = https://gite.lirmm.fr/qhuppert/simpoint
