@@ -291,7 +291,7 @@ global_vars.AddVariables(
     ('LDFLAGS_EXTRA', 'Extra linker flags', ''),
     ('PYTHON_CONFIG', 'Python config binary to use',
      [ 'python2.7-config', 'python-config' ]),
-    ('PROTOC', 'protoc tool', environ.get('PROTOC', 'protoc')),
+    ('PROTOC', 'protoc tool', environ.get('PROTOC', 'protoc_null')),
     ('BATCH', 'Use batch pool for build and tests', False),
     ('BATCH_CMD', 'Batch pool submission command name', 'qdo'),
     ('M5_BUILD_CACHE', 'Cache built objects in this directory', False),
