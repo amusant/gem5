@@ -8,7 +8,22 @@ To install gem5, please follow these steps:
 
 	If you don't have the rights, please contact maintainers.
 
-2) Compile the project using Scons.
+
+2) Check the gcc version.
+
+	In order to compile Ramulator, gcc 7 is needed at least.
+	You can check gcc version using the following command:
+
+	gcc --version
+
+	If you want to compile on jaguar, please check the gcc version.
+	By default the version 4 is used. For switching to version 7,
+	you can use the next command:
+
+	scl enable devtoolset-7 bash
+
+
+3) Compile the project using Scons.
 
 	For ARM architecture:
 	scons ./build/ARM/gem5.opt
@@ -22,7 +37,7 @@ To install gem5, please follow these steps:
 	http://learning.gem5.org/book/part1/building.html 
 
 
-3) Usual errors:
+5) Usual errors:
 
 	- If you already clone gem5 and you didn't include the submodules,
 		run the following command:
