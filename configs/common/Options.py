@@ -118,6 +118,7 @@ def addNoISAOptions(parser):
 
 
     parser.add_option("--memchecker", action="store_true")
+    parser.add_option("--membus-lat", type="int", default=4)
 
     # Cache Options
     parser.add_option("--external-memory-system", type="string",
