@@ -1,6 +1,6 @@
 [submodule "ext/ramulator/Ramulator"]
 	path = ext/ramulator/Ramulator
-	url = https://gite.lirmm.fr/gem5/ramulator.git
+	url = https://gite.lirmm.fr/archi-sec/ramulator.git
 [submodule "simpoint"]
 	path = simpoint
-	url = https://gite.lirmm.fr/gem5/simpoint.git
+	url = https://gite.lirmm.fr/archi-sec/simpoint.git
