@@ -11,8 +11,9 @@ foo@bar:~$ git clone --recursive https://gite.lirmm.fr/archi-sec/gem5.git
 - SCons
 - Python 2.7.1 or superior
 
-3. Compile gem5 + ramulator. Example using 16 threads:
+3. Change directory and compile gem5 + ramulator. Example using 16 threads:
 ```console
+foo@bar:~$ cd gem5
 foo@bar:~$ scons ./build/ARM/gem5.opt -j16
  ```
 >scons: Reading SConscript files ...  
