@@ -1,5 +1,5 @@
-# ARCHI-SEC Installation Guidelines
-
+ARCHI-SEC Installation Guidelines
+=================================
 1 Clone loacally [gem5](https://github.com/gem5/gem5), [ramulator](https://github.com/CMU-SAFARI/ramulator) (main memory simulator), and [simpoint](https://cseweb.ucsd.edu/~calder/simpoint/index.htm) (a methodology to pick representative samples to guide simulation)
 ```console
 foo@bar:~$ git clone --recursive https://gite.lirmm.fr/archi-sec/gem5.git
