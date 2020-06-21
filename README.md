@@ -19,7 +19,7 @@ foo@bar:~$ scons ./build/ARM/gem5.opt -j16
 >...  
 >scons: **done building targets**.
 
-4. Test the installation by simulating *Hello World* binary onto a 64-bit High-Performance In-order (HPI) arm-based CPU with :
+4. Test the installation by running a *Hello World* binary onto a 64-bit High-Performance In-order (HPI) arm-based CPU with L1 instruction and data caches, and DDR4 main memory:
 ```console
 foo@bar:~$ build/ARM/gem5.opt configs/example/se.py --cpu-type=HPI --caches --mem-type=Ramulator --ramulator-config=ext/ramulator/Ramulator/configs/DDR4-config.cfg --cmd=tests/test-progs/hello/bin/arm64/hello
  ```
@@ -55,27 +55,18 @@ foo@bar:~$ build/ARM/gem5.opt configs/example/se.py --cpu-type=HPI --caches --me
 >**Hello world!**  
 >Exiting @ tick 17850000 because exiting with last active thread context  
 
-![Alt text](https://g.gravizo.com/source/custom_mark10?https%3A%2F%2Fgite.lirmm.fr%2Farchi-sec%2Fgem5%2F-%2Fblob%2Farchi-sec%2FREADME.md)
-<details> 
-<summary></summary>
-custom_mark10
-  digraph G {
-    size ="4,4";
-    main [shape=box];
-    main -> parse [weight=8];
-    parse -> execute;
-    main -> init [style=dotted];
-    main -> cleanup;
-    execute -> { make_string; printf};
-    init -> make_string;
-    edge [color=red];
-    main -> printf [style=bold,label="100 times"];
-    make_string [label="make a string"];
-    node [shape=box,style=filled,color=".7 .3 1.0"];
-    execute -> compare;
-  }
-custom_mark10
-</details>
+5. Check the simulation results (i.e., *stats.txt*) and the simulated architecture (i.e., *config.dot*) in the *m5out* directory:
+
+First lines of *stats.txt*:
+```console
+---------- Begin Simulation Statistics ----------  
+final_tick                                   17850000                       # Number of ticks from beginning of simulation (restored from checkpoints and never reset)  
+host_inst_rate                                  70762                       # Simulator instruction rate (inst/s)  
+host_mem_usage                                 880168                       # Number of bytes of host memory used  
+...
+ ```
+ Visualization of *config.dot*:
+![alt text](./misc/figs/example-arch.png)
 
 # gem5 README
 
