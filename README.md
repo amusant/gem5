@@ -33,7 +33,7 @@ scons: done building targets.
 foo@bar:~$ build/ARM/gem5.opt configs/example/se.py --cpu-type=HPI --caches --mem-type=Ramulator --ramulator-config=ext/ramulator/Ramulator/configs/DDR4-config.cfg --cmd=tests/test-progs/hello/bin/arm64/hello
 
 gem5 Simulator System.  http://gem5.org  
-gem5 is copyrighted software; use the --copyright option for details.  
+gem5 is copyrighted software, use the --copyright option for details.  
 
 gem5 compiled Jun 21 2020 12:09:12  
 gem5 started Jun 21 2020 12:42:48  
