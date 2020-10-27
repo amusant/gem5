@@ -1,0 +1,5 @@
+*.log
+*.o
+.vscode
+*.bin
+*.elf
