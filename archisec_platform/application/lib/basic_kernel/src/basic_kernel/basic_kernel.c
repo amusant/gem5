@@ -1,53 +1,13 @@
 #include "basic_kernel.h"
+#include "aarch64_kernel_macro.h"
 #include <stdlib.h>
 #include <memory.h>
 #include <stdarg.h>
-#include <arm_neon.h>
-#include "aarch64_kernel_macro.h"
 
-//*************************************
-//Memsection
-//*************************************
-bMem_section_t bMem_section_init(char* start,char* end){
-	bMem_section_t temp={.addr=start,.size=(end-start),.virt_addr=BAD_ADDR};
-	return temp;
-}
-#define COPY_BLOCK_TYPE uint64x2x4_t
-void bMem_section_copy(bMem_section_t* dest,const bMem_section_t* src){
-	size_t o=0;
-	for(;((o+sizeof(COPY_BLOCK_TYPE))<dest->size && (o+sizeof(COPY_BLOCK_TYPE))<src->size);o+=sizeof(COPY_BLOCK_TYPE)){
-		*((COPY_BLOCK_TYPE*)&(dest->addr[o]))=*((COPY_BLOCK_TYPE*)&src->addr[o]);
-	}
-	for(;((o<dest->size) && (o<src->size));o++){
-		dest->addr[o]=src->addr[o];
-	}
-}
-
-void bMem_section_set(bMem_section_t* sec,char c){
-	size_t o=0;size_t big;
-	char* big_ptr=(char*)&big;
-	big_ptr[0]=c;big_ptr[1]=c;big_ptr[2]=c;big_ptr[3]=c;big_ptr[4]=c;big_ptr[5]=c;big_ptr[6]=c;big_ptr[7]=c;
-	for(;o<sec->size;o+=sizeof(size_t)){
-		*((size_t*)&(sec->addr[o]))=big;
-	}
-	if(o!=sec->size) o-=sizeof(size_t);
-	for(;o<sec->size;o++){
-		sec->addr[o]=c;
-	}
-}
-
-void bMem_section_info(bMem_section_t* sec){
-	dbg_printf("section @%llx:\n",sec);
-	dbg_printf("\taddr=%llx\n",sec->addr);
-	dbg_printf("\tsize=%llx\n",sec->size);
-	dbg_printf("\tvirt_addr=%llx\n",sec->virt_addr);
-	dbg_printf("\tphys[%llx:%llx]\n",sec->addr,sec->addr+sec->size);
-	dbg_printf("\tvirt[%llx:%llx]\n",sec->virt_addr,sec->virt_addr+sec->size);
-}
 //********************************
 //TOOLS
 //********************************
-extern char _skernel_ro,_ekernel_ro,_skernel_rw ,_ekernel_rw;
+
 
 //BASIC KERNEL STRUCTURE
 bKernel_t* bKernel_init(void* addr){
@@ -60,29 +20,25 @@ bKernel_t* bKernel_init(void* addr){
 	this_k->th_head=BAD_ADDR;
 	this_k->alloc_head = BAD_ADDR;
 	this_k->kernel_alloc_head = BAD_ADDR;
-	this_k->unreserved_ram.addr = this_k->this_addr + this_k->kernel_space ;
+	this_k->unreserved_ram.addr.ptr = this_k->this_addr + this_k->kernel_space ;
 	this_k->this_addr = addr;
 	//this_k->dbg_buffer[KERNEL_DBG_BUFFER_SIZE-1];
 	this_k->cpu_count = 0;
 	this_k->cpu_initied = 0;
 	this_k->thread_count = 0;
 	//
-	this_k->kernel_ro.addr=&_skernel_ro;
-	this_k->kernel_ro.size=&_ekernel_ro-&_skernel_ro;
-	this_k->kernel_rw.addr=&_skernel_rw;
-	this_k->kernel_rw.size=&_ekernel_rw-&_skernel_rw;
 	INIT_EVENT_f(this_k->kernel_initied,1);
 
 	//bAlloc_init_table(this_k->kernel_alloc_head, KERNEL_RESERVED_SPACE);
 	return this_k;
 }
 void bKernel_init_ram(bKernel_t* ker,char* addr,size_t s,char* virt){
-	ker->unreserved_ram.addr=addr;
+	ker->unreserved_ram.addr.ptr=addr;
 	ker->unreserved_ram.size=s;
-	ker->unreserved_ram.virt_addr=virt;
-	ker->unused_ram.addr=addr;
+	ker->unreserved_ram.virt_addr.ptr=virt;
+	ker->unused_ram.addr.ptr=addr;
 	ker->unused_ram.size=s;
-	ker->unused_ram.virt_addr=virt;
+	ker->unused_ram.virt_addr.ptr=virt;
 }
 bMem_section_t bKernel_ram_alloc(bKernel_t* ker,size_t s){
 	bMem_section_t out;
@@ -93,14 +49,14 @@ bMem_section_t bKernel_ram_alloc(bKernel_t* ker,size_t s){
 		out.addr=ker->unused_ram.addr;
 		out.size=s;
 		out.virt_addr=ker->unused_ram.virt_addr;
-		ker->unused_ram.addr+=s;
+		ker->unused_ram.addr.ptr+=s;
 		ker->unused_ram.size-=s;
-		ker->unused_ram.virt_addr+=s;
+		ker->unused_ram.virt_addr.ptr+=s;
 	}
 	else{
-		out.addr=BAD_ADDR;
+		out.addr.ptr=BAD_ADDR;
 		out.size=0;
-		out.virt_addr=BAD_ADDR;
+		out.virt_addr.ptr=BAD_ADDR;
 	}
 	return out;
 }

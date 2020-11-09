@@ -1,5 +1,4 @@
 
-#include "basic_kernel.h"
 #include "basic_device.h"
 
 void bKernel_init_alloc_table(bKernel_t* ker, size_t s);
@@ -18,3 +17,7 @@ char* bKernel_map_section(bKernel_t* ker, bPT_entry_t data,bMem_section_t* secti
 void bKernel_init_alloc_table(bKernel_t* ker, size_t s);
 void* bKernel_alloc(bKernel_t* ker, size_t s);
 void* bKernel_free(bKernel_t * ker, void* addr);
+
+
+//DTB/DEVICE WRAPPER
+void bKernel_dtb_extract(bKernel_t* ker);

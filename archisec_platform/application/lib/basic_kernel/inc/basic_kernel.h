@@ -1,17 +1,11 @@
 #include "basic_kernel_def.h"
+
+#include "basic_list.h"
 #include "aarch64_tools.h"
 #include "basic_thread.h"
-
 //bKernel
 //basic kernel
-typedef struct bMem_section_S {
-	char* addr;
-	size_t size;
-	char* virt_addr;
-} bMem_section_t;
-void bMem_section_copy(bMem_section_t* dest, const bMem_section_t* src);
-bMem_section_t bMem_section_init(char* start,char* end);
-void bMem_section_info(bMem_section_t* sec);
+
 
 typedef struct bKernel_S {
 	char* this_addr;
@@ -28,21 +22,17 @@ typedef struct bKernel_S {
 
 
 	//executable structure
-	bMem_section_t text_rodata;
-	bMem_section_t bss_data;
-	bMem_section_t bss_data_bootmem;
+	bMem_section_t exec_rw_section;//read write section
+	bMem_section_t exec_ro_section;//read only section
 
-	bMem_section_t kernel_ro;//text+rodata
-	bMem_section_t kernel_rw;//bss+data
-	bMem_section_t kernel_rw_bootmem;
-
-	bMem_section_t exec_rw_section;
-	bMem_section_t exec_ro_section;
 	
 	bMem_section_t bootmem;//boot mem
 	bMem_section_t devmem;//Devices
 	bMem_section_t ram;//RAM
 	bMem_section_t dtb;
+
+	bList_t* uart_list;
+	
 
 	int cpu_count;
 

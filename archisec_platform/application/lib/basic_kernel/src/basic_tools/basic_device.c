@@ -1,6 +1,7 @@
 #include <libfdt.h>
-#include "basic_kernel.h"
+
 #include <strings.h>
+#include "basic_device.h"
 
 void bDTB_property_dbg_info(void* dft,int property,int depth){
 
@@ -77,7 +78,7 @@ bMem_section_t bDTB_get_ram(void* dft){
                 if(strcmp(&prop->data[0],"memory")==0){
                     prop=fdt_get_property(dft, node,"reg", &len);
                     if(len>0){
-                        out.addr=fdt64_to_cpu(((fdt64_t*)prop->data)[0]);
+                        out.addr.ptr=fdt64_to_cpu(((fdt64_t*)prop->data)[0]);
                         out.size=fdt64_to_cpu(((fdt64_t*)prop->data)[1]);
                         return out;
                     }
@@ -117,10 +118,10 @@ void bDTB_get_device_bound_sub(void* dft,int parent,size_t* start,size_t* end){
 }
 bMem_section_t bDTB_get_device_bound(void* dft){
     size_t start=BAD_ADDR,end=BAD_ADDR;
-    bMem_section_t out={.addr=BAD_ADDR,.size=BAD_ADDR,.virt_addr=BAD_ADDR};
+    bMem_section_t out={.addr=BAD_ADDR_ULL,.size=BAD_ADDR_ULL,.virt_addr=BAD_ADDR_ULL};
     bDTB_get_device_bound_sub(dft,0,&start,&end);
 
-    out.addr=(char*)start;
+    out.addr.ptr=(char*)start;
     out.size=end-start;
     return out;
 }
@@ -151,6 +152,49 @@ void bDTB_dbg_info_subnode(void* dft,int parent,int depth){
     }
     for(int i=0;i<depth-1;i++)bKernel_printf(ker, "|\t"); 
     bKernel_printf(ker,"|_\n"); 
+}
+
+void bDTB_extract_device_sub(bList_t* list,void* dft,int parent,const char* device_type,const char* compatible,const char* device_name){
+    int node,len;
+    fdt_for_each_subnode(node, dft, parent)	{
+        if(fdt_first_subnode(dft,node)>0){
+            bDTB_extract_device_sub(list,dft,node,device_type,compatible,device_name);
+        }
+        struct fdt_property* prop_reg=fdt_get_property(dft, node,"reg", &len);
+        if(len>0){//if a device don't have reg it is node adressable
+            if(device_type!=NULL){
+                struct fdt_property* prop=fdt_get_property(dft, node,"device_type", &len);
+                if(len>0)
+                    if(strcmp(prop->data,device_type)!=0)continue;
+            }
+            if(compatible!=NULL){
+                struct fdt_property* prop=fdt_get_property(dft, node,"compatible", &len);
+                if(len)
+                    if(strstr(prop->data,compatible)==NULL)continue;
+            }
+            if(device_name!=NULL){
+                char* name=fdt_get_name(dft,node,&len);
+                if(len>0)
+                    if(strstr(name,device_name)==NULL)continue;
+            }
+            
+
+            if(prop_reg->len%16!=0)continue;
+            //only node with suitable device_type
+            bDevice_t* device=bList_push(list,sizeof(bDevice_t));
+            device->paddr=(void*)fdt64_to_cpu(((size_t*)(prop_reg->data))[0]);
+            device->vaddr=BAD_ADDR;
+            device->range=fdt64_to_cpu(((size_t*)(prop_reg->data))[1]);
+            device->dft_node_offset=node;
+        }
+        }
+
+}
+
+bList_t* bDTB_extract_device(void* dft,const char* device_type, const char* compatible,const char * device_name){
+    bList_t* list=bList_init(bKernel_reserve,KERNEL_TPIDR(),bKernel_unreserve,KERNEL_TPIDR());
+    bDTB_extract_device_sub(list,dft,0,device_type,compatible,device_name);
+    return list;
 }
 
 

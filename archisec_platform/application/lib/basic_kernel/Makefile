@@ -25,7 +25,7 @@ RANLIB      = $(CROSS_COMPILE)-ranlib$(SUFFIX)
 
 LIB_DIR		 = $(CROSS_COMPILE)/lib
 CP			 = cp
-
+MKDIR 		 = mkdir
 
 COMMON_DEFINE= 
 #DUART0_BASE=0x1c090000 -DUART1_BASE=0x1c0a0000 \
@@ -53,8 +53,7 @@ BOOT_FLAGS = -DENABLE_MMU
 
 
 INCLUDE_DIR=inc
-SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*.c)
-OBJ_LIST=$(patsubst %.c,%.o,$(addprefix obj/,$(notdir $(SRC_LIST_C))))
+
 
 OBJ_LD_LIST= $(OBJ_LIST)
 
@@ -65,7 +64,7 @@ COMMON_DEP =Makefile $(wildcard $(addsuffix /*,$(INCLUDE_DIR)))
 #****************************************************************
 INCLUDE_DIR=inc include src/libfdt $(addsuffix /include,$(LIB_DIR))
 SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*.c)
-OBJ_LIST=$(patsubst %.c,%.o,$(addprefix obj/,$(notdir $(SRC_LIST_C))))
+OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(SRC_LIST_C)))
 LIB_DIR= $(wildcard ../../lib/*)
 LIB_LIST=$(addsuffix .a,$(addprefix lib/,$(LIBS)))
 OBJ_LD_LIST= $(OBJ_LIST)
@@ -111,14 +110,16 @@ bin/%.a: $(OBJ_LIST) $(COMMON_DEP)
 	$(CP) $@ $(addprefix lib,$(notdir $@))
 		   
 		
-obj/%.o: src/boot/%.c $(COMMON_DEP)
-	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
-obj/%.o: src/basic_kernel/%.c $(COMMON_DEP)
-	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
-obj/%.o: src/libfdt/%.c $(COMMON_DEP)
-	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
 obj/%.o: src/%.c $(COMMON_DEP)
+	$(MKDIR) -p $(dir $@)
 	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
+
+#obj/%.o: src/basic_kernel/%.c $(COMMON_DEP)
+#	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
+#obj/%.o: src/libfdt/%.c $(COMMON_DEP)
+#	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
+#obj/%.o: src/%.c $(COMMON_DEP)
+#	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
 
 
 

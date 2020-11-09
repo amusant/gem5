@@ -27,6 +27,7 @@ OBJDUMP      = $(CROSS_COMPILE)-objdump$(SUFFIX)
 RANLIB      = $(CROSS_COMPILE)-ranlib$(SUFFIX)
 LIB_DIR		 = $(CROSS_COMPILE)/lib
 RM = rm
+MKDIR= mkdir
 PWD=$(shell pwd)
 GEM5 = build/ARM/gem5.opt
 GEM5_DBG_CL:=$(GEM5_PATH)/$(GEM5)
@@ -62,7 +63,7 @@ BOOT_FLAGS =
 #****************************************************************
 INCLUDE_DIR=inc include $(addsuffix /include,$(LIB_DIR))
 SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*.c)
-OBJ_LIST=$(patsubst %.c,%.o,$(addprefix obj/,$(notdir $(SRC_LIST_C)))) obj/boot.o
+OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(SRC_LIST_C))) obj/boot.o
 LIBS = basic_kernel/aarch64_basic_kernel
 LIB_DIR= $(wildcard ../../lib/*)
 LIB_LIST=$(addsuffix .a,$(addprefix lib/,$(LIBS)))
@@ -153,6 +154,7 @@ obj/%.o: boot/%.S $(COMMON_DEP)
 obj/%.o: boot/%.c $(COMMON_DEP)
 	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
 obj/%.o: src/%.c $(COMMON_DEP)
+	$(MKDIR) -p $(dir $@)
 	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
 
 

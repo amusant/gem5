@@ -6,6 +6,7 @@
 	#include "aarch64_tools.h"
 #endif
 #include "aarch64_kernel_def.h"
+#include "basic_section.h"
 
 #define str1(x) #x
 #define str(x) str1(x)
@@ -74,8 +75,9 @@ union bPT_entry_u {
 typedef union bPT_entry_u bPT_entry_t;
 
 
-#define ILLEGAL_TABLE_ENTRY (bPT_entry_t){.entry={.entry_desc=0}};
-#define DEFAULT_TABLE_ENTRY (bPT_entry_t){.raw=0LL};
+#define ILLEGAL_TABLE_ENTRY (bPT_entry_t){.entry={.entry_desc=0}}//don't use as default entry value
+#define DEFAULT_TABLE_ENTRY (bPT_entry_t){.raw=0LL}//use as default entry value (also an illegal entry)
+
 #define MAX_TABLE_SIZE_PER_LEVEL sizeof(long long)*512//9bit (4kB block)
 #define DEFAULT_TCR_CONF_0 (TCR_IPS_48|TCR_TG0_4KB|TCR_SH0_OUT |TCR_ORGN0_WT_R |TCR_IRGN0_WT_R |(0x10 & TCR_T0SZ_MASK))
 #define DEFAULT_TCR_CONF ((DEFAULT_TCR_CONF_0) | TCR_TTBR1(DEFAULT_TCR_CONF_0))
@@ -91,7 +93,7 @@ struct bPT_info_S {
   size_t max_table_size;//max size for the table structure
   size_t TCR_conf;
   unsigned int TTBR;//TTBR0=1 TTBR1=2 VTTBR=0 
-  bPT_entry_t default_entry;
+  bPT_entry_t default_entry;//this has to contain an illegal descriptor
   bPT_table_t* table_list;//first table isn't in the list
   size_t table_list_len;//
   EL_t EL;
@@ -105,10 +107,11 @@ typedef struct bPT_header_S {
 typedef struct bPT_page_info_S{
   int last_level;
   bPT_entry_t* lvl[4];//entry for each tab
-  size_t virt_adrr;
-  size_t page_start;
+  size_t virt_addr;
+  size_t page_start;//physical address
   size_t page_size;
 } bPT_page_info_t;
+
 typedef struct bPT_granules_info_S{
   size_t block_entry_size;//size in Bytes
   size_t block_entry_short;//size in granular page (as a number of pages)
@@ -119,6 +122,7 @@ typedef struct bPT_granules_info_S{
   size_t granules_size;//size of a granular page (minimum size)
   size_t granules_mask;//mask to extract the offset in a granular page
   int intermediate_size;//size of intermediate address space in bit (48bit)
+  int max_lvl;//last level for the current granularity setting
 }bPT_granules_info_t;
 
 
@@ -128,7 +132,7 @@ char* bPT_new_page(bPT_head_t*head, bPT_entry_t data, size_t size);
 bPT_page_info_t bPT_get_page(bPT_head_t*head,void* addr);//head is BAD_ADDR use the CURR_TTBR
 bPT_page_info_t bPT_map_page(bPT_head_t*head,bPT_entry_t data,int lvl,void* phys_addr);
 void bPT_mmu(bPT_head_t* head);//only set TTBR 
- 
-
-
+void bPT_head_dbg_info(bPT_head_t * head,int explore);
+bPT_page_info_t bPT_map_section(bPT_head_t* head,bMem_section_t* section,bPT_entry_t*entry,int as_one_block);
+void bPT_dbg_page_info(bPT_page_info_t* page_info);
 #endif

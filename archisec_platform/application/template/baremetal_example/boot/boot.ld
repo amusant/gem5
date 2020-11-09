@@ -7,7 +7,7 @@ MEMORY
 
 SECTIONS
 {
-
+	_bootmem_start = .;
 	.boot . :ALIGN(4K) { 
 		_sro_sections = .;
 		_sboot = .;
@@ -62,5 +62,5 @@ SECTIONS
 		_ebss = .;
 	}>bootmem  
 	_erw_sections = ALIGN(4K);
-	end = .;
+	_bootmem_end = .;
 }

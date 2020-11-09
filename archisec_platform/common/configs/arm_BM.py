@@ -33,7 +33,7 @@ class Cache_Config:
     L1D=L1_DCache#L1_DCache#ex5_big.L1D
     L2=L2Cache#L2Cache#ex5_big.L2
 #DerivO3CPU(),TimingSimpleCPU(),MinorCPU()]
-CPU_Config=DerivO3CPU
+CPU_Config=TimingSimpleCPU
 class WalkCache(Cache_Config.WalkCache):
     tag_latency = 4
     data_latency = 4
@@ -376,7 +376,10 @@ def main():
     args = parser.parse_args()
     print("bin ="+str(args.bin))
     #system = ArmSystem()
-    system = LinuxArmSystem(atags_addr=0x90000000)
+    try:
+        system = LinuxArmSystem(atags_addr=0x90000000)
+    except :
+        system = ArmSystem()
     #system = System()
 
     system.clk_domain = SrcClockDomain()
@@ -524,12 +527,17 @@ def main():
 
     if(args.full_system):
         try:
-            system.workload=ArmFsWorkload(atags_addr=0,object_file=args.bin,load_addr_offset=0)
+            system.generateDtb(m5.options.outdir, 'system.dtb')
+        except: 
+            system.generateDtb(m5.options.outdir+'/system.dtb')
+
+        try:
+            system.workload=ArmFsLinux(atags_addr=0x90000000,object_file=args.bin,load_addr_offset=0,dtb_filename=m5.options.outdir+'/system.dtb')
         except:
             system.reset_addr=0
             system.kernel=args.bin
-        print("top")
-        system.generateDtb(m5.options.outdir, 'system.dtb')
+        print(m5.options.outdir+'/system.dtb')
+ 
         for cpu in system.cpus:
             cpu.createThreads()  
             cpu.isa[0].pmu = ArmPMU(interrupt=ArmPPI(num=0))
