@@ -1,3 +1,4 @@
+#pragma once
 #include <stddef.h>
 #include "basic_kernel_def.h"
 typedef struct bList_elem_S bList_elem_t;
@@ -15,7 +16,7 @@ typedef void* (*bList_allocator_t)(void* params,size_t size);
 
 //void* address
 //void* params
-typedef void (*bList_deallocator_t)(void* params,void* ptr);
+typedef void* (*bList_deallocator_t)(void* params,void* ptr);
 
 typedef struct bList_S{
     bList_elem_t* head;
@@ -50,7 +51,7 @@ void bList_remove(bList_t* list,void* data_ptr);
 void bList_remove_i(bList_t* list,int index);
 
 void* bList_push(bList_t* list,size_t s);
-#define bList_push_o(list,OBJ) {void* tmp=bList_push(list,sizeof(OBJ)); *tmp=OBJ;}
+#define bList_push_o(list,OBJ) {__typeof__(OBJ)* tmp=bList_push(list,sizeof(OBJ)); *tmp=OBJ;}
 void* bList_pop(bList_t* list, size_t* size_p);
 #define bList_pop_o(list,OBJ) {}
 

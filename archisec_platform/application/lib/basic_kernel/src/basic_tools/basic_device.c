@@ -1,7 +1,15 @@
 #include <libfdt.h>
-
 #include <strings.h>
-#include "basic_device.h"
+#include "aarch64_kernel_macro.h"
+#include "kernel_wrapper.h"
+
+bMem_section_t bDTB_get_section(void* dft){
+    bMem_section_t section;
+    section.addr.ptr=dft;
+    section.virt_addr.ptr=dft;
+    section.size=fdt_get_header(dft,totalsize);
+}
+
 
 void bDTB_property_dbg_info(void* dft,int property,int depth){
 
@@ -192,13 +200,52 @@ void bDTB_extract_device_sub(bList_t* list,void* dft,int parent,const char* devi
 }
 
 bList_t* bDTB_extract_device(void* dft,const char* device_type, const char* compatible,const char * device_name){
-    bList_t* list=bList_init(bKernel_reserve,KERNEL_TPIDR(),bKernel_unreserve,KERNEL_TPIDR());
+    bList_t* list=bKernel_reserve_list(KERNEL_TPIDR());
     bDTB_extract_device_sub(list,dft,0,device_type,compatible,device_name);
     return list;
 }
 
 
-
+//**********************************************************
+//UART
+//**********************************************************
+bUART_t bUART_init(bDevice_t* dev,void* dtb){
+    
+    if(dtb!=BAD_ADDR){
+        int len;
+        struct fdt_property* prop=fdt_get_property(dtb, dev->dft_node_offset,"compatible", &len);
+        if(strstr(prop->data,"arm")!=NULL){
+            bUART_t uart={.paddr=dev->paddr,.vaddr=dev->vaddr,.range=dev->range,.m=INIT_MUTEX};
+            return uart;
+        }
+    }
+   
+    bUART_t uart_error={.paddr=BAD_ADDR,.vaddr=BAD_ADDR,.range=BAD_ADDR,.m=INIT_MUTEX};
+    return uart_error;
+    
+}
+char* bUART_addr(bUART_t * uart){
+    return IS_MMU_ON()?uart->vaddr:uart->paddr;
+}
+void bUART_putchar(bUART_t* uart,char c){
+    bUART_lock(uart);
+    *bUART_addr(uart)=c;
+    bUART_unlock(uart);
+}
+void bUART_write(bUART_t* uart,char* s,int len){
+    bUART_lock(uart);
+    for(int i=0;i<len;i++){
+        if(s[i]=='\0')break;
+        *bUART_addr(uart)=s[i];
+    }
+    bUART_unlock(uart);
+}
+void bUART_lock(bUART_t * uart){
+    mutex_lock(&uart->m);
+}
+void bUART_unlock(bUART_t * uart){
+    mutex_unlock(&uart->m);
+}
 
 void bDTB_dbg_info(void* dft){
     bKernel_t* ker=KERNEL_TPIDR();

@@ -12,8 +12,10 @@ int _write( int file, char * ptr, int len)
 	//r = r;
 	file = file;
 	ptr = ptr;
-	
-	gem5_print((volatile unsigned char*)UART0_BASE,ptr, len);
+	bKernel_t* ker = KERNEL_TPIDR();
+
+	bKernel_uart_write(ker,file,ptr,len);
+	//gem5_print((volatile unsigned char*)UART0_BASE,ptr, len);
 	
 	return len;
 }
@@ -189,7 +191,9 @@ int _fstat( int file, struct stat * st)
 
 __attribute__((noreturn)) void _exit(int a) {
 	//gem5_print("halting execution\r\n",20);
-	gem5_print((volatile unsigned char*)UART0_BASE,"\x04",1);
+	bKernel_t* ker = KERNEL_TPIDR();
+	bKernel_uart_putchar(ker,0,'\x04');
+	//gem5_print((volatile unsigned char*)UART0_BASE,"\x04",1);
 	__asm volatile("WFI \n": : : );
 	printf("Suposely no reachable\r\n");
 	__builtin_unreachable();

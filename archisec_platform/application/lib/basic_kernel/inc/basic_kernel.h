@@ -1,5 +1,5 @@
+#pragma once
 #include "basic_kernel_def.h"
-
 #include "basic_list.h"
 #include "aarch64_tools.h"
 #include "basic_thread.h"

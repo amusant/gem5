@@ -33,7 +33,7 @@ void bList_clean(bList_t* list,int free_params){
 }
 //copy from another list (dont copy the alocator and params, just copy the reference)
 bList_t* bList_copy(bList_t* list){
-    bList_t* newlist;
+    bList_t* newlist=BAD_ADDR;
    return newlist;
 }
 
@@ -80,7 +80,7 @@ bList_elem_t* bList_index_e(bList_t* list,int index){
         if(elem->next== BAD_ADDR)break;
         elem=elem->next;
     }
-    return elem->data; 
+    return elem; 
 }
 void* bList_index(bList_t* list,int index){
     bList_elem_t* elem=bList_index_e(list,index);

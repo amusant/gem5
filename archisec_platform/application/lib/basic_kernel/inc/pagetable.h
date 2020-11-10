@@ -125,14 +125,26 @@ typedef struct bPT_granules_info_S{
   int max_lvl;//last level for the current granularity setting
 }bPT_granules_info_t;
 
+typedef struct bPT_MemSection_S{
+  bMem_section_t section;
+  bPT_entry_t template_entry;
+}bPT_MemSection_t;
+
+
+
+void bPT_mmu(bPT_head_t* head);//only set TTBR 
 
 bPT_head_t* bPT_init(void *start_address);
 bPT_head_t* bPT_init_size(void* start_address, size_t size);
 char* bPT_new_page(bPT_head_t*head, bPT_entry_t data, size_t size);
 bPT_page_info_t bPT_get_page(bPT_head_t*head,void* addr);//head is BAD_ADDR use the CURR_TTBR
 bPT_page_info_t bPT_map_page(bPT_head_t*head,bPT_entry_t data,int lvl,void* phys_addr);
-void bPT_mmu(bPT_head_t* head);//only set TTBR 
+
+bPT_page_info_t bPT_map_section(bPT_head_t* head,bPT_MemSection_t* sec);
+bPT_page_info_t bPT_map_section_with_entry(bPT_head_t* head,bMem_section_t* section,bPT_entry_t*entry,int as_one_block);
+
+
+//debug
 void bPT_head_dbg_info(bPT_head_t * head,int explore);
-bPT_page_info_t bPT_map_section(bPT_head_t* head,bMem_section_t* section,bPT_entry_t*entry,int as_one_block);
 void bPT_dbg_page_info(bPT_page_info_t* page_info);
 #endif

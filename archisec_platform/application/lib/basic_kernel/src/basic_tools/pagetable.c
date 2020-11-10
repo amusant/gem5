@@ -264,13 +264,13 @@ bPT_page_info_t bPT_explore_table(bPT_table_t *lvl_t,int lvl,int rq_lvl,size_t r
 }
 
 //correct MemSection to be according to mapping and page
-
 //@as_one_block : map only one section as one block
-bPT_page_info_t bPT_map_section(bPT_head_t* head,bMem_section_t* section,bPT_entry_t*entry,int as_one_block){
+bPT_page_info_t bPT_map_section_with_entry(bPT_head_t* head,bMem_section_t* section,bPT_entry_t*entry,int as_one_block){
   bPT_page_info_t info=bPT_init_page_info();
   bPT_granules_info_t granules=bPT_get_granules_info(0,head->info.TCR_conf);
   if(head->info.last_address==head->table)bPT_init_pagetable(head->table,head);
-  //dbg_printf("original_size=%llx\n",section->size);
+  if(section->virt_addr.ptr==BAD_ADDR)section->virt_addr.raw=section->addr.raw;
+
   section->size+=granules.granules_mask&section->addr.raw;
   section->addr.raw&=~granules.granules_mask;
   section->virt_addr.raw&=~granules.granules_mask;
@@ -279,7 +279,6 @@ bPT_page_info_t bPT_map_section(bPT_head_t* head,bMem_section_t* section,bPT_ent
         (section->size-(section->size%granules.granules_size)+granules.granules_size):
         section->size;
   PT_RAW_ADRESS_SET(entry->raw, section->addr.raw);
-  dbg_printf("entry=%llx\n",entry->raw);
   //checking section->addr and section->virt_addr to respect the table Boundaries
   
 
@@ -340,8 +339,15 @@ bPT_page_info_t bPT_map_section(bPT_head_t* head,bMem_section_t* section,bPT_ent
   }
   return info;
 }
+bPT_page_info_t bPT_map_section(bPT_head_t* head,bPT_MemSection_t* sec){
+  return bPT_map_section_with_entry(head,&sec->section,&sec->template_entry,0);
+}
 
 
+
+
+
+//DEBUG
 void bPT_table_dbg_info(bPT_table_t * table,int lvl, size_t TCR_conf){
   bPT_granules_info_t granules=bPT_get_granules_info((lvl<4 &&lvl>0)?lvl:0,TCR_conf);
   dbg_printf("table[%i]@%llx:\n",granules.entry_count,table);
@@ -418,11 +424,14 @@ void bPT_dbg_page_info(bPT_page_info_t* page_info){
     }
 }
 
+//***********************************************************
+//MAPPABLE SECTION
+//***********************************************************
 
 
 
 
-
+//*************************************************************
 long long allocate_subroutine(bPT_table_t *lvl_tab, bPT_entry_t data,
                               size_t size, int lvl, bPT_head_t *head) {
 
