@@ -22,15 +22,16 @@ typedef struct bKernel_S {
 
 
 	//executable structure
-	bMem_section_t exec_rw_section;//read write section
-	bMem_section_t exec_ro_section;//read only section
+	bPT_MemSection_t exec_rw_section;//read write section
+	bPT_MemSection_t exec_ro_section;//read only section
 
 	
-	bMem_section_t bootmem;//boot mem
-	bMem_section_t devmem;//Devices
-	bMem_section_t ram;//RAM
-	bMem_section_t dtb;
+	bPT_MemSection_t bootmem_map;//boot mem
+	bPT_MemSection_t dev_map;//Devices
+	bPT_MemSection_t ram_map;//RAM
+	
 
+	bMem_section_t dtb;
 	bList_t* uart_list;
 	
 
@@ -41,7 +42,7 @@ typedef struct bKernel_S {
 	event_t kernel_initied;
 
 
-	bPT_head_t* virt_pt_head;
+	bPT_head_t* virt_pt_head;//TTBR0
 	bPT_head_t* phys_pt_head;//TTBR1
 
 	bPT_head_t* pt_head_softspace;

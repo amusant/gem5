@@ -126,8 +126,8 @@ typedef struct bPT_granules_info_S{
 }bPT_granules_info_t;
 
 typedef struct bPT_MemSection_S{
-  bMem_section_t section;
-  bPT_entry_t template_entry;
+  bMem_section_t mem;
+  bPT_entry_t template;
 }bPT_MemSection_t;
 
 

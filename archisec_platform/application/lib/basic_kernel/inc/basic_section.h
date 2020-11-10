@@ -14,4 +14,6 @@ typedef struct bMem_section_S {
 } bMem_section_t;
 void bMem_section_copy(bMem_section_t* dest, const bMem_section_t* src);
 bMem_section_t bMem_section_init(char* start,char* end);
+bAddr_t bMem_section_CurrAddr(bMem_section_t* sec);
 void bMem_section_info(bMem_section_t* sec);
+

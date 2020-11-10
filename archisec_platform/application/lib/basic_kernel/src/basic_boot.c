@@ -170,6 +170,7 @@ void UART_init(void* uart) {
 #define UART0_BASE_spec (0x0000ffffffffffff&UART0_BASE)
 
 char* phys_to_virt(char* a){ return (char*)(0xffff000000000000|(size_t)a) ;}
+char* phys_to_virt_a(char* a,void* params){ return (char*)(0xffff000000000000|(size_t)a) ;}
 
 NO_SP_ATTRIBUTE void init_CPU0(void* DTB_addr, void* cpu_count, void* ram_base,size_t ram_size,void* dev_base) {
 	//TODO protect DTB adress and retrieve information
@@ -179,16 +180,19 @@ NO_SP_ATTRIBUTE void init_CPU0(void* DTB_addr, void* cpu_count, void* ram_base,s
 	ker->unsafe_operation=1;
 	
 	
+	//copying the DTB
 	ker->dtb.addr.ptr=bKernel_reserve(ker,src_dtb.size);
 	ker->dtb.size=src_dtb.size;
 	bMem_section_copy(&ker->dtb,&src_dtb);
 	ker->dtb.virt_addr.ptr=phys_to_virt(ker->dtb.addr.ptr);
-
+	bKernel_init_pagetable(ker, 1 * 1024 * 1024);
 	bKernel_set_TPIDR(ker);
-
 	ker->kernel_space = (sizeof(bKernel_t) + 0xFFFll) & (~0xFFF);//giving the full page to the kernel
 	
+	bKernel_dtb_extract(ker);
+	/*
 	ker->cpu_count = bDTB_count_CPU(ker->dtb.addr.ptr);
+	
 	
 	ker->bootmem.addr.raw=0;
 	ker->bootmem.size=(size_t)dev_base;
@@ -196,17 +200,17 @@ NO_SP_ATTRIBUTE void init_CPU0(void* DTB_addr, void* cpu_count, void* ram_base,s
 	ker->devmem.size =(size_t)ram_base-(size_t)dev_base;
 	ker->ram.addr.ptr=ram_base;
 	ker->ram.size=ram_size;
-	
+	*/
 
 	
 	//unused ram init
-	bKernel_init_ram(ker,ram_base+ker->kernel_space,ram_size-ker->kernel_space,phys_to_virt(ram_base+ker->kernel_space));
+	bKernel_init_ram(ker,ker->ram_map.mem.addr.raw+ker->kernel_space,ker->ram_map.mem.size-ker->kernel_space,phys_to_virt(ker->ram_map.mem.size+ker->kernel_space));
 	//handling executable writable data
 	
 	
 	//buffer_uart_unsafe(UART0_BASE_spec,ker->dbg_buffer,100,"ker->unreserved_ram=%llx\n",ker->unreserved_ram.addr);
 
-
+	/*
 	kernel_printf_before_boot(ker, "CPU COUNT=%i\n", ker->cpu_count);
 	bKernel_init_pagetable(ker, 1 * 1024 * 1024);//1MB
 
@@ -240,7 +244,7 @@ NO_SP_ATTRIBUTE void init_CPU0(void* DTB_addr, void* cpu_count, void* ram_base,s
 		d++; o++;
 	}
 	*/
-
+	/*
 	kernel_printf_before_boot(ker, "ram allocation\n");
 	bPT_entry_t ram_entry = DEFAULT_TABLE_ENTRY;
 	PT_RAW_ADRESS_SET(ram_entry.raw, ker->ram.addr.ptr);
@@ -248,7 +252,7 @@ NO_SP_ATTRIBUTE void init_CPU0(void* DTB_addr, void* cpu_count, void* ram_base,s
 
 	char* ram_addr = bKernel_allocate_phys_page(ker, ram_entry, ker->ram.size);
 	kernel_printf_before_boot(ker, "ram@%llx\n", ram_addr);
-
+	*/
 
 	/*bPT_entry_t kernel_entry = DEFAULT_TABLE_ENTRY;
 	PT_RAW_ADRESS_SET(kernel_entry.raw, ram_base);
@@ -262,26 +266,29 @@ NO_SP_ATTRIBUTE void init_CPU0(void* DTB_addr, void* cpu_count, void* ram_base,s
 
 	bMem_section_t exec_ro_section=bMem_section_init(&_sro_sections,&_ero_sections);
 	bMem_section_t exec_rw_section=bMem_section_init(&_srw_sections,&_erw_sections); 
-	ker->exec_ro_section=bKernel_ram_alloc(ker,exec_ro_section.size);
-	//bKernel_ram_alloc(ker,(size_t)(&_srw_sections-&_ero_sections));
-	ker->exec_rw_section=bKernel_ram_alloc(ker,exec_rw_section.size);
+	ker->exec_ro_section.mem=bKernel_ram_alloc(ker,exec_ro_section.size);
+	ker->exec_rw_section.mem=bKernel_ram_alloc(ker,exec_rw_section.size);
 
 
 	//ker->exec_ro_section=exec_ro_section;
 	//ker->exec_rw_section=exec_rw_section;
-	bMem_section_copy(&ker->exec_ro_section,&exec_ro_section);
-	bMem_section_copy(&ker->exec_rw_section,&exec_rw_section);
-	bPT_entry_t exec_ro_entry=DEFAULT_TABLE_ENTRY;
-	exec_ro_entry.raw=PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_R_EL0 | PT_LOW_IDX2;
-	bPT_entry_t exec_rw_entry=DEFAULT_TABLE_ENTRY;
-	exec_rw_entry.raw=PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_RW_EL0 | PT_LOW_IDX2;
-	bKernel_map_section(ker,exec_ro_entry,&ker->exec_ro_section);
-	bKernel_map_section(ker,exec_rw_entry,&ker->exec_rw_section);
-	//buffer_uart_unsafe(UART0_BASE_spec,ker->dbg_buffer,100,"ker->r\n",ker->unreserved_ram.addr);
+	bMem_section_copy(&ker->exec_ro_section.mem,&exec_ro_section);
+	bMem_section_copy(&ker->exec_rw_section.mem,&exec_rw_section);
+	ker->exec_ro_section.mem.virt_addr=exec_ro_section.addr;
+	ker->exec_rw_section.mem.virt_addr=exec_rw_section.addr;
+
+	ker->exec_ro_section.template.raw=PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_R_EL0 | PT_LOW_IDX2;
+	ker->exec_rw_section.template.raw=PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_RW_EL0 | PT_LOW_IDX2;
+	bKernel_map_section(ker,&ker->exec_ro_section);
+	bKernel_map_section(ker,&ker->exec_rw_section);
 	
-	bPT_entry_t kernel_entry = DEFAULT_TABLE_ENTRY;
-	bMem_section_t kernel_section={.addr=ker,.size=sizeof(bKernel_t)};
-	kernel_entry.raw |= PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_RW_EL0 | PT_LOW_IDX2;
+	//buffer_uart_unsafe(UART0_BASE_spec,ker->dbg_buffer,100,"ker->r\n",ker->unreserved_ram.addr);
+	//bMem_section_info(&ker->exec_ro_section.mem);
+	//bPT_head_dbg_info(ker->phys_pt_head,0);
+	//bPT_head_dbg_info(ker->virt_pt_head,0);	
+	//bPT_entry_t kernel_entry = DEFAULT_TABLE_ENTRY;
+	//bMem_section_t kernel_section={.addr=ker,.size=sizeof(bKernel_t)};
+	//kernel_entry.raw |= PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_RW_EL0 | PT_LOW_IDX2;
 	//ker->this_addr=bKernel_map_section(ker,kernel_entry,&kernel_section);
 	ker->this_addr=(char*)(0xffff000000000000|(size_t)ker->this_addr);
 	
@@ -295,7 +302,7 @@ NO_SP_ATTRIBUTE void init_CPU0(void* DTB_addr, void* cpu_count, void* ram_base,s
 	GIC_init();
 	config_mair();
 	
-	void* start_addr =((char*)_start_ns-exec_ro_section.addr.ptr)+ker->exec_ro_section.virt_addr.ptr;
+	void* start_addr =((char*)_start_ns-exec_ro_section.addr.ptr)+ker->exec_ro_section.mem.virt_addr.ptr;
 	
 
 	pstate_t kernel_boot_state = ZERO_PSTATE;
@@ -374,7 +381,9 @@ void _start_ns() {
 		kernel_printf_before_boot(ker, "cpu_count=%i\n", ker->cpu_count);
 		kernel_printf_before_boot(ker, "ker->th_head=%llx\n", ker->th_head);
 		bAlloc_addr_op(ker->kernel_alloc_head,phys_to_virt);
+		bList_addr_op(ker->uart_list,phys_to_virt_a,NULL);
 		ker->kernel_alloc_head=phys_to_virt(ker->kernel_alloc_head);
+		ker->uart_list=phys_to_virt(ker->uart_list);
 		//bKernel_printf(ker, "ker->unreserved_ram=[%llx:%llx] VA=%llx \n", ker->unreserved_ram.addr, ker->unreserved_ram.addr + ker->unreserved_ram.size,ker->unreserved_ram.virt_addr);
 		bKernel_init_alloc_table(ker, BAD_ADDR_ULL);
 		kernel_printf_before_boot(ker, "ker->alloc_head=%llx\n", ker->alloc_head);
@@ -398,14 +407,14 @@ void _start_ns() {
 		#endif
 		OR_SREG(SCTLR_EL1, SCTLR_CACHE | SCTLR_ICACHE | SCTLR_MMU);
 		__asm volatile("ISB\n DSB SY");
-		bKernel_dtb_extract(ker);
+		//bKernel_dtb_extract(ker);
 		bKernel_printf(ker, "MAIN : kernel @%llx, size=%llx\n", ker,ker->kernel_space);
 		bKernel_printf(ker, "MAIN : DTB @%llx, size=%llx\n", ker->dtb.addr,ker->dtb.size);
 		bKernel_printf(ker, "MAIN : KERNEL_RESERVED @%llx \n", ker->KERNEL_RESERVED);
 		bKernel_printf(ker, "MAIN : th_head %llx\n", ker->th_head);
 		bKernel_printf(ker, "MAIN : waiting for %i cpu\n", ker->cpu_count);
-		bKernel_printf(ker,"MAIN : ro section VA=%llx PA=%llx\n",ker->exec_ro_section.virt_addr,ker->exec_ro_section.addr);
-		bKernel_printf(ker,"MAIN : rw section VA=%llx PA=%llx\n",ker->exec_rw_section.virt_addr,ker->exec_rw_section.addr);
+		bKernel_printf(ker,"MAIN : ro section VA=%llx PA=%llx\n",ker->exec_ro_section.mem.virt_addr,ker->exec_ro_section.mem.addr);
+		bKernel_printf(ker,"MAIN : rw section VA=%llx PA=%llx\n",ker->exec_rw_section.mem.virt_addr,ker->exec_rw_section.mem.addr);
 		
 		bThread_launch_in_exception(t);
 	}

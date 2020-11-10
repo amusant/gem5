@@ -8,6 +8,7 @@ bMem_section_t bDTB_get_section(void* dft){
     section.addr.ptr=dft;
     section.virt_addr.ptr=dft;
     section.size=fdt_get_header(dft,totalsize);
+    return section;
 }
 
 

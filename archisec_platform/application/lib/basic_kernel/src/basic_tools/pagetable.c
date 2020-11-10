@@ -340,7 +340,7 @@ bPT_page_info_t bPT_map_section_with_entry(bPT_head_t* head,bMem_section_t* sect
   return info;
 }
 bPT_page_info_t bPT_map_section(bPT_head_t* head,bPT_MemSection_t* sec){
-  return bPT_map_section_with_entry(head,&sec->section,&sec->template_entry,0);
+  return bPT_map_section_with_entry(head,&sec->mem,&sec->template,0);
 }
 
 

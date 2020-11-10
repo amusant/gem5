@@ -1,6 +1,7 @@
 #include "basic_section.h"
 #include <arm_neon.h>
 #include "aarch64_kernel_macro.h"
+#include "aarch64_tools.h"
 #include "basic_kernel_def.h"
 //*************************************
 //Memsection
@@ -32,6 +33,10 @@ void bMem_section_set(bMem_section_t* sec,char c){
 		sec->addr.ptr[o]=c;
 	}
 }
+bAddr_t bMem_section_CurrAddr(bMem_section_t* sec){
+	return IS_MMU_ON()?sec->virt_addr:sec->addr;
+}
+
 
 void bMem_section_info(bMem_section_t* sec){
 	dbg_printf("section @%llx:\n",sec);

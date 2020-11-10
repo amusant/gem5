@@ -32,17 +32,17 @@ char* bKernel_allocate_phys_page(bKernel_t* ker, bPT_entry_t data, size_t size) 
 
 char* bKernel_map_section(bKernel_t* ker, bPT_MemSection_t* sec){
 	bKernel_mutex_lock(ker);
-	if(sec->section.virt_addr.raw!=BAD_ADDR){
+	if(sec->mem.virt_addr.raw!=BAD_ADDR){
 		bPT_map_section(ker->virt_pt_head,sec);
 	}else{
-		bPT_entry_t data=sec->template_entry;
-		PT_RAW_ADRESS_SET(data.raw,sec->section.addr.raw);
-		char* tmp = bPT_new_page(ker->virt_pt_head, data, sec->section.size);
-		sec->section.virt_addr.ptr=tmp;
+		bPT_entry_t data=sec->template;
+		PT_RAW_ADRESS_SET(data.raw,sec->mem.addr.raw);
+		char* tmp = bPT_new_page(ker->virt_pt_head, data, sec->mem.size);
+		sec->mem.virt_addr.ptr=tmp;
 		bKernel_mutex_unlock(ker);
 	}
 	
-	return sec->section.virt_addr.ptr;
+	return sec->mem.virt_addr.ptr;
 }
 char* bKernel_physmap_section(bKernel_t* ker, bPT_entry_t data,bMem_section_t* section) {
 	bKernel_mutex_lock(ker);
@@ -54,8 +54,8 @@ char* bKernel_physmap_section(bKernel_t* ker, bPT_entry_t data,bMem_section_t* s
 }
 
 char* bKernel_dev_vaddr(bKernel_t* ker,char* addr){
-	if(ker->devmem.addr.ptr!=BAD_ADDR){
-		return (char*)(addr-ker->devmem.addr.raw)+ker->devmem.virt_addr.raw;
+	if(ker->dev_map.mem.addr.ptr!=BAD_ADDR){
+		return (char*)(addr-ker->dev_map.mem.addr.raw)+ker->dev_map.mem.virt_addr.raw;
 	}else{
 		return addr;
 	}
@@ -181,40 +181,42 @@ void* bKernel_free(bKernel_t* ker, void* addr) {
 //*****************************************************************
 extern char _bootmem_start,_bootmem_end;
 void bKernel_dtb_extract(bKernel_t* ker){
-	//ker->cpu_count = bDTB_count_CPU(ker->dtb.addr.ptr);
-	
+	void* dtb=bMem_section_CurrAddr(&ker->dtb).ptr;
+	ker->cpu_count = bDTB_count_CPU(dtb);
 	//bDTB_dbg_info(ker->dtb.virt_addr.ptr);
-	bPT_head_t* demo_table = bPT_init_size(bKernel_alloc(ker,10*1024*1024),10*1024*1024);
-	demo_table->info.TTBR= 2;
-	bPT_MemSection_t bootmem_map;
-	bPT_MemSection_t devices_map;
-	bPT_MemSection_t ram_map;
+	//bPT_head_t* demo_table = bPT_init_size(bKernel_alloc(ker,10*1024*1024),10*1024*1024);
+	//demo_table->info.TTBR= 2;
+	//bPT_MemSection_t bootmem_map;
+	//bPT_MemSection_t devices_map;
+	//bPT_MemSection_t ram_map;
 
-	bootmem_map.section=bMem_section_init(&_bootmem_start,&_bootmem_end);
-	devices_map.section=bDTB_get_device_bound(ker->dtb.virt_addr.ptr);
-	ram_map.section=bDTB_get_ram(ker->dtb.virt_addr.ptr);
-	bootmem_map.section.virt_addr.raw=bootmem_map.section.addr.raw;
-	devices_map.section.virt_addr.raw=devices_map.section.addr.raw;
-	ram_map.section.virt_addr.raw=ram_map.section.addr.raw;
+	ker->bootmem_map.mem=bMem_section_init(&_bootmem_start,&_bootmem_end);
+	ker->dev_map.mem=bDTB_get_device_bound(dtb);
+	ker->ram_map.mem=bDTB_get_ram(dtb);
+
+
+	ker->bootmem_map.mem.virt_addr.raw=ker->bootmem_map.mem.addr.raw;
+	ker->dev_map.mem.virt_addr.raw=ker->dev_map.mem.addr.raw;
+	ker->ram_map.mem.virt_addr.raw=ker->ram_map.mem.addr.raw;
 
 	bPT_entry_t ram_entry=DEFAULT_TABLE_ENTRY,dev_entry=DEFAULT_TABLE_ENTRY,boot_entry=DEFAULT_TABLE_ENTRY;
-	ram_map.template_entry.raw|= PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_RW_EL1 | PT_LOW_IDX2;
-	devices_map.template_entry.raw|= PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_RW_EL1 | PT_LOW_IDX0;
-	bootmem_map.template_entry.raw|= PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_R_EL1 | PT_LOW_IDX3;
-	bPT_page_info_t ram_info=bPT_map_section(demo_table ,&ram_map);
-	bPT_page_info_t dev_info=bPT_map_section(demo_table ,&devices_map);
-	bPT_page_info_t boot_info=bPT_map_section(demo_table ,&bootmem_map);
+	ker->ram_map.template.raw|= PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_RW_EL1 | PT_LOW_IDX2;
+	ker->dev_map.template.raw|= PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_RW_EL1 | PT_LOW_IDX0;
+	ker->bootmem_map.template.raw|= PT_LOW_AF | PT_LOW_SH_INNER | PT_LOW_AP_R_EL1 | PT_LOW_IDX3;
+	bPT_page_info_t ram_info=bPT_map_section(ker->phys_pt_head,&ker->ram_map);
+	bPT_page_info_t dev_info=bPT_map_section(ker->phys_pt_head ,&ker->dev_map);
+	bPT_page_info_t boot_info=bPT_map_section(ker->phys_pt_head ,&ker->bootmem_map);
 	//bPT_head_dbg_info(demo_table,0);
 
-	bList_t* list=bDTB_extract_device(ker->dtb.virt_addr.ptr,NULL,NULL,"uart");
+	
+	bList_t* list=bDTB_extract_device(dtb,NULL,NULL,"uart");
 
-	bMem_section_info(&ker->devmem);
 
 	ker->uart_list=bKernel_reserve_list(ker);
 	bList_foreach(item,list){
 		bDevice_t* dev=item->data;
 		dev->vaddr=bKernel_dev_vaddr(ker,dev->paddr);
-		bUART_t uart=bUART_init(dev,ker->dtb.virt_addr.ptr);
+		bUART_t uart=bUART_init(dev,dtb);
 		*((bUART_t*)bList_push(ker->uart_list,sizeof(bUART_t)))=uart;
 		bUART_t* uart2=ker->uart_list->tail->data; 
 	}
@@ -231,6 +233,7 @@ bUART_t* bKernel_get_uart(bKernel_t * ker,int i){
 
 void bKernel_uart_write(bKernel_t * ker,int i,char* s,int len){
 	bUART_t* uart;
+	
 	if(i<ker->uart_list->length){
 		uart=bList_index(ker->uart_list,i);
 	}else{

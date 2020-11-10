@@ -38,8 +38,8 @@ bList_t* bList_copy(bList_t* list){
 }
 
 
-#define MEM_OP_MACRO(ptr) if(ptr!=BAD_ADDR)ptr=memory_op(ptr,params)
-bList_t* bList_memory_op(bList_t* list,void* (*memory_op)(void* addr,void* params),void* params){
+#define MEM_OP_MACRO(ptr) if(ptr!=BAD_ADDR)ptr=addr_op(ptr,params)
+bList_t* bList_addr_op(bList_t* list,void* (*addr_op)(void* addr,void* params),void* params){
     MEM_OP_MACRO(list);
     MEM_OP_MACRO(list->head);
     MEM_OP_MACRO(list->tail);
