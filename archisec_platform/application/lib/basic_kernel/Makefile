@@ -108,6 +108,7 @@ all: $(OBJ_LIST) bin/aarch64_basic_kernel.a
 
 
 bin/%.a: $(OBJ_LIST) $(COMMON_DEP)
+	$(MKDIR) -p bin
 	$(AR) rcs -o $@  $(OBJ_LD_LIST) 
 	$(CP) $@ $(addprefix lib,$(notdir $@))
 		   
@@ -131,4 +132,7 @@ clean_bin/%:
 	$(RM) -f $(subst clean_, ,$@)
 	$(RM) -f $(addprefix lib,$(notdir $@))
 clean: $(addprefix clean_,$(OBJ_LIST)) $(addprefix clean_,$(wildcard bin/*)) 
+	$(RM) -fr bin
+	$(RM) -fr obj
+
 	

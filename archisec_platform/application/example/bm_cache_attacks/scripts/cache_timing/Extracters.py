@@ -23,11 +23,15 @@ def decompress_passw(passw,n):
     return pw
 
 class ExtracterBase:
+    DEFAUTL_PASSW=0xff00f0ca
     def password(self):
         return self.pw
     def __init__(self,pw,cpu,args):
-        self.pw=pw
-        self.genuine_pw=decompress_passw(pw,32)
+        if(pw!=None):
+            self.pw=pw
+        else:
+            self.pw=self.DEFAUTL_PASSW
+        self.genuine_pw=decompress_passw(self.pw,32)
         self.rebuilt_pw=None
         self.cpu=cpu
         self.one=None
@@ -36,16 +40,29 @@ class ExtracterBase:
         self.log_zero=None
         self.log_one=None
         self.args=args
-        self.average_trace_count=args.average_trace_count
+        if(self.args!=None):
+            self.average_trace_count=args.average_trace_count
+        else:
+            self.average_trace_count=1
     def prepare(self):
         pass
+    def isReady(self):
+        return True
     def extract(self):
         print("method for extracting password not implemented")
         print("the method should return true if there is a success")
-    def success(self):
+    def isSuccessful(self):
         print("this method should return if the paswword was successfully extracted")
         return False
+
+    def process_one(self,x):
+        x=-np.log(x)
+        dyn= max(0.0001,abs(max(x)-min(x)))
+        th=dyn*0.4+min(x)
+        tr=[a -th if a>th else 0 for a in x]
+        return tr
     def process(self):
+
         if self.one!=None and self.zero!=None and self.common!=None:
             self.one=sum(self.one)/len(self.one)
             self.zero=sum(self.zero)/len(self.zero)
@@ -132,26 +149,30 @@ class ExtracterBase:
     def run(self):
         return self.run_example()
     def run_example(self):
-        self.example_runner=[ExampleRunner("runs/p"+hex(self.password())+"_a"+str(i)) 
-                                for i in range(self.average_trace_count)]
-        self.one=[]
-        self.zero=[]
-        self.common=[]
-        for er in self.example_runner:
-            er.L2Size=self.args.l2_size
-            er.L2Assoc=self.args.l2_assoc
-            er.cpu=self.cpu
-            er.pw=self.password()
-            er.parallel()
-        for er in self.example_runner:
-            er.wait_for_theard()
-            self.zero.append(er.run_data[0])
-            self.one.append(er.run_data[1])
-            self.common.append(er.run_data[2])
-        self.process()#method
-        self.draw()
-        self.extract()
-        return self.success()
+        if self.isReady():
+            self.example_runner=[ExampleRunner("runs/p"+hex(self.password())+"_a"+str(i)) 
+                                    for i in range(self.average_trace_count)]
+            self.one=[]
+            self.zero=[]
+            self.common=[]
+            for er in self.example_runner:
+                if(self.args!=None):
+                    er.L2Size=self.args.l2_size
+                    er.L2Assoc=self.args.l2_assoc
+                er.cpu=self.cpu
+                er.pw=self.password()
+                er.parallel()
+            for er in self.example_runner:
+                er.wait_for_theard()
+                self.zero.append(er.run_data[0])
+                self.one.append(er.run_data[1])
+                self.common.append(er.run_data[2])
+            self.process()#method
+            self.draw()
+            self.extract()
+            return self.isSuccessful()
+        else:
+            return False
 
     def __call__(self):
         return self.run_example()

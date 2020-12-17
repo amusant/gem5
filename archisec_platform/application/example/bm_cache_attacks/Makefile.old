@@ -26,8 +26,15 @@ OBJCOPY      = $(CROSS_COMPILE)-objcopy$(SUFFIX)
 OBJDUMP      = $(CROSS_COMPILE)-objdump$(SUFFIX)
 RANLIB      = $(CROSS_COMPILE)-ranlib$(SUFFIX)
 LIB_DIR		 = $(CROSS_COMPILE)/lib
+
+CP= cp
 RM = rm
+MV= mv
+RMDIR= rmdir
 MKDIR= mkdir
+
+
+
 PWD=$(shell pwd)
 GEM5 = build/ARM/gem5.opt
 GEM5_DBG_CL:=$(GEM5_PATH)/$(GEM5)
@@ -35,21 +42,13 @@ GEM5_PATH=$(PWD)/../../../../
 GEM5_CL=$(GEM5_PATH)/$(GEM5)
 
 
-CONFIG_FILE= arm_BM.py
 
-export PYTHONPATH=$(PWD)/../../../common/configs/:$(PWD)/../../../../configs
+ORIGINAL_TEMPLATE_DIR=../../template/baremetal_example/
+export PYTHONPATH=$(realpath $(PWD)/../../../common/configs/):$(realpath $(PWD)/../../../../configs)
 
 COMMON_DEFINE= 
+ARM_BASE_DEFINE=			
 
-ARM_BASE_DEFINE=-DUART0_BASE=0x1c090000 -DUART1_BASE=0x1c0a0000 \
-				-DUART2_BASE=0x1c0b0000 -DUART3_BASE=0x1c0c0000 \
-				-DSYSREGS_BASE=0x1c010000 -DPHYS_OFFSET=0x80000000\
-				-DGIC_DIST_BASE=0x2c000000 \
-				-DGIC_REDIST_BASE=0x2c010000 \
-				-Dmbox=0x8000fff8 -Ddtb=0x80000100 \
-				-DGICV3 
-
-BOOT_FLAGS = 
 		
 
 
@@ -61,16 +60,16 @@ BOOT_FLAGS =
 #****************************************************************
 #dir object names and target
 #****************************************************************
+TARGET=bin/basic_kernel_example.bin
+
 LIB_DIR:=$(LIB_DIR) $(wildcard ../../lib/*)
 LIB_LIST=$(addsuffix .a,$(addprefix lib/,$(LIBS)))
-INCLUDE_DIR=inc include $(addsuffix /include,$(LIB_DIR))
+INCLUDE_DIR=inc include $(addsuffix /include,$(LIB_DIR)) $(addsuffix /inc,$(LIB_DIR))
 SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*.c)
 OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(SRC_LIST_C))) obj/boot.o
 LIBS = basic_kernel/aarch64_basic_kernel
 BASIC_KERNEL_DIR= ../../lib/basic_kernel
 OBJ_LD_LIST= $(OBJ_LIST)
-
-TARGET=bin/basic_kernel_example.bin
 LNK_SCRIPT   = $(BASIC_KERNEL_DIR)/boot/boot.ld
 COMMON_DEP =Makefile $(wildcard $(addsuffix /*,$(INCLUDE_DIR)))
 #*********************************************************************
@@ -80,9 +79,13 @@ ifndef CPU_COUNT
 CPU_COUNT=2
 endif
 KERNEL_POSITION=0x80000000
+ifndef
+PASSWORD=0xff00f0ca
+endif
 DTB_ADDR=0x90000000UL
-
-
+ifndef BOOTARGS
+BOOTARGS=-date '$(shell date)' -password $(PASSWORD)
+endif
 #***************************************************
 #tunable flags
 #***************************************************
@@ -92,11 +95,16 @@ KERNEL_DEFINE= -DKERNEL_POSITION=$(KERNEL_POSITION) \
 OPTI=-g -O2
 WARNING = -Wall
 ARCH= -mabi=lp64 -march=armv8.1-a
+#*****************************************************
+#GEM5
+#*****************************************************
+CONFIG_FILE= arm_BM.py
+
 GEM5_OPTIONS=-i -v
 GEM5_DEBUG_FLAGS=--debug-flags=Exec,PMUVerbose,Faults,Arm#,TLBVerbose,TLB
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
 GEM5_QUIET_FLAGS=
-CONFIG_OPTIONS= --bin=$(TARGET)  --full_system --caches --cpu=$(CPU_COUNT) 
+CONFIG_OPTIONS= --bin=$(TARGET)  --full_system --caches --cpu=$(CPU_COUNT) --boot_args="$(BOOTARGS)"
 CONFIG_AUTO_OPTIONS=--auto --auto_exit
 CONFIG_FILE_PATH=../../../common/configs/$(CONFIG_FILE)
 #***************************************************************************
@@ -113,12 +121,23 @@ LD_FLAGS = $(INCLUDE_LIB_DIR) $(COMMON_DEFINE) -nostartfiles -fPIC -nostdlib -st
 #***************************************************************************				 
 #rules	
 #***************************************************************************
-.PHONY: lib lib/%.a phony_rule clean gem5_export
+.PHONY: lib lib/%.a phony_rule clean gem5_export update_makefile
 
-default: bin/basic_kernel_example.bin
+default: $(TARGET)
 
 empty:
+python3:
+	python3 -i scripts/ExampleRunner.py
 all: $(OBJ_LIST) bin/basic_kernel_example.bin
+update_makefile:
+ifeq ($(PWD),$(realpath $(PWD)/$(ORIGINAL_TEMPLATE_DIR)))
+		$(info original directory)
+else
+		$(info updating)
+		$(MV) -f $(PWD)/Makefile $(PWD)/Makefile.old
+		$(CP) -f $(PWD)/$(ORIGINAL_TEMPLATE_DIR)/Makefile $(PWD)/Makefile
+endif
+	
 
 #***************************************************************************				 
 #gem5
@@ -129,7 +148,7 @@ gem5:  $(TARGET) gem5_export
 gem5_q:  $(TARGET) gem5_export
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
 gem5_d:  $(TARGET) gem5_export
-	$(GEM5_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
+	$(GEM5_DBG_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
 gem5_i: gem5_export
 	$(GEM5_CL) -i $(CONFIG_FILE_PATH)  $(CONFIG_OPTIONS)
 gem5_baremetal: gem5_export
@@ -168,3 +187,4 @@ clean_obj/%.o:
 clean_bin/%: 
 	$(RM) -f $(subst clean_, ,$@)
 clean: $(addprefix clean_,$(OBJ_LIST)) $(addprefix clean_,$(wildcard bin/*))
+

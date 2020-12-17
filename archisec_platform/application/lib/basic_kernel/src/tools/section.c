@@ -7,10 +7,11 @@
 //Memsection
 //*************************************
 bMem_section_t bMem_section_init(char* start,char* end){
-	bMem_section_t temp={.addr=start,.size=(end-start),.virt_addr=BAD_ADDR};
+	bMem_section_t temp={.addr.ptr=start,.size=(end-start),.virt_addr.ptr=BAD_ADDR};
 	return temp;
 }
 #define COPY_BLOCK_TYPE uint64x2x4_t
+//#define COPY_BLOCK_TYPE char
 void bMem_section_copy(bMem_section_t* dest,const bMem_section_t* src){
 	size_t o=0;
 	for(;((o+sizeof(COPY_BLOCK_TYPE))<dest->size && (o+sizeof(COPY_BLOCK_TYPE))<src->size);o+=sizeof(COPY_BLOCK_TYPE)){

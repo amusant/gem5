@@ -384,7 +384,7 @@ def main():
     print("boot_args ="+args.boot_args)
     #system = ArmSystem()
     try:
-        system = LinuxArmSystem(boot_osflags=args.boot_args,atags_addr=0x90000000)
+        system = LinuxArmSystem(boot_osflags=args.boot_args,atags_addr=0x88000000)
     except :
         system = ArmSystem()
     #system = System()

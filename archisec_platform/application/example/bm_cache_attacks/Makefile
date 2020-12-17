@@ -29,6 +29,8 @@ LIB_DIR		 = $(CROSS_COMPILE)/lib
 
 CP= cp
 RM = rm
+MV= mv
+RMDIR= rmdir
 MKDIR= mkdir
 
 
@@ -41,7 +43,7 @@ GEM5_CL=$(GEM5_PATH)/$(GEM5)
 
 
 ORIGINAL_TEMPLATE_DIR=../../template/baremetal_example/
-export PYTHONPATH=$(realpath $(PWD)/../../../common/configs/):$(realpath $(PWD)/../../../../configs)
+export PYTHONPATH=$(PWD)/../../../common/configs/:$(PWD)/../../../../configs
 
 COMMON_DEFINE= 
 ARM_BASE_DEFINE=			
@@ -62,7 +64,7 @@ TARGET=bin/basic_kernel_example.bin
 LIB_DIR:=$(LIB_DIR) $(wildcard ../../lib/*)
 LIB_LIST=$(addsuffix .a,$(addprefix lib/,$(LIBS)))
 INCLUDE_DIR=inc include $(addsuffix /include,$(LIB_DIR)) $(addsuffix /inc,$(LIB_DIR))
-SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*.c)
+SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*.c) $(wildcard src/*/*/*.c)
 OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(SRC_LIST_C))) obj/boot.o
 LIBS = basic_kernel/aarch64_basic_kernel
 BASIC_KERNEL_DIR= ../../lib/basic_kernel
@@ -79,7 +81,7 @@ KERNEL_POSITION=0x80000000
 ifndef
 PASSWORD=0xff00f0ca
 endif
-DTB_ADDR=0x90000000UL
+DTB_ADDR=0x88000000UL
 ifndef BOOTARGS
 BOOTARGS=-date '$(shell date)' -password $(PASSWORD)
 endif
@@ -98,7 +100,7 @@ ARCH= -mabi=lp64 -march=armv8.1-a
 CONFIG_FILE= arm_BM.py
 
 GEM5_OPTIONS=-i -v
-GEM5_DEBUG_FLAGS=--debug-flags=Exec,PMUVerbose,Faults,Arm#,TLBVerbose,TLB
+GEM5_DEBUG_FLAGS=--debug-flags=Exec,PMUVerbose,Faults,Arm,Cache,TLBVerbose,TLB
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
 GEM5_QUIET_FLAGS=
 CONFIG_OPTIONS= --bin=$(TARGET)  --full_system --caches --cpu=$(CPU_COUNT) --boot_args="$(BOOTARGS)"
@@ -123,14 +125,14 @@ LD_FLAGS = $(INCLUDE_LIB_DIR) $(COMMON_DEFINE) -nostartfiles -fPIC -nostdlib -st
 default: bin/basic_kernel_example.bin
 
 empty:
-python3:
-	python3 -i scripts/ExampleRunner.py
 all: $(OBJ_LIST) bin/basic_kernel_example.bin
+#rool for updating makefile
 update_makefile:
 ifeq ($(PWD),$(realpath $(PWD)/$(ORIGINAL_TEMPLATE_DIR)))
 		$(info original directory)
 else
 		$(info updating)
+		$(MV) -f $(PWD)/Makefile $(PWD)/Makefile.old
 		$(CP) -f $(PWD)/$(ORIGINAL_TEMPLATE_DIR)/Makefile $(PWD)/Makefile
 endif
 	
@@ -144,15 +146,19 @@ gem5:  $(TARGET) gem5_export
 gem5_q:  $(TARGET) gem5_export
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
 gem5_d:  $(TARGET) gem5_export
+	$(GEM5_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
+gem5_dd:  $(TARGET) gem5_export
 	$(GEM5_DBG_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_i: gem5_export
+gem5_i:  $(TARGET) gem5_export
 	$(GEM5_CL) -i $(CONFIG_FILE_PATH)  $(CONFIG_OPTIONS)
-gem5_baremetal: gem5_export
+gem5_baremetal:  $(TARGET) gem5_export
 	$(GEM5_CL) -i $(GEM5_RELAEASE_FLAGS) $(GEM5_PATH)/configs/example/arm/baremetal.py --kernel=$(TARGET) --num-cores=$(CPU_COUNT) --cpu=hpi --disk-image=/cal/homes/forcioli/gem5/archisec_examples/systems/armv8/linaro-minimal-aarch64.img
 
-	
-
-
+#*************************************************
+#python
+#**************************************************
+cache_attack:
+	python3 scripts/cache_timing/main.py -cpu=2 -n=1 -atc=4
 #************************************
 #building target excecutable
 #************************************
@@ -182,5 +188,11 @@ clean_obj/%.o:
 	$(RM) -f $(subst clean_, ,$@)
 clean_bin/%: 
 	$(RM) -f $(subst clean_, ,$@)
-clean: $(addprefix clean_,$(OBJ_LIST)) $(addprefix clean_,$(wildcard bin/*))
+clean: 
+	$(RM) -fr bin
+	$(RM) -fr obj
+	$(RM) -fr m5out
+	$(RM) -fr res
+	$(RM) -fr runs
+	$(RM) -fr logs
 
