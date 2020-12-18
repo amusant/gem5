@@ -38,6 +38,8 @@ You can automatically launch the example using :
     make gem5
 
 This will automatically try to take a checkpoint after linux booting to launch the built binary from this point onward.
+This process can take time for the first boot.
+
 If you change the architecture and or you face problem with the checkpoint. You should delete the m5out directory:
 
     make clean_m5out
