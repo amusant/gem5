@@ -99,13 +99,13 @@ class ExampleRunner:
         self.dedicated_thread.start()
         
 
-    def wait_for_theard(self):
+    def wait_for_thread(self):
         if self.dedicated_thread!=None:
             self.dedicated_thread.join()
             self.extract()
             self.dedicated_thread=None
     def isFinished(self):
-        self.wait_for_theard()
+        self.wait_for_thread()
     def generate_name(self):
         return "example"+hex(random.randint(0,0xffffffff))
     def remove_dir(self):

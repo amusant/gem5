@@ -45,3 +45,6 @@ The ``$(BOOTARGS)`` variable inside the makefile allow you to pass argument to t
 
 # Config : ARM_BM.py
 This is a simple configuration that is compatible with any gem5 version (20.0 and Archisec version). This configuration has different parameters to change the number of CPU, the cache size and associativity and the boot arguments.
+
+# Contact
+> Quentin Forciol : <quentin.forcioli@telecom-paris.fr>

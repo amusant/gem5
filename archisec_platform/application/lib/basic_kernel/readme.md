@@ -34,6 +34,5 @@ Source sub-folders:
 - ``libfdt`` this is the libfdt source code directly imported from the linux kernel (this provide an API to explore DeviceTreeBlob)
 
 
-
-
-
+# Contact
+> Quentin Forciol : <quentin.forcioli@telecom-paris.fr>

@@ -8,3 +8,4 @@ m5out
 *.pyc
 *.img
 common/system/arm/binaries
+application/example/my_demo_example

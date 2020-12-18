@@ -163,7 +163,7 @@ class ExtracterBase:
                 er.pw=self.password()
                 er.parallel()
             for er in self.example_runner:
-                er.wait_for_theard()
+                er.wait_for_thread()
                 self.zero.append(er.run_data[0])
                 self.one.append(er.run_data[1])
                 self.common.append(er.run_data[2])
@@ -180,7 +180,7 @@ class ExtracterBase:
         self.prepare()
         self.dedicated_thread=threading.Thread(target=self)
         self.dedicated_thread.start()
-    def wait_for_theard(self):
+    def wait_for_thread(self):
         if self.dedicated_thread!=None:
             self.dedicated_thread.join()
             self.dedicated_thread=None
@@ -269,10 +269,10 @@ class ClassicalExtracter(ExtracterBase):
         if len(self.rebuilt_passw)<32:
             self.rebuilt_passw=[self.rebuilt_passw[0]]*(32-len(self.rebuilt_passw)) +self.rebuilt_passw
         print("")
-        self.extraction_sucess=(self.rebuilt_passw==self.genuine_pw)
-        return self.extraction_sucess
-    def success(self):
-        return self.extraction_sucess
+        self.extraction_success=(self.rebuilt_passw==self.genuine_pw)
+        return self.extraction_success
+    def isSuccessful(self):
+        return self.extraction_success
     def report(self):
         print("ones dyn=",self.one_dyn)
         print("zero_dyn=",self.zero_dyn)
@@ -282,7 +282,7 @@ class ClassicalExtracter(ExtracterBase):
         print(self.rebuilt_passw)
         print("genuine pasword(python):")
         print(self.genuine_pw)
-        if(self.success()):
+        if(self.isSuccessful()):
             print("PASS")
         else:
             print("FAIL")

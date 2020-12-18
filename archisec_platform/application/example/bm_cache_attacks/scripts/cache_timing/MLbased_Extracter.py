@@ -100,7 +100,6 @@ class ML_Extracter(ExtracterBase):
             return
         if(self.isModelReady()):
             self.load_model()
-            self.assessment()
         else:
             self.learn_model()
             self.save_model()

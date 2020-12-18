@@ -20,6 +20,7 @@ from telnetlib import Telnet
 
 import argparse
 from Extracters import ClassicalExtracter
+from pytorch_extracter import NN_Extracter
 from drawing_saving import *
 
 parser = argparse.ArgumentParser()
@@ -35,6 +36,8 @@ parser.add_argument("-n","--N", help="N default 100",
                     type=int,default=10)
 parser.add_argument("-r","--re_use_pw", help="extract pws from output.txt (over ride N)",
                     action="store_true")
+parser.add_argument("--nn_extracter",nargs='?',help="specify a file to use as a neural network extracter",
+                    const="",type=str,default=None)
 
 parser.add_argument("-atc","--average_trace_count", help="average trace count defaut=10",
                     type=int,default=10)
@@ -58,7 +61,7 @@ parser.add_argument("-cruns","--clean_runs",help="delete all runs",
 
 
 parser.add_argument("--l2_size",help="l2 size",
-                     type=str,default="1MB")
+                     type=str,default="8MB")
 parser.add_argument("--l2_assoc",help="l2 associativity",
                      type=int,default=8)
 
@@ -111,7 +114,17 @@ def decompress_passw(passw,n):
     return pw
 
 
+Extractor=None
 
+if args.nn_extracter:
+    nn_file=args.nn_extracter
+    class Extractor(NN_Extracter):
+        def __init__(self,*args, **kwargs):
+            super(Extractor, self).__init__(nn_file,*args,**kwargs)
+else:
+    class Extractor(ClassicalExtracter):
+        def __init__(self,*args, **kwargs):
+            super(Extractor, self).__init__(*args,**kwargs)
 
 
 
@@ -126,10 +139,9 @@ def path_set():
 
 def demo_flash_reload(cpu=2,test_pw=random.randint(0,0xffffffff)):
     print("cmp_password="+str(test_pw))
-    e=ClassicalExtracter(test_pw,cpu,args)
+    e=Extractor(test_pw,cpu,args)
     e()
-    return e.success()
-    
+    return e.isSuccessful()
 
 
 
@@ -138,12 +150,12 @@ def demo_flash_reload_n(cpu=2,pws=[random.randint(0,0xffffffff) for a in range(a
     e=[]
     for i in range(0,len(pws)):
         test_pw=pws[i]
-        e.append(ClassicalExtracter(test_pw,cpu,args))
+        e.append(Extractor(test_pw,cpu,args))
         e.parallel()
     for i in range(0,len(pws)):
         print(e.report())
-        e.wait_for_theard()
-        if(e.success()):
+        e.wait_for_thread()
+        if(e.isSuccessful()):
             print(i)
         else:
             success+=1
@@ -191,18 +203,19 @@ if __name__ == "__main__":
                 e=[]
                 for i in range(0,len(pws)):
                     test_pw=pws[i]
-                    e.append(ClassicalExtracter(test_pw,cpu,args))
-                    e[-1].parallel()
-                for ex in e:
-                    print(ex.report())
-                    ex.wait_for_theard()
-                    if(ex.success()):
+                    e.append(Extractor(test_pw,cpu,args))
+                    e[-1].prepare()
+                    e[-1]()
+                    e[-1].extract()
+                    print(e[-1].report())
+                    if(e[-1].isSuccessful()):
                         print(i)
                     else:
                         success+=1
+                    pw_result[-1].append(e[-1].isSuccessful())
                 cpus.append(cpu)
                 result.append(success/N)
-                output.write(""+str(cpu)+";"+str(e.success())+"\n")
+                output.write(""+str(cpu)+";"+str(success/N)+"\n")
                 
                 if args.log_cpu_count is not None:
                     cpu_b=int(cpu*args.log_cpu_count)
@@ -210,8 +223,8 @@ if __name__ == "__main__":
                 else:
                     cpu+=1
             except :
-                print("fail at cpu=",cpu)
-                break
+               print("fail at cpu=",cpu)
+               break
         output.close()
         print(pw_result)
         with open("res/full_result.txt","w") as full_res_file:
@@ -230,7 +243,7 @@ if __name__ == "__main__":
         
         matr=np.array(pw_result)
         matr=matr.transpose()
-        draw_pw_success_matrix(pws,matr)
+        draw_pw_success_matrix(args,pws,matr,cpus,result)
     
     if args.full_test or args.only_draw:
             draw_pw_success_matrix(args)
@@ -238,14 +251,14 @@ if __name__ == "__main__":
         res=True
         do_all=True
         print("CPU=",args.cpu)
-        path_set()
 
         success=0   
-        e_set=[ClassicalExtracter(pw,args.cpu,args) for pw in pw_set]
+        e_set=[Extractor(pw,args.cpu,args) for pw in pw_set]
         for e in e_set:
+            e.prepare()
             e.run()
             print(e.report())
-            if(not e.success()):
+            if(not e.isSuccessful()):
                 if not do_all:
                     break
             else:

@@ -114,7 +114,7 @@ GEM5_QUIET_FLAGS=
 CONFIG_CPUS_OPTIONS= --l2cache --caches --cpu-type=HPI --num-cpus=$(CPU_COUNT) --cpu-clock=1GHz
 CONFIG_MEM_OPTIONS=--mem-size=2GB --mem-type=LPDDR3_1600_1x32
 CONFIG_OPTIONS= --kernel=vmlinux --machine-type=VExpress_GEM5_V1 \
-				--command-line="console=ttyAMA0 norandmaps rw root=/dev/sda1" \
+				--command-line="console=ttyAMA0 norandmaps ro root=/dev/sda1" \
 				$(CONFIG_CPUS_OPTIONS) $(CONFIG_MEM_OPTIONS)\
 				--sys-clock=1GHz\
 				--disk-image=$(ROOT_DISK) --disk-image=./$(TARGET_DISK)
@@ -182,6 +182,7 @@ gem5_cl:
 #************************************
 $(TARGET): $(OBJ_LIST) $(COMMON_DEP) $(LIB_LIST)
 	$(CC) $(LD_FLAGS) -o $@  $(OBJ_LD_LIST) $(INCLUDE_LIB)
+	$(MKDIR) -p $(TARGET_DISKS_DIR)
 	$(CP) $(TARGET) $(TARGET_DISKS_DIR)/main
 
 $(TARGET_DISK): $(TARGET) $(wildcard $(TARGET_DISKS_DIR)/*) Makefile 
@@ -239,4 +240,5 @@ clean:
 	$(RM) -fr obj
 	$(RM) -fr m5out
 	$(RM) -f $(TARGET_DISK)
+	$(RM) -fr mnt
 

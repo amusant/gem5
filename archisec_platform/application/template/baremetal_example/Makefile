@@ -107,7 +107,7 @@ GEM5_QUIET_FLAGS=
 CONFIG_OPTIONS= --bin=$(TARGET)  --full_system --caches --cpu=$(CPU_COUNT) --boot_args="$(BOOTARGS)"
 CONFIG_AUTO_OPTIONS=--auto --auto_exit
 CONFIG_FILE_PATH=../../../common/configs/$(CONFIG_FILE)
-FSPY_CL=--mem-size=8GB --enable-security-extensions --arm-iset=aarch64 --machine-type=VExpress_GEM5_V2 --kernel=$(TARGET)  --bootloader=$(TARGET) -n $(CPU_COUNT) --cpu-type=DerivO3CPU --caches --l2cache --disk-image=/home/users/forcioli/HomeUsers/linaro-minimal-aarch64.img 
+FSPY_CL=--mem-size=8GB --enable-security-extensions --arm-iset=aarch64 --machine-type=VExpress_GEM5_V2 --kernel=$(TARGET)  --bootloader=$(TARGET) -n $(CPU_COUNT) --cpu-type=DerivO3CPU --caches --l2cache --disk-image=""
 #***************************************************************************
 #AUTO FLAGS
 #***************************************************************************
@@ -143,17 +143,17 @@ endif
 #gem5
 #***************************************************************************
 
-gem5:  $(TARGET) gem5_export
+gem5:  $(TARGET) 
 	$(GEM5_CL) $(GEM5_RELEASE_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_q:  $(TARGET) gem5_export
+gem5_q:  $(TARGET) 
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_d:  $(TARGET) gem5_export
+gem5_d:  $(TARGET) 
 	$(GEM5_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_dd:  $(TARGET) gem5_export
+gem5_dd:  $(TARGET) 
 	$(GEM5_DBG_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_i:  $(TARGET) gem5_export
+gem5_i:  $(TARGET) 
 	$(GEM5_CL) -i $(CONFIG_FILE_PATH)  $(CONFIG_OPTIONS)
-gem5_baremetal:  $(TARGET) gem5_export
+gem5_baremetal:  $(TARGET) 
 	$(GEM5_CL) -i $(GEM5_RELEASE_FLAGS) $(GEM5_PATH)/configs/example/fs.py $(FSPY_CL)
 
 #************************************
@@ -189,5 +189,5 @@ clean_bin/%:
 clean: 
 	$(RM) -fr bin
 	$(RM) -fr obj
-	$(RM) m5out
+	$(RM) -fr m5out
 

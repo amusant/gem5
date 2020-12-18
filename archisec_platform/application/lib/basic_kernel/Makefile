@@ -54,9 +54,6 @@ BOOT_FLAGS = -DENABLE_MMU
 
 
 
-INCLUDE_DIR=inc $(wildcard inc/*)
-$(info include dir=$(INCLUDE_DIR))
-
 OBJ_LD_LIST= $(OBJ_LIST)
 
 COMMON_DEP =Makefile $(wildcard $(addsuffix /*,$(INCLUDE_DIR)))
@@ -134,5 +131,6 @@ clean_bin/%:
 clean: $(addprefix clean_,$(OBJ_LIST)) $(addprefix clean_,$(wildcard bin/*)) 
 	$(RM) -fr bin
 	$(RM) -fr obj
+
 
 	

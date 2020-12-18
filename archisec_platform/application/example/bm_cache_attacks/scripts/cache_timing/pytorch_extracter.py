@@ -17,7 +17,7 @@ class NN_Extracter(ML_Extracter):
     def __init__(self,*args, **kwargs):
         self.weights=None
         super(NN_Extracter, self).__init__(*args,**kwargs)
-    
+    test_data_ratio=0.6
     class ConvModel(nn.Module):
         def __init__(self):
             super(NN_Extracter.ConvModel, self).__init__()
@@ -25,14 +25,17 @@ class NN_Extracter(ML_Extracter):
             i_n=3
             o_n=1
             lin=100
-            out_n=92
+            out_n=90
             self.first=nn.Sequential(
                 nn.Conv1d(i_n,i_n,kernel_size),
                 torch.nn.InstanceNorm1d(i_n),
                 nn.Conv1d(i_n,i_n,kernel_size),
-                nn.Sigmoid(),
+                nn.ReLU(),
             )
             self.sec0=nn.Sequential(
+                torch.nn.InstanceNorm1d(1),
+                nn.Conv1d(1,1,kernel_size),
+                nn.Sigmoid(),
                 torch.nn.InstanceNorm1d(1),
                 nn.Conv1d(1,1,kernel_size),
                 nn.Sigmoid(),
@@ -65,7 +68,7 @@ class NN_Extracter(ML_Extracter):
         self.run_results=np.array(self.run_results,dtype=np.float32)
         #lin=3
         #Lout=1=> 3+2*padding-(kernel_size-1)-1=0
-        tst_size=int(len(self.run_results)*0.9)
+        tst_size=int(len(self.run_results)*self.test_data_ratio)
         print(tst_size)
         x_train_set=self.run_results[tst_size:]
         
@@ -96,7 +99,7 @@ class NN_Extracter(ML_Extracter):
                 optimizer.step()
                 print("step[",j,"lr=",lr,"]=>",loss.item())
                 if last_loss!=None and j> 20:
-                    if abs(loss.item()-last_loss)<0.0000001 or loss.item()<0.02:
+                    if abs(loss.item()-last_loss)<0.0000001 or loss.item()<0.001:
                         break
                 last_loss=loss.item()
             except KeyboardInterrupt:
@@ -110,9 +113,27 @@ class NN_Extracter(ML_Extracter):
                     break
 
         self.assessment()
+    def extract(self):
+        data=np.array([[self.zero,self.one,self.common]],dtype=np.float32)
+        self.rebuilt_passw=self.model(torch.from_numpy(data))
+        self.rebuilt_passw=[1 if x>0.5 else 0 for x in self.rebuilt_passw[0][0]]
+        self.extraction_success=(self.rebuilt_passw==self.genuine_pw)
+        return self.extraction_success
+    def report(self):
+        print("rebuilt pasword:")
+        print(self.rebuilt_passw)
+        print("genuine pasword(python):")
+        print(self.genuine_pw)
+        if(self.isSuccessful()):
+            print("PASS")
+        else:
+            print("FAIL")
+
+    def isSuccessful(self):
+        return self.extraction_success
     def assessment(self):
         self.run_results=np.array(self.run_results,dtype=np.float32)
-        tst_size=int(len(self.run_results)*0.10)
+        tst_size=int(len(self.run_results)*self.test_data_ratio)
         x_test_set=np.array([[a for a in r[0:3]] for r in self.run_results[0:tst_size]],dtype=np.float32)
         y_test_set=np.array([[Extracters.decompress_passw(pw,32)] for pw in self.pw_set[0:tst_size]],dtype=np.float32)
         x_test_set=torch.from_numpy(x_test_set)
@@ -143,8 +164,8 @@ class NN_Extracter(ML_Extracter):
         self.model.eval()
 
     def save_model(self):
-        #torch.save(self.model, self.getModelFilename())
-        pass
+        torch.save(self.model, self.getModelFilename())
+        #pass
     def isModelReady(self):
         return os.path.exists(self.getModelFilename())
     def isExtracterLoaded(self):

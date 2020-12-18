@@ -120,7 +120,7 @@ LD_FLAGS = $(INCLUDE_LIB_DIR) $(COMMON_DEFINE) -nostartfiles -fPIC -nostdlib -st
 #***************************************************************************				 
 #rules	
 #***************************************************************************
-.PHONY: lib lib/%.a phony_rule clean gem5_export update_makefile
+.PHONY: lib lib/%.a phony_rule clean update_makefile
 
 default: bin/basic_kernel_example.bin
 
@@ -141,28 +141,35 @@ endif
 #gem5
 #***************************************************************************
 
-gem5:  $(TARGET) gem5_export
+gem5:  $(TARGET) 
 	$(GEM5_CL) $(GEM5_RELEASE_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_q:  $(TARGET) gem5_export
+gem5_q:  $(TARGET) 
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_d:  $(TARGET) gem5_export
+gem5_d:  $(TARGET) 
 	$(GEM5_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_dd:  $(TARGET) gem5_export
+gem5_dd:  $(TARGET) 
 	$(GEM5_DBG_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
-gem5_i:  $(TARGET) gem5_export
+gem5_i:  $(TARGET) 
 	$(GEM5_CL) -i $(CONFIG_FILE_PATH)  $(CONFIG_OPTIONS)
-gem5_baremetal:  $(TARGET) gem5_export
+gem5_baremetal:  $(TARGET) 
 	$(GEM5_CL) -i $(GEM5_RELAEASE_FLAGS) $(GEM5_PATH)/configs/example/arm/baremetal.py --kernel=$(TARGET) --num-cores=$(CPU_COUNT) --cpu=hpi --disk-image=/cal/homes/forcioli/gem5/archisec_examples/systems/armv8/linaro-minimal-aarch64.img
+gem5_cl:
+	$(GEM5_CL) $(GEM5_OMMANDLINE)
 
 #*************************************************
-#python
+#python3
 #**************************************************
 cache_attack:
-	python3 scripts/cache_timing/main.py -cpu=2 -n=1 -atc=4
+	python3 scripts/cache_timing/main.py -cpu=8 --log_cpu_count -n=4 -atc=4 --full_test --nn_extracter=res/cnn_exmaple3.save
+generate_dataset:
+	python3 scripts/cache_timing/pytorch_extracter.py
+python3:
+	python3 $(PY_SCRIPT)
 #************************************
 #building target excecutable
 #************************************
 $(TARGET): $(OBJ_LIST) $(COMMON_DEP) $(LIB_LIST)
+	$(MKDIR) -p bin
 	$(CC) $(LD_FLAGS) -o $@  $(OBJ_LD_LIST) $(INCLUDE_LIB)
 
 $(GEM5_CL):
