@@ -24,8 +24,6 @@
  * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
- * Authors: Gabe Black
  */
 
 #include "dev/x86/i8254.hh"
@@ -96,10 +94,4 @@ void
 X86ISA::I8254::startup()
 {
     pit.startup();
-}
-
-X86ISA::I8254 *
-I8254Params::create()
-{
-    return new X86ISA::I8254(this);
 }

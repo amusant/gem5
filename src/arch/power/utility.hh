@@ -26,10 +26,6 @@
  * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
- * Authors: Korey Sewell
- *          Stephen Hines
- *          Timothy M. Jones
  */
 
 #ifndef __ARCH_POWER_UTILITY_HH__
@@ -56,26 +52,10 @@ copyMiscRegs(ThreadContext *src, ThreadContext *dest)
 {
 }
 
-void skipFunction(ThreadContext *tc);
-
 inline void
 advancePC(PCState &pc, const StaticInstPtr &inst)
 {
     pc.advance();
-}
-
-uint64_t getArgument(ThreadContext *tc, int &number, uint16_t size, bool fp);
-
-static inline bool
-inUserMode(ThreadContext *tc)
-{
-    return 0;
-}
-
-inline uint64_t
-getExecutingAsid(ThreadContext *tc)
-{
-    return 0;
 }
 
 } // namespace PowerISA

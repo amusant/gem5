@@ -33,11 +33,8 @@
  * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
- * Authors: Dam Sunwoo
- *          Matt Horsnell
- *          Andreas Sandberg
  */
+
 #ifndef __ARCH_ARM_PMU_HH__
 #define __ARCH_ARM_PMU_HH__
 
@@ -55,7 +52,7 @@
 #include "sim/sim_object.hh"
 #include "sim/system.hh"
 
-class ArmPMUParams;
+struct ArmPMUParams;
 class Platform;
 class ThreadContext;
 class ArmInterruptPin;
@@ -96,7 +93,7 @@ namespace ArmISA {
  */
 class PMU : public SimObject, public ArmISA::BaseISADevice {
   public:
-    PMU(const ArmPMUParams *p);
+    PMU(const ArmPMUParams &p);
     ~PMU();
 
     void addEventProbe(unsigned int id, SimObject *obj, const char *name);

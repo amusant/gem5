@@ -33,11 +33,6 @@
  * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
- * Authors: Thomas Grass
- *          Andreas Hansson
- *          Sascha Bischoff
- *          Neha Agarwal
  */
 
 #include "cpu/testers/traffic_gen/dram_gen.hh"
@@ -50,7 +45,7 @@
 #include "enums/AddrMap.hh"
 
 DramGen::DramGen(SimObject &obj,
-                 MasterID master_id, Tick _duration,
+                 RequestorID requestor_id, Tick _duration,
                  Addr start_addr, Addr end_addr,
                  Addr _blocksize, Addr cacheline_size,
                  Tick min_period, Tick max_period,
@@ -60,7 +55,7 @@ DramGen::DramGen(SimObject &obj,
                  unsigned int nbr_of_banks_util,
                  Enums::AddrMap addr_mapping,
                  unsigned int nbr_of_ranks)
-        : RandomGen(obj, master_id, _duration, start_addr, end_addr,
+        : RandomGen(obj, requestor_id, _duration, start_addr, end_addr,
           _blocksize, cacheline_size, min_period, max_period,
           read_percent, data_limit),
           numSeqPkts(num_seq_pkts), countNumSeqPkts(0), addr(0),

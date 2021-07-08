@@ -34,42 +34,20 @@
  * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
- * Authors: Gabe Black
  */
 
 #include "arch/x86/utility.hh"
 
 #include "arch/x86/interrupts.hh"
+#include "arch/x86/mmu.hh"
 #include "arch/x86/registers.hh"
 #include "arch/x86/x86_traits.hh"
 #include "cpu/base.hh"
 #include "fputils/fp80.h"
 #include "sim/full_system.hh"
 
-namespace X86ISA {
-
-uint64_t
-getArgument(ThreadContext *tc, int &number, uint16_t size, bool fp)
+namespace X86ISA
 {
-    if (fp) {
-        panic("getArgument(): Floating point arguments not implemented\n");
-    } else if (size != 8) {
-        panic("getArgument(): Can only handle 64-bit arguments.\n");
-    }
-
-    // The first 6 integer arguments are passed in registers, the rest
-    // are passed on the stack.
-    const int int_reg_map[] = {
-        INTREG_RDI, INTREG_RSI, INTREG_RDX,
-        INTREG_RCX, INTREG_R8, INTREG_R9
-    };
-    if (number < sizeof(int_reg_map) / sizeof(*int_reg_map)) {
-        return tc->readIntReg(int_reg_map[number]);
-    } else {
-        panic("getArgument(): Don't know how to handle stack arguments.\n");
-    }
-}
 
 void
 copyMiscRegs(ThreadContext *src, ThreadContext *dest)
@@ -88,8 +66,7 @@ copyMiscRegs(ThreadContext *src, ThreadContext *dest)
     // CPU switch have different frequencies.
     dest->setMiscReg(MISCREG_TSC, src->readMiscReg(MISCREG_TSC));
 
-    dest->getITBPtr()->flushAll();
-    dest->getDTBPtr()->flushAll();
+    dest->getMMUPtr()->flushAll();
 }
 
 void
@@ -106,12 +83,6 @@ copyRegs(ThreadContext *src, ThreadContext *dest)
          dest->setCCRegFlat(i, src->readCCRegFlat(i));
     copyMiscRegs(src, dest);
     dest->pcState(src->pcState());
-}
-
-void
-skipFunction(ThreadContext *tc)
-{
-    panic("Not implemented for x86\n");
 }
 
 uint64_t

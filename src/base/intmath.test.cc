@@ -24,9 +24,6 @@
  * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
- * Authors: Bobby R. Bruce
-            Mahyar Samani
  */
 
 #include <gtest/gtest.h>
@@ -36,10 +33,12 @@
 TEST(IntmathTest, isPowerOf2)
 {
     EXPECT_TRUE(isPowerOf2(1));
+    EXPECT_TRUE(isPowerOf2(32));
     EXPECT_TRUE(isPowerOf2(65536));
     EXPECT_TRUE(isPowerOf2(131072));
     EXPECT_TRUE(isPowerOf2(262144));
     EXPECT_FALSE(isPowerOf2(0));
+    EXPECT_FALSE(isPowerOf2(36));
     EXPECT_FALSE(isPowerOf2(2521));
     EXPECT_FALSE(isPowerOf2(1679616));
 }
@@ -61,7 +60,31 @@ TEST(IntmathTest, floorLog2)
     EXPECT_EQ(16, floorLog2(65537));
     EXPECT_EQ(20, floorLog2(1783592));
     EXPECT_EQ(41, floorLog2(2821109907456));
+
+    // Test unsigned integers of various sizes.
+    EXPECT_EQ(0, floorLog2((uint8_t)1));
+    EXPECT_EQ(0, floorLog2((uint16_t)1));
+    EXPECT_EQ(0, floorLog2((uint32_t)1));
+    EXPECT_EQ(0, floorLog2((uint64_t)1));
+
+    // Test signed integers of various sizes.
+    EXPECT_EQ(0, floorLog2((int8_t)1));
+    EXPECT_EQ(0, floorLog2((int16_t)1));
+    EXPECT_EQ(0, floorLog2((int32_t)1));
+    EXPECT_EQ(0, floorLog2((int64_t)1));
 }
+
+/* The IntmathDeathTest floorLog2 test is dependent on an assert being
+ * triggered. We therefore only run this test for .debug and .opt (where
+ * `TRACING_ON == 1`).
+ */
+#if TRACING_ON
+TEST(IntmathDeathTest, floorLog2)
+{
+    // Verify a non-positive input triggers an assert.
+    EXPECT_DEATH_IF_SUPPORTED(floorLog2(0), "x > 0");
+}
+#endif
 
 TEST(IntmathTest, ceilLog2)
 {

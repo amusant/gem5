@@ -23,8 +23,6 @@
  * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
- * Authors: Gabe Black
  */
 
 #include "arch/arm/fastmodel/iris/tlb.hh"
@@ -66,10 +64,4 @@ Iris::TLB::translateTiming(const RequestPtr &req, ::ThreadContext *tc,
 {
     assert(translation);
     translation->finish(translateAtomic(req, tc, mode), req, tc, mode);
-}
-
-Iris::TLB *
-IrisTLBParams::create()
-{
-    return new Iris::TLB(this);
 }

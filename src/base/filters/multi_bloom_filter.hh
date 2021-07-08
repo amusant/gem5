@@ -25,8 +25,6 @@
  * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- *
- * Authors: Daniel Carvalho
  */
 
 #ifndef __BASE_FILTERS_MULTI_BLOOM_FILTER_HH__
@@ -48,7 +46,7 @@ namespace BloomFilter {
 class Multi : public Base
 {
   public:
-    Multi(const BloomFilterMultiParams* p);
+    Multi(const BloomFilterMultiParams &p);
     ~Multi();
 
     void clear() override;
