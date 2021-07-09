@@ -1,7 +1,7 @@
 # Authors: Minesh Patel
 
 from m5.params import *
-from AbstractMemory import *
+from m5.objects.AbstractMemory import *
 
 # A wrapper for Ramulator
 class Ramulator(AbstractMemory):

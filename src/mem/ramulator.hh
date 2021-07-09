@@ -86,7 +86,7 @@ private:
 
 public:
     typedef RamulatorParams Params;
-    Ramulator(const Params *p);
+    Ramulator(const Params &p);
     virtual void init() override;
     virtual void startup() override;
     DrainState drain() override;

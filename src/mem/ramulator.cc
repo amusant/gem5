@@ -11,12 +11,12 @@
 #include "debug/Ramulator.hh"
 #include "sim/system.hh"
 
-Ramulator::Ramulator(const Params *p):
+Ramulator::Ramulator(const Params &p):
     AbstractMemory(p),
     port(name() + ".port", *this),
     requestsInFlight(0),
-    config_file(p->ramulatorConfigFile),
-    configs(p->ramulatorConfigFile),
+    config_file(p.ramulatorConfigFile),
+    configs(p.ramulatorConfigFile),
     wrapper(NULL),
     read_cb_func(std::bind(&Ramulator::readComplete,
     this, std::placeholders::_1)),
@@ -30,9 +30,9 @@ Ramulator::Ramulator(const Params *p):
 {
     DPRINTF(Ramulator,
         "Ramulator::Ramulator() called with config file \"%s\" and %d cpus\n",
-        config_file.c_str(), p->num_cpus);
+        config_file.c_str(), p.num_cpus);
 
-    configs.set_core_num(p->num_cpus);
+    configs.set_core_num(p.num_cpus);
 }
 
 Ramulator::~Ramulator()
@@ -45,7 +45,7 @@ void Ramulator::init()
 {
     AbstractMemory::init();
 
-    if (!port.isConnected()){
+    if (!port.isConnected()) {
         fatal("Ramulator port %s is not connected\n", name());
     } else {
         port.sendRangeChange();
@@ -58,10 +58,10 @@ void Ramulator::init()
     DPRINTF(Ramulator,
     "Initialzed Ramulator with config file '%s' (tCK=%lf, %d ticks per clk)\n",
     config_file.c_str(), wrapper->tCK, ticks_per_clk);
-    Callback* cb = new MakeCallback<ramulator::Gem5Wrapper,
-    &ramulator::Gem5Wrapper::finish>(wrapper);
-    registerExitCallback(cb);
+
+    registerExitCallback([this]() { wrapper->finish(); });
 }
+
 
 void Ramulator::startup() {
     DPRINTF(Ramulator, "Ramulator::startup()\n");
@@ -242,8 +242,4 @@ void Ramulator::writeComplete(ramulator::Request& req){
 
     if (numOutstanding() == 0)
         signalDrainDone();
-}
-
-Ramulator *RamulatorParams::create(){
-    return new Ramulator(this);
 }
