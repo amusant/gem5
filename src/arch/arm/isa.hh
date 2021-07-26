@@ -499,7 +499,6 @@ namespace ArmISA
         }
 
         BaseISADevice &getGenericTimer();
-        BaseISADevice &getGICv3CPUInterface();
 
       private:
         void assert32() { assert(((CPSR)readMiscReg(MISCREG_CPSR)).width); }
@@ -888,6 +887,8 @@ namespace ArmISA
             assert(afterStartup);
             return gicv3CpuInterface != nullptr;
         }
+
+        BaseISADevice &getGICv3CPUInterface();
 
         enums::VecRegRenameMode
         initVecRegRenameMode() const override

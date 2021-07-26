@@ -53,7 +53,7 @@ class Gicv3Redistributor;
 class Gicv3CPUInterface : public ArmISA::BaseISADevice, public Serializable
 {
   private:
-
+    friend class ArmISA::Interrupts;
     friend class Gicv3Distributor;
     friend class Gicv3Redistributor;
 
