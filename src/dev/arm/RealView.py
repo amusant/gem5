@@ -1430,10 +1430,15 @@ class VExpress_GEM5_Foundation(VExpress_GEM5_Base):
         pci_pio_base=0x50000000,
         pci_mem_base=0x4000000000,
         int_policy="ARM_PCI_INT_DEV", int_base=100, int_count=4)
+    #TODO: preventing access from unsecure world to the trusted RAM
+    trusted_dram=SimpleMemory(range=AddrRange(0x6000000, size='32MB'),
+                        conf_table_reported=False)
+    fake_scu= AmbaFake(pio_addr=0x2c000000, ignore_access=True)
 
     def _on_chip_devices(self):
         return super(VExpress_GEM5_Foundation, self)._on_chip_devices() + [
-                self.gic
+                self.gic,
+                self.fake_scu
             ]
 
     def _off_chip_devices(self):
@@ -1441,7 +1446,10 @@ class VExpress_GEM5_Foundation(VExpress_GEM5_Base):
                 self.clcd,
                 self.sp810_fake,
         ]
-
+    def _on_chip_memory(self):
+        return super(VExpress_GEM5_Foundation, self)._on_chip_memory() + [
+                self.trusted_dram
+        ]
     def setupBootLoader(self, cur_sys, loc, boot_loader=None):
         if boot_loader is None:
             boot_loader = [ loc('boot_v2.arm64') ]
