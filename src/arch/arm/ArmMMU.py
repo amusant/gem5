@@ -38,6 +38,7 @@
 from m5.objects.ArmTLB import ArmTLB, ArmStage2TLB
 from m5.objects.BaseMMU import BaseMMU
 from m5.objects.ClockedObject import ClockedObject
+from m5.objects.XBar import NoncoherentXBar
 from m5.params import *
 from m5.proxy import *
 
@@ -87,13 +88,21 @@ class ArmMMU(BaseMMU):
 
     sys = Param.System(Parent.any, "system object parameter")
 
+    dtb_xbar=NoncoherentXBar(frontend_latency = 0,
+    forward_latency = 0,response_latency = 0,
+     width=256)
+    itb_xbar=NoncoherentXBar(frontend_latency = 0,
+    forward_latency = 0,response_latency = 0,
+    width=256)
     @classmethod
     def walkerPorts(cls):
         return ["mmu.itb_walker.port", "mmu.dtb_walker.port",
                 "mmu.stage2_itb_walker.port", "mmu.stage2_dtb_walker.port"]
 
     def connectWalkerPorts(self, iport, dport):
-        self.itb_walker.port = iport
-        self.dtb_walker.port = dport
-        self.stage2_itb_walker.port = iport
-        self.stage2_dtb_walker.port = dport
+        self.itb_xbar.mem_side_ports=iport
+        self.dtb_xbar.mem_side_ports=dport
+        self.itb_walker.port = self.itb_xbar.cpu_side_ports
+        self.dtb_walker.port = self.dtb_xbar.cpu_side_ports
+        self.stage2_itb_walker.port = self.itb_xbar.cpu_side_ports
+        self.stage2_dtb_walker.port = self.dtb_xbar.cpu_side_ports
