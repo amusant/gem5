@@ -42,14 +42,15 @@
 #define __ARCH_ARM_INTERRUPT_HH__
 
 #include "arch/arm/faults.hh"
-#include "arch/arm/isa_traits.hh"
-#include "arch/arm/miscregs.hh"
-#include "arch/arm/registers.hh"
+#include "arch/arm/regs/misc.hh"
 #include "arch/arm/utility.hh"
 #include "arch/generic/interrupts.hh"
 #include "cpu/thread_context.hh"
 #include "debug/Interrupt.hh"
 #include "params/ArmInterrupts.hh"
+
+namespace gem5
+{
 
 namespace ArmISA
 {
@@ -93,7 +94,7 @@ class Interrupts : public BaseInterrupts
             panic("No support for other interrupt indexes\n");
 
         interrupts[int_num] = true;
-        intStatus |= ULL(1) << int_num;
+        intStatus |= 1ULL << int_num;
     }
 
     void
@@ -108,7 +109,7 @@ class Interrupts : public BaseInterrupts
             panic("No support for other interrupt indexes\n");
 
         interrupts[int_num] = false;
-        intStatus &= ~(ULL(1) << int_num);
+        intStatus &= ~(1ULL << int_num);
     }
 
     void
@@ -119,13 +120,18 @@ class Interrupts : public BaseInterrupts
         memset(interrupts, 0, sizeof(interrupts));
     }
 
-    enum InterruptMask {
+    enum InterruptMask
+    {
         INT_MASK_M, // masked (subject to PSTATE.{A,I,F} mask bit
         INT_MASK_T, // taken regardless of mask
         INT_MASK_P  // pending
     };
 
     bool takeInt(InterruptTypes int_type) const;
+    //this function check for FIQ or IRQ that changed nature of interrupt
+    //because of EL change
+    //(G1NS et G1S IRQ are FIQ if not in the right security setting)
+    void checkForFiqIrqMutation() const;
 
     bool
     checkInterrupts() const override
@@ -162,9 +168,15 @@ class Interrupts : public BaseInterrupts
         bool take_irq = takeInt(INT_IRQ);
         bool take_fiq = takeInt(INT_FIQ);
         bool take_ea =  takeInt(INT_ABT);
-
-        return ((interrupts[INT_IRQ] && take_irq)                   ||
-                (interrupts[INT_FIQ] && take_fiq)                   ||
+        bool is_irq =(interrupts[INT_IRQ] && take_irq);
+        bool is_fiq =(interrupts[INT_FIQ] && take_fiq);
+        if (is_irq || is_fiq) {
+            checkForFiqIrqMutation();
+            is_irq =(interrupts[INT_IRQ] && take_irq);
+            is_fiq =(interrupts[INT_FIQ] && take_fiq);
+        }
+        return (    is_irq                                          ||
+                    is_fiq                                          ||
                 (interrupts[INT_ABT] && take_ea)                    ||
                 ((interrupts[INT_VIRT_IRQ] || hcr.vi) && allowVIrq) ||
                 ((interrupts[INT_VIRT_FIQ] || hcr.vf) && allowVFiq) ||
@@ -299,6 +311,8 @@ class Interrupts : public BaseInterrupts
         UNSERIALIZE_SCALAR(intStatus);
     }
 };
+
 } // namespace ARM_ISA
+} // namespace gem5
 
 #endif // __ARCH_ARM_INTERRUPT_HH__

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2012-2019 ARM Limited
+ * Copyright (c) 2010, 2012-2019, 2021 Arm Limited
  * All rights reserved
  *
  * The license below extends only to copyright in the software and shall
@@ -36,26 +36,32 @@
  */
 #include "arch/arm/table_walker.hh"
 
+#include <cassert>
 #include <memory>
 
 #include "arch/arm/faults.hh"
-#include "arch/arm/stage2_mmu.hh"
+#include "arch/arm/mmu.hh"
 #include "arch/arm/system.hh"
 #include "arch/arm/tlb.hh"
+#include "base/compiler.hh"
 #include "cpu/base.hh"
 #include "cpu/thread_context.hh"
 #include "debug/Checkpoint.hh"
 #include "debug/Drain.hh"
+#include "debug/PageTableWalker.hh"
 #include "debug/TLB.hh"
 #include "debug/TLBVerbose.hh"
-#include "dev/dma_device.hh"
 #include "sim/system.hh"
+
+namespace gem5
+{
 
 using namespace ArmISA;
 
 TableWalker::TableWalker(const Params &p)
     : ClockedObject(p),
-      stage2Mmu(NULL), port(NULL), requestorId(Request::invldRequestorId),
+      requestorId(p.sys->getRequestorId(this)),
+      port(new Port(this, requestorId)),
       isStage2(p.is_stage2), tlb(NULL),
       currState(NULL), pending(false),
       numSquashable(p.num_squash_per_cycle),
@@ -96,31 +102,17 @@ TableWalker::~TableWalker()
     ;
 }
 
-void
-TableWalker::setMMU(Stage2MMU *m, RequestorID requestor_id)
+TableWalker::Port &
+TableWalker::getTableWalkerPort()
 {
-    stage2Mmu = m;
-    port = &m->getDMAPort();
-    requestorId = requestor_id;
-}
-
-void
-TableWalker::init()
-{
-    fatal_if(!stage2Mmu, "Table walker must have a valid stage-2 MMU\n");
-    fatal_if(!port, "Table walker must have a valid port\n");
-    fatal_if(!tlb, "Table walker must have a valid TLB\n");
+    return static_cast<Port&>(getPort("port"));
 }
 
 Port &
 TableWalker::getPort(const std::string &if_name, PortID idx)
 {
     if (if_name == "port") {
-        if (!isStage2) {
-            return *port;
-        } else {
-            fatal("Cannot access table walker port through stage-two walker\n");
-        }
+        return *port;
     }
     return ClockedObject::getPort(if_name, idx);
 }
@@ -136,9 +128,110 @@ TableWalker::WalkerState::WalkerState() :
     secureLookup(false), rwTable(false), userTable(false), xnTable(false),
     pxnTable(false), hpd(false), stage2Req(false),
     stage2Tran(nullptr), timing(false), functional(false),
-    mode(BaseTLB::Read), tranType(TLB::NormalTran), l2Desc(l1Desc),
+    mode(BaseMMU::Read), tranType(MMU::NormalTran), l2Desc(l1Desc),
     delayed(false), tableWalker(nullptr)
 {
+}
+
+TableWalker::Port::Port(TableWalker *_walker, RequestorID id)
+  : QueuedRequestPort(_walker->name() + ".port", _walker,
+        reqQueue, snoopRespQueue),
+    reqQueue(*_walker, *this), snoopRespQueue(*_walker, *this),
+    requestorId(id)
+{
+}
+
+PacketPtr
+TableWalker::Port::createPacket(
+    Addr desc_addr, int size,
+    uint8_t *data, Request::Flags flags, Tick delay,
+    Event *event)
+{
+    RequestPtr req = std::make_shared<Request>(
+        desc_addr, size, flags, requestorId);
+    req->taskId(context_switch_task_id::DMA);
+
+    PacketPtr pkt = new Packet(req, MemCmd::ReadReq);
+    pkt->dataStatic(data);
+
+    auto state = new TableWalkerState;
+    state->event = event;
+    state->delay = delay;
+
+    pkt->senderState = state;
+    return pkt;
+}
+
+void
+TableWalker::Port::sendFunctionalReq(
+    Addr desc_addr, int size,
+    uint8_t *data, Request::Flags flags)
+{
+    auto pkt = createPacket(desc_addr, size, data, flags, 0, nullptr);
+
+    sendFunctional(pkt);
+
+    handleRespPacket(pkt);
+}
+
+void
+TableWalker::Port::sendAtomicReq(
+    Addr desc_addr, int size,
+    uint8_t *data, Request::Flags flags, Tick delay)
+{
+    auto pkt = createPacket(desc_addr, size, data, flags, delay, nullptr);
+
+    Tick lat = sendAtomic(pkt);
+
+    handleRespPacket(pkt, lat);
+}
+
+void
+TableWalker::Port::sendTimingReq(
+    Addr desc_addr, int size,
+    uint8_t *data, Request::Flags flags, Tick delay,
+    Event *event)
+{
+    auto pkt = createPacket(desc_addr, size, data, flags, delay, event);
+
+    schedTimingReq(pkt, curTick());
+}
+
+bool
+TableWalker::Port::recvTimingResp(PacketPtr pkt)
+{
+    // We shouldn't ever get a cacheable block in Modified state.
+    assert(pkt->req->isUncacheable() ||
+           !(pkt->cacheResponding() && !pkt->hasSharers()));
+
+    handleRespPacket(pkt);
+
+    return true;
+}
+
+void
+TableWalker::Port::handleRespPacket(PacketPtr pkt, Tick delay)
+{
+    // Should always see a response with a sender state.
+    assert(pkt->isResponse());
+
+    // Get the DMA sender state.
+    auto *state = dynamic_cast<TableWalkerState*>(pkt->senderState);
+    assert(state);
+
+    handleResp(state, pkt->getAddr(), pkt->req->getSize(), delay);
+
+    delete pkt;
+}
+
+void
+TableWalker::Port::handleResp(TableWalkerState *state, Addr addr,
+                              Addr size, Tick delay)
+{
+    if (state->event) {
+        owner.schedule(state->event, curTick() + delay);
+    }
+    delete state;
 }
 
 void
@@ -187,9 +280,9 @@ TableWalker::drainResume()
 
 Fault
 TableWalker::walk(const RequestPtr &_req, ThreadContext *_tc, uint16_t _asid,
-                  uint8_t _vmid, bool _isHyp, TLB::Mode _mode,
-                  TLB::Translation *_trans, bool _timing, bool _functional,
-                  bool secure, TLB::ArmTranslationType tranType,
+                  vmid_t _vmid, bool _isHyp, MMU::Mode _mode,
+                  MMU::Translation *_trans, bool _timing, bool _functional,
+                  bool secure, MMU::ArmTranslationType tranType,
                   bool _stage2Req)
 {
     assert(!(_functional && _timing));
@@ -201,7 +294,7 @@ TableWalker::walk(const RequestPtr &_req, ThreadContext *_tc, uint16_t _asid,
         // For atomic mode, a new WalkerState instance should be only created
         // once per TLB. For timing mode, a new instance is generated for every
         // TLB miss.
-        DPRINTF(TLBVerbose, "creating new instance of WalkerState\n");
+        DPRINTF(PageTableWalker, "creating new instance of WalkerState\n");
 
         currState = new WalkerState();
         currState->tableWalker = this;
@@ -209,7 +302,8 @@ TableWalker::walk(const RequestPtr &_req, ThreadContext *_tc, uint16_t _asid,
         // If we are mixing functional mode with timing (or even
         // atomic), we need to to be careful and clean up after
         // ourselves to not risk getting into an inconsistent state.
-        DPRINTF(TLBVerbose, "creating functional instance of WalkerState\n");
+        DPRINTF(PageTableWalker,
+                "creating functional instance of WalkerState\n");
         savedCurrState = currState;
         currState = new WalkerState();
         currState->tableWalker = this;
@@ -237,7 +331,7 @@ TableWalker::walk(const RequestPtr &_req, ThreadContext *_tc, uint16_t _asid,
         currState->aarch64 = ELIs64(_tc, EL2);
     } else {
         currState->el =
-            TLB::tranTypeEL(_tc->readMiscReg(MISCREG_CPSR), tranType);
+            MMU::tranTypeEL(_tc->readMiscReg(MISCREG_CPSR), tranType);
         currState->aarch64 =
             ELIs64(_tc, currState->el == EL0 ? EL1 : currState->el);
     }
@@ -260,7 +354,7 @@ TableWalker::walk(const RequestPtr &_req, ThreadContext *_tc, uint16_t _asid,
     if (currState->aarch64)
         currState->vaddr = purifyTaggedAddr(currState->vaddr_tainted,
                                             currState->tc, currState->el,
-                                            currState->mode==TLB::Execute);
+                                            currState->mode==BaseMMU::Execute);
     else
         currState->vaddr = currState->vaddr_tainted;
 
@@ -315,8 +409,8 @@ TableWalker::walk(const RequestPtr &_req, ThreadContext *_tc, uint16_t _asid,
     }
     sctlr = currState->sctlr;
 
-    currState->isFetch = (currState->mode == TLB::Execute);
-    currState->isWrite = (currState->mode == TLB::Write);
+    currState->isFetch = (currState->mode == BaseMMU::Execute);
+    currState->isWrite = (currState->mode == BaseMMU::Write);
 
     stats.requestOrigin[REQUESTED][currState->isFetch]++;
 
@@ -384,9 +478,9 @@ TableWalker::processWalkWrapper()
 
     // Check if a previous walk filled this request already
     // @TODO Should this always be the TLB or should we look in the stage2 TLB?
-    TlbEntry* te = tlb->lookup(currState->vaddr, currState->asid,
-            currState->vmid, currState->isHyp, currState->isSecure, true, false,
-            currState->el, false);
+    TlbEntry* te = mmu->lookup(currState->vaddr, currState->asid,
+        currState->vmid, currState->isHyp, currState->isSecure, true, false,
+        currState->el, false, isStage2, currState->mode);
 
     // Check if we still need to have a walk for this request. If the requesting
     // instruction has been squashed, or a previous walk has filled the TLB with
@@ -439,9 +533,9 @@ TableWalker::processWalkWrapper()
         } else {
             // translate the request now that we know it will work
             stats.walkServiceTime.sample(curTick() - currState->startTime);
-            tlb->translateTiming(currState->req, currState->tc,
-                        currState->transState, currState->mode);
-
+            mmu->translateTiming(currState->req, currState->tc,
+                currState->transState, currState->mode,
+                currState->tranType, isStage2);
         }
 
         // delete the current request
@@ -450,9 +544,9 @@ TableWalker::processWalkWrapper()
         // peak at the next one
         if (pendingQueue.size()) {
             currState = pendingQueue.front();
-            te = tlb->lookup(currState->vaddr, currState->asid,
+            te = mmu->lookup(currState->vaddr, currState->asid,
                 currState->vmid, currState->isHyp, currState->isSecure, true,
-                false, currState->el, false);
+                false, currState->el, false, isStage2, currState->mode);
         } else {
             // Terminate the loop, nothing more to do
             currState = NULL;
@@ -540,7 +634,7 @@ TableWalker::processWalk()
     // Trickbox address check
     Fault f;
     f = testWalk(l1desc_addr, sizeof(uint32_t),
-                 TlbEntry::DomainType::NoAccess, L1);
+                 TlbEntry::DomainType::NoAccess, L1, isStage2);
     if (f) {
         DPRINTF(TLB, "Trickbox check caused fault on %#x\n", currState->vaddr_tainted);
         if (currState->timing) {
@@ -713,7 +807,8 @@ TableWalker::processWalkLPAE()
 
     // Trickbox address check
     Fault f = testWalk(desc_addr, sizeof(uint64_t),
-                       TlbEntry::DomainType::NoAccess, start_lookup_level);
+                       TlbEntry::DomainType::NoAccess, start_lookup_level,
+                       isStage2);
     if (f) {
         DPRINTF(TLB, "Trickbox check caused fault on %#x\n", currState->vaddr_tainted);
         if (currState->timing) {
@@ -793,7 +888,7 @@ TableWalker::processWalkAArch64()
 
     int top_bit = computeAddrTop(currState->tc,
         bits(currState->vaddr, 55),
-        currState->mode==TLB::Execute,
+        currState->mode==BaseMMU::Execute,
         currState->tcr,
         currState->el);
 
@@ -1011,7 +1106,8 @@ TableWalker::processWalkAArch64()
     // (grain_size + N*stride), for N = {1, 2, 3}.
     // A value of 64 will never succeed and a value of 0 will always succeed.
     if (start_lookup_level == MAX_LOOKUP_LEVELS) {
-        struct GrainMap {
+        struct GrainMap
+        {
             GrainSize grain_size;
             unsigned lookup_level_cutoff[MAX_LOOKUP_LEVELS];
         };
@@ -1102,7 +1198,7 @@ TableWalker::processWalkAArch64()
 
     // Trickbox address check
     Fault f = testWalk(desc_addr, sizeof(uint64_t),
-                       TlbEntry::DomainType::NoAccess, start_lookup_level);
+                       TlbEntry::DomainType::NoAccess, start_lookup_level, isStage2);
     if (f) {
         DPRINTF(TLB, "Trickbox check caused fault on %#x\n", currState->vaddr_tainted);
         if (currState->timing) {
@@ -1353,16 +1449,16 @@ TableWalker::memAttrs(ThreadContext *tc, TlbEntry &te, SCTLR sctlr,
 
 void
 TableWalker::memAttrsLPAE(ThreadContext *tc, TlbEntry &te,
-    LongDescriptor &lDescriptor)
+    LongDescriptor &l_descriptor)
 {
     assert(_haveLPAE);
 
     uint8_t attr;
-    uint8_t sh = lDescriptor.sh();
+    uint8_t sh = l_descriptor.sh();
     // Different format and source of attributes if this is a stage 2
     // translation
     if (isStage2) {
-        attr = lDescriptor.memAttr();
+        attr = l_descriptor.memAttr();
         uint8_t attr_3_2 = (attr >> 2) & 0x3;
         uint8_t attr_1_0 =  attr       & 0x3;
 
@@ -1383,7 +1479,7 @@ TableWalker::memAttrsLPAE(ThreadContext *tc, TlbEntry &te,
             te.nonCacheable = (attr_3_2 == 1) || (attr_1_0 == 1);
         }
     } else {
-        uint8_t attrIndx = lDescriptor.attrIndx();
+        uint8_t attrIndx = l_descriptor.attrIndx();
 
         // LPAE always uses remapping of memory attributes, irrespective of the
         // value of SCTLR.TRE
@@ -1479,15 +1575,15 @@ TableWalker::memAttrsLPAE(ThreadContext *tc, TlbEntry &te,
 
 void
 TableWalker::memAttrsAArch64(ThreadContext *tc, TlbEntry &te,
-                             LongDescriptor &lDescriptor)
+                             LongDescriptor &l_descriptor)
 {
     uint8_t attr;
     uint8_t attr_hi;
     uint8_t attr_lo;
-    uint8_t sh = lDescriptor.sh();
+    uint8_t sh = l_descriptor.sh();
 
     if (isStage2) {
-        attr = lDescriptor.memAttr();
+        attr = l_descriptor.memAttr();
         uint8_t attr_hi = (attr >> 2) & 0x3;
         uint8_t attr_lo =  attr       & 0x3;
 
@@ -1511,7 +1607,7 @@ TableWalker::memAttrsAArch64(ThreadContext *tc, TlbEntry &te,
                 (attr_lo == 1) || (attr_lo == 2);
         }
     } else {
-        uint8_t attrIndx = lDescriptor.attrIndx();
+        uint8_t attrIndx = l_descriptor.attrIndx();
 
         DPRINTF(TLBVerbose, "memAttrsAArch64 AttrIndx:%#x sh:%#x\n", attrIndx, sh);
         ExceptionLevel regime =  s1TranslationRegime(tc, currState->el);
@@ -1559,7 +1655,7 @@ TableWalker::memAttrsAArch64(ThreadContext *tc, TlbEntry &te,
           case 0x1 ... 0x3: // Normal Memory, Inner Write-through transient
           case 0x9 ... 0xb: // Normal Memory, Inner Write-through non-transient
             warn_if(!attr_hi, "Unpredictable behavior");
-            M5_FALLTHROUGH;
+            [[fallthrough]];
           case 0x4:         // Device-nGnRE memory or
                             // Normal memory, Inner Non-cacheable
           case 0x8:         // Device-nGRE memory or
@@ -1647,7 +1743,8 @@ TableWalker::doL1Descriptor()
 
             // Trickbox address check
             currState->fault = testWalk(l2desc_addr, sizeof(uint32_t),
-                                        currState->l1Desc.domain(), L2);
+                                        currState->l1Desc.domain(), L2,
+                                        isStage2);
 
             if (currState->fault) {
                 if (!currState->timing) {
@@ -1719,7 +1816,7 @@ TableWalker::doLongDescriptor()
 
     if ((currState->longDesc.type() == LongDescriptor::Block) ||
         (currState->longDesc.type() == LongDescriptor::Page)) {
-        DPRINTF(TLBVerbose, "Analyzing L%d descriptor: %#llx, pxn: %d, "
+        DPRINTF(PageTableWalker, "Analyzing L%d descriptor: %#llx, pxn: %d, "
                 "xn: %d, ap: %d, af: %d, type: %d\n",
                 currState->longDesc.lookupLevel,
                 currState->longDesc.data,
@@ -1729,7 +1826,7 @@ TableWalker::doLongDescriptor()
                 currState->longDesc.af(),
                 currState->longDesc.type());
     } else {
-        DPRINTF(TLBVerbose, "Analyzing L%d descriptor: %#llx, type: %d\n",
+        DPRINTF(PageTableWalker, "Analyzing L%d descriptor: %#llx, type: %d\n",
                 currState->longDesc.lookupLevel,
                 currState->longDesc.data,
                 currState->longDesc.type());
@@ -1815,7 +1912,7 @@ TableWalker::doLongDescriptor()
             // Trickbox address check
             currState->fault = testWalk(
                 next_desc_addr, sizeof(uint64_t), TlbEntry::DomainType::Client,
-                toLookupLevel(currState->longDesc.lookupLevel +1));
+                toLookupLevel(currState->longDesc.lookupLevel +1), isStage2);
 
             if (currState->fault) {
                 if (!currState->timing) {
@@ -1930,10 +2027,13 @@ TableWalker::doL1DescriptorWrapper()
     }
 
 
-    DPRINTF(TLBVerbose, "L1 Desc object host addr: %p\n",&currState->l1Desc.data);
-    DPRINTF(TLBVerbose, "L1 Desc object      data: %08x\n",currState->l1Desc.data);
+    DPRINTF(PageTableWalker, "L1 Desc object host addr: %p\n",
+            &currState->l1Desc.data);
+    DPRINTF(PageTableWalker, "L1 Desc object      data: %08x\n",
+            currState->l1Desc.data);
 
-    DPRINTF(TLBVerbose, "calling doL1Descriptor for vaddr:%#x\n", currState->vaddr_tainted);
+    DPRINTF(PageTableWalker, "calling doL1Descriptor for vaddr:%#x\n",
+            currState->vaddr_tainted);
     doL1Descriptor();
 
     stateQueues[L1].pop_front();
@@ -1955,9 +2055,12 @@ TableWalker::doL1DescriptorWrapper()
         // delay is not set so there is no L2 to do
         // Don't finish the translation if a stage 2 look up is underway
         stats.walkServiceTime.sample(curTick() - currState->startTime);
-        DPRINTF(TLBVerbose, "calling translateTiming again\n");
-        tlb->translateTiming(currState->req, currState->tc,
-                             currState->transState, currState->mode);
+        DPRINTF(PageTableWalker, "calling translateTiming again\n");
+
+        mmu->translateTiming(currState->req, currState->tc,
+            currState->transState, currState->mode,
+            currState->tranType, isStage2);
+
         stats.walksShortTerminatedAtLevel[0]++;
 
         pending = false;
@@ -1985,7 +2088,7 @@ TableWalker::doL2DescriptorWrapper()
         currState->stage2Tran = NULL;
     }
 
-    DPRINTF(TLBVerbose, "calling doL2Descriptor for vaddr:%#x\n",
+    DPRINTF(PageTableWalker, "calling doL2Descriptor for vaddr:%#x\n",
             currState->vaddr_tainted);
     doL2Descriptor();
 
@@ -1996,9 +2099,12 @@ TableWalker::doL2DescriptorWrapper()
         stats.walksShortTerminatedAtLevel[1]++;
     } else {
         stats.walkServiceTime.sample(curTick() - currState->startTime);
-        DPRINTF(TLBVerbose, "calling translateTiming again\n");
-        tlb->translateTiming(currState->req, currState->tc,
-                             currState->transState, currState->mode);
+        DPRINTF(PageTableWalker, "calling translateTiming again\n");
+
+        mmu->translateTiming(currState->req, currState->tc,
+            currState->transState, currState->mode,
+            currState->tranType, isStage2);
+
         stats.walksShortTerminatedAtLevel[1]++;
     }
 
@@ -2052,7 +2158,7 @@ TableWalker::doLongDescriptorWrapper(LookupLevel curr_lookup_level)
         currState->stage2Tran = NULL;
     }
 
-    DPRINTF(TLBVerbose, "calling doLongDescriptor for vaddr:%#x\n",
+    DPRINTF(PageTableWalker, "calling doLongDescriptor for vaddr:%#x\n",
             currState->vaddr_tainted);
     doLongDescriptor();
 
@@ -2072,10 +2178,13 @@ TableWalker::doLongDescriptorWrapper(LookupLevel curr_lookup_level)
         delete currState;
     } else if (!currState->delayed) {
         // No additional lookups required
-        DPRINTF(TLBVerbose, "calling translateTiming again\n");
+        DPRINTF(PageTableWalker, "calling translateTiming again\n");
         stats.walkServiceTime.sample(curTick() - currState->startTime);
-        tlb->translateTiming(currState->req, currState->tc,
-                             currState->transState, currState->mode);
+
+        mmu->translateTiming(currState->req, currState->tc,
+            currState->transState, currState->mode,
+            currState->tranType, isStage2);
+
         stats.walksLongTerminatedAtLevel[(unsigned) curr_lookup_level]++;
 
         pending = false;
@@ -2111,7 +2220,8 @@ TableWalker::fetchDescriptor(Addr descAddr, uint8_t *data, int numBytes,
 {
     bool isTiming = currState->timing;
 
-    DPRINTF(TLBVerbose, "Fetching descriptor at address: 0x%x stage2Req: %d\n",
+    DPRINTF(PageTableWalker,
+            "Fetching descriptor at address: 0x%x stage2Req: %d\n",
             descAddr, currState->stage2Req);
 
     // If this translation has a stage 2 then we know descAddr is an IPA and
@@ -2121,16 +2231,17 @@ TableWalker::fetchDescriptor(Addr descAddr, uint8_t *data, int numBytes,
         Fault fault;
 
         if (isTiming) {
-            Stage2MMU::Stage2Translation *tran = new
-                Stage2MMU::Stage2Translation(*stage2Mmu, data, event,
-                                             currState->vaddr);
+            auto *tran = new
+                Stage2Walk(*this, data, event, currState->vaddr,
+                    currState->mode, currState->tranType);
             currState->stage2Tran = tran;
-            stage2Mmu->readDataTimed(currState->tc, descAddr, tran, numBytes,
-                                     flags);
+            readDataTimed(currState->tc, descAddr, tran, numBytes, flags);
             fault = tran->fault;
         } else {
-            fault = stage2Mmu->readDataUntimed(currState->tc,
+            fault = readDataUntimed(currState->tc,
                 currState->vaddr, descAddr, data, numBytes, flags,
+                currState->mode,
+                currState->tranType,
                 currState->functional);
         }
 
@@ -2139,7 +2250,8 @@ TableWalker::fetchDescriptor(Addr descAddr, uint8_t *data, int numBytes,
         }
         if (isTiming) {
             if (queueIndex >= 0) {
-                DPRINTF(TLBVerbose, "Adding to walker fifo: queue size before adding: %d\n",
+                DPRINTF(PageTableWalker, "Adding to walker fifo: "
+                        "queue size before adding: %d\n",
                         stateQueues[queueIndex].size());
                 stateQueues[queueIndex].push_back(currState);
                 currState = NULL;
@@ -2149,41 +2261,37 @@ TableWalker::fetchDescriptor(Addr descAddr, uint8_t *data, int numBytes,
         }
     } else {
         if (isTiming) {
-            port->dmaAction(MemCmd::ReadReq, descAddr, numBytes, event, data,
-                           currState->tc->getCpuPtr()->clockPeriod(),flags);
+            port->sendTimingReq(descAddr, numBytes, data, flags,
+                currState->tc->getCpuPtr()->clockPeriod(), event);
+
             if (queueIndex >= 0) {
-                DPRINTF(TLBVerbose, "Adding to walker fifo: queue size before adding: %d\n",
+                DPRINTF(PageTableWalker, "Adding to walker fifo: "
+                        "queue size before adding: %d\n",
                         stateQueues[queueIndex].size());
                 stateQueues[queueIndex].push_back(currState);
                 currState = NULL;
             }
         } else if (!currState->functional) {
-            port->dmaAction(MemCmd::ReadReq, descAddr, numBytes, NULL, data,
-                           currState->tc->getCpuPtr()->clockPeriod(), flags);
+            port->sendAtomicReq(descAddr, numBytes, data, flags,
+                currState->tc->getCpuPtr()->clockPeriod());
+
             (this->*doDescriptor)();
         } else {
-            RequestPtr req = std::make_shared<Request>(
-                descAddr, numBytes, flags, requestorId);
-
-            req->taskId(ContextSwitchTaskId::DMA);
-            PacketPtr  pkt = new Packet(req, MemCmd::ReadReq);
-            pkt->dataStatic(data);
-            port->sendFunctional(pkt);
+            port->sendFunctionalReq(descAddr, numBytes, data, flags);
             (this->*doDescriptor)();
-            delete pkt;
         }
     }
     return (isTiming);
 }
 
 void
-TableWalker::insertTableEntry(DescriptorBase &descriptor, bool longDescriptor)
+TableWalker::insertTableEntry(DescriptorBase &descriptor, bool long_descriptor)
 {
     TlbEntry te;
 
     // Create and fill a new page table entry
     te.valid          = true;
-    te.longDescFormat = longDescriptor;
+    te.longDescFormat = long_descriptor;
     te.isHyp          = currState->isHyp;
     te.asid           = currState->asid;
     te.vmid           = currState->vmid;
@@ -2196,6 +2304,9 @@ TableWalker::insertTableEntry(DescriptorBase &descriptor, bool longDescriptor)
     te.ns             = !descriptor.secure(haveSecurity, currState) || isStage2;
     te.nstid          = !currState->isSecure;
     te.xn             = descriptor.xn();
+    te.type           = currState->mode == BaseMMU::Execute ?
+        TypeTLB::instruction : TypeTLB::data;
+
     if (currState->aarch64)
         te.el         = currState->el;
     else
@@ -2207,24 +2318,24 @@ TableWalker::insertTableEntry(DescriptorBase &descriptor, bool longDescriptor)
     // ASID has no meaning for stage 2 TLB entries, so mark all stage 2 entries
     // as global
     te.global         = descriptor.global(currState) || isStage2;
-    if (longDescriptor) {
-        LongDescriptor lDescriptor =
+    if (long_descriptor) {
+        LongDescriptor l_descriptor =
             dynamic_cast<LongDescriptor &>(descriptor);
 
         te.xn |= currState->xnTable;
-        te.pxn = currState->pxnTable || lDescriptor.pxn();
+        te.pxn = currState->pxnTable || l_descriptor.pxn();
         if (isStage2) {
             // this is actually the HAP field, but its stored in the same bit
             // possitions as the AP field in a stage 1 translation.
-            te.hap = lDescriptor.ap();
+            te.hap = l_descriptor.ap();
         } else {
            te.ap = ((!currState->rwTable || descriptor.ap() >> 1) << 1) |
                (currState->userTable && (descriptor.ap() & 0x1));
         }
         if (currState->aarch64)
-            memAttrsAArch64(currState->tc, te, lDescriptor);
+            memAttrsAArch64(currState->tc, te, l_descriptor);
         else
-            memAttrsLPAE(currState->tc, te, lDescriptor);
+            memAttrsLPAE(currState->tc, te, l_descriptor);
     } else {
         te.ap = descriptor.ap();
         memAttrs(currState->tc, te, currState->sctlr, descriptor.texcb(),
@@ -2243,8 +2354,8 @@ TableWalker::insertTableEntry(DescriptorBase &descriptor, bool longDescriptor)
             descriptor.lookupLevel, static_cast<uint8_t>(descriptor.domain()),
             descriptor.getRawData());
 
-    // Insert the entry into the TLB
-    tlb->insert(currState->vaddr, te);
+    // Insert the entry into the TLBs
+    tlb->multiInsert(te);
     if (!currState->timing) {
         currState->tc  = NULL;
         currState->req = NULL;
@@ -2286,10 +2397,10 @@ TableWalker::pendingChange()
 
 Fault
 TableWalker::testWalk(Addr pa, Addr size, TlbEntry::DomainType domain,
-                      LookupLevel lookup_level)
+                      LookupLevel lookup_level, bool stage2)
 {
-    return tlb->testWalk(pa, size, currState->vaddr, currState->isSecure,
-                         currState->mode, domain, lookup_level);
+    return mmu->testWalk(pa, size, currState->vaddr, currState->isSecure,
+                         currState->mode, domain, lookup_level, stage2);
 }
 
 
@@ -2314,77 +2425,173 @@ TableWalker::pageSizeNtoStatBin(uint8_t N)
     }
 }
 
+Fault
+TableWalker::readDataUntimed(ThreadContext *tc, Addr vaddr, Addr desc_addr,
+    uint8_t *data, int num_bytes, Request::Flags flags, BaseMMU::Mode mode,
+    MMU::ArmTranslationType tran_type, bool functional)
+{
+    Fault fault;
+
+    // translate to physical address using the second stage MMU
+    auto req = std::make_shared<Request>();
+    req->setVirt(desc_addr, num_bytes, flags | Request::PT_WALK,
+                requestorId, 0);
+
+    if (functional) {
+        fault = mmu->translateFunctional(req, tc, BaseMMU::Read,
+            tran_type, true);
+    } else {
+        fault = mmu->translateAtomic(req, tc, BaseMMU::Read,
+            tran_type, true);
+    }
+
+    // Now do the access.
+    if (fault == NoFault && !req->getFlags().isSet(Request::NO_ACCESS)) {
+        Packet pkt = Packet(req, MemCmd::ReadReq);
+        pkt.dataStatic(data);
+        if (functional) {
+            port->sendFunctional(&pkt);
+        } else {
+            port->sendAtomic(&pkt);
+        }
+        assert(!pkt.isError());
+    }
+
+    // If there was a fault annotate it with the flag saying the foult occured
+    // while doing a translation for a stage 1 page table walk.
+    if (fault != NoFault) {
+        ArmFault *arm_fault = reinterpret_cast<ArmFault *>(fault.get());
+        arm_fault->annotate(ArmFault::S1PTW, true);
+        arm_fault->annotate(ArmFault::OVA, vaddr);
+    }
+    return fault;
+}
+
+void
+TableWalker::readDataTimed(ThreadContext *tc, Addr desc_addr,
+                           Stage2Walk *translation, int num_bytes,
+                           Request::Flags flags)
+{
+    // translate to physical address using the second stage MMU
+    translation->setVirt(
+            desc_addr, num_bytes, flags | Request::PT_WALK, requestorId);
+    translation->translateTiming(tc);
+}
+
+TableWalker::Stage2Walk::Stage2Walk(TableWalker &_parent,
+        uint8_t *_data, Event *_event, Addr vaddr, BaseMMU::Mode _mode,
+        MMU::ArmTranslationType tran_type)
+    : data(_data), numBytes(0), event(_event), parent(_parent),
+      oVAddr(vaddr), mode(_mode), tranType(tran_type), fault(NoFault)
+{
+    req = std::make_shared<Request>();
+}
+
+void
+TableWalker::Stage2Walk::finish(const Fault &_fault,
+                                const RequestPtr &req,
+                                ThreadContext *tc, BaseMMU::Mode mode)
+{
+    fault = _fault;
+
+    // If there was a fault annotate it with the flag saying the foult occured
+    // while doing a translation for a stage 1 page table walk.
+    if (fault != NoFault) {
+        ArmFault *arm_fault = reinterpret_cast<ArmFault *>(fault.get());
+        arm_fault->annotate(ArmFault::S1PTW, true);
+        arm_fault->annotate(ArmFault::OVA, oVAddr);
+    }
+
+    if (_fault == NoFault && !req->getFlags().isSet(Request::NO_ACCESS)) {
+        parent.getTableWalkerPort().sendTimingReq(
+            req->getPaddr(), numBytes, data, req->getFlags(),
+            tc->getCpuPtr()->clockPeriod(), event);
+    } else {
+        // We can't do the DMA access as there's been a problem, so tell the
+        // event we're done
+        event->process();
+    }
+}
+
+void
+TableWalker::Stage2Walk::translateTiming(ThreadContext *tc)
+{
+    parent.mmu->translateTiming(req, tc, this, mode, tranType, true);
+}
 
 TableWalker::TableWalkerStats::TableWalkerStats(Stats::Group *parent)
     : Stats::Group(parent),
-    ADD_STAT(walks, UNIT_COUNT, "Table walker walks requested"),
-    ADD_STAT(walksShortDescriptor, UNIT_COUNT,
+    ADD_STAT(walks, statistics::units::Count::get(),
+             "Table walker walks requested"),
+    ADD_STAT(walksShortDescriptor, statistics::units::Count::get(),
              "Table walker walks initiated with short descriptors"),
-    ADD_STAT(walksLongDescriptor, UNIT_COUNT,
+    ADD_STAT(walksLongDescriptor, statistics::units::Count::get(),
              "Table walker walks initiated with long descriptors"),
-    ADD_STAT(walksShortTerminatedAtLevel, UNIT_COUNT,
+    ADD_STAT(walksShortTerminatedAtLevel, statistics::units::Count::get(),
              "Level at which table walker walks with short descriptors "
              "terminate"),
-    ADD_STAT(walksLongTerminatedAtLevel, UNIT_COUNT,
+    ADD_STAT(walksLongTerminatedAtLevel, statistics::units::Count::get(),
              "Level at which table walker walks with long descriptors "
              "terminate"),
-    ADD_STAT(squashedBefore, UNIT_COUNT,
+    ADD_STAT(squashedBefore, statistics::units::Count::get(),
              "Table walks squashed before starting"),
-    ADD_STAT(squashedAfter, UNIT_COUNT,
+    ADD_STAT(squashedAfter, statistics::units::Count::get(),
              "Table walks squashed after completion"),
-    ADD_STAT(walkWaitTime, UNIT_TICK,
+    ADD_STAT(walkWaitTime, statistics::units::Tick::get(),
              "Table walker wait (enqueue to first request) latency"),
-    ADD_STAT(walkServiceTime, UNIT_TICK,
+    ADD_STAT(walkServiceTime, statistics::units::Tick::get(),
              "Table walker service (enqueue to completion) latency"),
-    ADD_STAT(pendingWalks, UNIT_TICK,
+    ADD_STAT(pendingWalks, statistics::units::Tick::get(),
              "Table walker pending requests distribution"),
-    ADD_STAT(pageSizes, UNIT_COUNT,
+    ADD_STAT(pageSizes, statistics::units::Count::get(),
              "Table walker page sizes translated"),
-    ADD_STAT(requestOrigin, UNIT_COUNT,
+    ADD_STAT(requestOrigin, statistics::units::Count::get(),
              "Table walker requests started/completed, data/inst")
 {
     walksShortDescriptor
-        .flags(Stats::nozero);
+        .flags(statistics::nozero);
 
     walksLongDescriptor
-        .flags(Stats::nozero);
+        .flags(statistics::nozero);
 
     walksShortTerminatedAtLevel
         .init(2)
-        .flags(Stats::nozero);
+        .flags(statistics::nozero);
 
     walksShortTerminatedAtLevel.subname(0, "Level1");
     walksShortTerminatedAtLevel.subname(1, "Level2");
 
     walksLongTerminatedAtLevel
         .init(4)
-        .flags(Stats::nozero);
+        .flags(statistics::nozero);
     walksLongTerminatedAtLevel.subname(0, "Level0");
     walksLongTerminatedAtLevel.subname(1, "Level1");
     walksLongTerminatedAtLevel.subname(2, "Level2");
     walksLongTerminatedAtLevel.subname(3, "Level3");
 
     squashedBefore
-        .flags(Stats::nozero);
+        .flags(statistics::nozero);
 
     squashedAfter
-        .flags(Stats::nozero);
+        .flags(statistics::nozero);
 
     walkWaitTime
         .init(16)
-        .flags(Stats::pdf | Stats::nozero | Stats::nonan);
+        .flags(statistics::pdf | statistics::nozero | statistics::nonan);
 
     walkServiceTime
         .init(16)
-        .flags(Stats::pdf | Stats::nozero | Stats::nonan);
+        .flags(statistics::pdf | statistics::nozero | statistics::nonan);
 
     pendingWalks
         .init(16)
-        .flags(Stats::pdf | Stats::dist | Stats::nozero | Stats::nonan);
+        .flags(statistics::pdf | statistics::dist | statistics::nozero |
+            statistics::nonan);
 
     pageSizes // see DDI 0487A D4-1661
         .init(10)
-        .flags(Stats::total | Stats::pdf | Stats::dist | Stats::nozero);
+        .flags(statistics::total | statistics::pdf | statistics::dist |
+            statistics::nozero);
     pageSizes.subname(0, "4KiB");
     pageSizes.subname(1, "16KiB");
     pageSizes.subname(2, "64KiB");
@@ -2398,9 +2605,11 @@ TableWalker::TableWalkerStats::TableWalkerStats(Stats::Group *parent)
 
     requestOrigin
         .init(2,2) // Instruction/Data, requests/completed
-        .flags(Stats::total);
+        .flags(statistics::total);
     requestOrigin.subname(0,"Requested");
     requestOrigin.subname(1,"Completed");
     requestOrigin.ysubname(0,"Data");
     requestOrigin.ysubname(1,"Inst");
 }
+
+} // namespace gem5

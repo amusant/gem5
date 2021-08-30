@@ -55,7 +55,6 @@
 #include "base/loader/object_file.hh"
 #include "base/loader/symtab.hh"
 #include "base/statistics.hh"
-#include "config/the_isa.hh"
 #include "cpu/thread_context.hh"
 #include "mem/page_table.hh"
 #include "mem/se_translating_port_proxy.hh"
@@ -66,6 +65,9 @@
 #include "sim/redirect_path.hh"
 #include "sim/syscall_desc.hh"
 #include "sim/system.hh"
+
+namespace gem5
+{
 
 namespace
 {
@@ -88,10 +90,10 @@ Process::Loader::Loader()
 
 Process *
 Process::tryLoaders(const ProcessParams &params,
-                    ::Loader::ObjectFile *obj_file)
+                    loader::ObjectFile *obj_file)
 {
-    for (auto &loader: process_loaders()) {
-        Process *p = loader->load(params, obj_file);
+    for (auto &loader_it : process_loaders()) {
+        Process *p = loader_it->load(params, obj_file);
         if (p)
             return p;
     }
@@ -108,7 +110,7 @@ normalize(const std::string& directory)
 }
 
 Process::Process(const ProcessParams &params, EmulationPageTable *pTable,
-                 ::Loader::ObjectFile *obj_file)
+                 loader::ObjectFile *obj_file)
     : SimObject(params), system(params.system),
       useArchPT(params.useArchPT),
       kvmInSE(params.kvmInSE),
@@ -127,7 +129,8 @@ Process::Process(const ProcessParams &params, EmulationPageTable *pTable,
       fds(std::make_shared<FDArray>(
                   params.input, params.output, params.errout)),
       childClearTID(0),
-      ADD_STAT(numSyscalls, UNIT_COUNT, "Number of system calls")
+      ADD_STAT(numSyscalls, statistics::units::Count::get(),
+               "Number of system calls")
 {
     if (_pid >= System::maxPID)
         fatal("_pid is too large: %d", _pid);
@@ -155,8 +158,8 @@ Process::Process(const ProcessParams &params, EmulationPageTable *pTable,
 
     image = objFile->buildImage();
 
-    if (::Loader::debugSymbolTable.empty())
-        ::Loader::debugSymbolTable = objFile->symtab();
+    if (loader::debugSymbolTable.empty())
+        loader::debugSymbolTable = objFile->symtab();
 }
 
 void
@@ -171,6 +174,9 @@ Process::clone(ThreadContext *otc, ThreadContext *ntc,
 #endif
 #ifndef CLONE_THREAD
 #define CLONE_THREAD 0
+#endif
+#ifndef CLONE_VFORK
+#define CLONE_VFORK 0
 #endif
     if (CLONE_VM & flags) {
         /**
@@ -244,6 +250,10 @@ Process::clone(ThreadContext *otc, ThreadContext *ntc,
         np->_tgid = _tgid;
         delete np->exitGroup;
         np->exitGroup = exitGroup;
+    }
+
+    if (CLONE_VFORK & flags) {
+        np->vforkContexts.push_back(otc->contextId());
     }
 
     np->argv.insert(np->argv.end(), argv.begin(), argv.end());
@@ -336,13 +346,13 @@ Process::replicatePage(Addr vaddr, Addr new_paddr, ThreadContext *old_tc,
 
     // Read from old physical page.
     uint8_t buf_p[pTable->pageSize()];
-    old_tc->getVirtProxy().readBlob(vaddr, buf_p, sizeof(buf_p));
+    SETranslatingPortProxy(old_tc).readBlob(vaddr, buf_p, sizeof(buf_p));
 
     // Create new mapping in process address space by clobbering existing
     // mapping (if any existed) and then write to the new physical page.
     bool clobber = true;
     pTable->map(vaddr, new_paddr, sizeof(buf_p), clobber);
-    new_tc->getVirtProxy().writeBlob(vaddr, buf_p, sizeof(buf_p));
+    SETranslatingPortProxy(new_tc).writeBlob(vaddr, buf_p, sizeof(buf_p));
 }
 
 bool
@@ -356,12 +366,14 @@ Process::serialize(CheckpointOut &cp) const
 {
     memState->serialize(cp);
     pTable->serialize(cp);
+    fds->serialize(cp);
+
     /**
-     * Checkpoints for file descriptors currently do not work. Need to
-     * come back and fix them at a later date.
+     * Checkpoints for pipes, device drivers or sockets currently
+     * do not work. Need to come back and fix them at a later date.
      */
 
-    warn("Checkpoints for file descriptors currently do not work.");
+    warn("Checkpoints for pipes, device drivers and sockets do not work.");
 }
 
 void
@@ -369,11 +381,12 @@ Process::unserialize(CheckpointIn &cp)
 {
     memState->unserialize(cp);
     pTable->unserialize(cp);
+    fds->unserialize(cp);
     /**
-     * Checkpoints for file descriptors currently do not work. Need to
-     * come back and fix them at a later date.
+     * Checkpoints for pipes, device drivers or sockets currently
+     * do not work. Need to come back and fix them at a later date.
      */
-    warn("Checkpoints for file descriptors currently do not work.");
+    warn("Checkpoints for pipes, device drivers and sockets do not work.");
     // The above returns a bool so that you could do something if you don't
     // find the param in the checkpoint if you wanted to, like set a default
     // but in this case we'll just stick with the instantiated value if not
@@ -459,7 +472,7 @@ Process::updateBias()
     interp->updateBias(ld_bias);
 }
 
-Loader::ObjectFile *
+loader::ObjectFile *
 Process::getInterpreter()
 {
     return objFile->getInterpreter();
@@ -515,7 +528,7 @@ ProcessParams::create() const
     // simulated system's zeroth command line parameter
     const std::string &exec = (executable == "") ? cmd[0] : executable;
 
-    auto *obj_file = Loader::createObjectFile(exec);
+    auto *obj_file = loader::createObjectFile(exec);
     fatal_if(!obj_file, "Cannot load object file %s.", exec);
 
     Process *process = Process::tryLoaders(*this, obj_file);
@@ -523,3 +536,5 @@ ProcessParams::create() const
 
     return process;
 }
+
+} // namespace gem5

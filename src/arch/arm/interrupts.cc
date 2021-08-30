@@ -36,8 +36,12 @@
  */
 
 #include "arch/arm/interrupts.hh"
-
+#include "arch/arm/isa.hh"
 #include "arch/arm/system.hh"
+#include "dev/arm/gic_v3_cpu_interface.hh"
+
+namespace gem5
+{
 
 bool
 ArmISA::Interrupts::takeInt(InterruptTypes int_type) const
@@ -156,3 +160,16 @@ ArmISA::Interrupts::takeInt(InterruptTypes int_type) const
             (mask != INT_MASK_P);
 }
 
+void ArmISA::Interrupts::checkForFiqIrqMutation() const
+{
+    //TODO check if pending IRQ is from G1S or G1NS
+    ISA* isa=static_cast<ISA*>(tc->getIsaPtr());
+    if (isa->haveGICv3CpuIfc()) {
+        Gicv3CPUInterface& interf=dynamic_cast<Gicv3CPUInterface&>(
+            isa->getGICv3CPUInterface()
+        );
+        interf.update();
+    }
+}
+
+} // namespace gem5

@@ -55,6 +55,16 @@
 /** Signal to use to trigger exits from KVM */
 #define KVM_KICK_SIGNAL SIGRTMIN
 
+struct kvm_coalesced_mmio_ring;
+struct kvm_fpu;
+struct kvm_interrupt;
+struct kvm_regs;
+struct kvm_run;
+struct kvm_sregs;
+
+namespace gem5
+{
+
 // forward declarations
 class ThreadContext;
 struct BaseKvmCPUParams;
@@ -175,7 +185,8 @@ class BaseKvmCPU : public BaseCPU
      *   }
      * @enddot
      */
-    enum Status {
+    enum Status
+    {
         /** Context not scheduled in KVM.
          *
          * The CPU generally enters this state when the guest execute
@@ -569,6 +580,8 @@ class BaseKvmCPU : public BaseCPU
     }
     /** @} */
 
+    /** Execute the KVM_RUN ioctl */
+    virtual void ioctlRun();
 
     /**
      * KVM memory port.  Uses default RequestPort behavior and provides an
@@ -678,9 +691,6 @@ class BaseKvmCPU : public BaseCPU
     /** Try to drain the CPU if a drain is pending */
     bool tryDrain();
 
-    /** Execute the KVM_RUN ioctl */
-    void ioctlRun();
-
     /** KVM vCPU file descriptor */
     int vcpuFD;
     /** Size of MMAPed kvm_run area */
@@ -781,23 +791,26 @@ class BaseKvmCPU : public BaseCPU
 
   public:
     /* @{ */
-    struct StatGroup : public Stats::Group {
-        StatGroup(Stats::Group *parent);
-        Stats::Scalar committedInsts;
-        Stats::Scalar numVMExits;
-        Stats::Scalar numVMHalfEntries;
-        Stats::Scalar numExitSignal;
-        Stats::Scalar numMMIO;
-        Stats::Scalar numCoalescedMMIO;
-        Stats::Scalar numIO;
-        Stats::Scalar numHalt;
-        Stats::Scalar numInterrupts;
-        Stats::Scalar numHypercalls;
+    struct StatGroup : public statistics::Group
+    {
+        StatGroup(statistics::Group *parent);
+        statistics::Scalar committedInsts;
+        statistics::Scalar numVMExits;
+        statistics::Scalar numVMHalfEntries;
+        statistics::Scalar numExitSignal;
+        statistics::Scalar numMMIO;
+        statistics::Scalar numCoalescedMMIO;
+        statistics::Scalar numIO;
+        statistics::Scalar numHalt;
+        statistics::Scalar numInterrupts;
+        statistics::Scalar numHypercalls;
     } stats;
     /* @} */
 
     /** Number of instructions executed by the CPU */
     Counter ctrInsts;
 };
+
+} // namespace gem5
 
 #endif

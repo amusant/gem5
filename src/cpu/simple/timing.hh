@@ -41,10 +41,14 @@
 #ifndef __CPU_SIMPLE_TIMING_HH__
 #define __CPU_SIMPLE_TIMING_HH__
 
+#include "arch/generic/mmu.hh"
 #include "cpu/simple/base.hh"
 #include "cpu/simple/exec_context.hh"
 #include "cpu/translation.hh"
 #include "params/TimingSimpleCPU.hh"
+
+namespace gem5
+{
 
 class TimingSimpleCPU : public BaseSimpleCPU
 {
@@ -104,7 +108,7 @@ class TimingSimpleCPU : public BaseSimpleCPU
         }
     };
 
-    class FetchTranslation : public BaseTLB::Translation
+    class FetchTranslation : public BaseMMU::Translation
     {
       protected:
         TimingSimpleCPU *cpu;
@@ -123,7 +127,7 @@ class TimingSimpleCPU : public BaseSimpleCPU
 
         void
         finish(const Fault &fault, const RequestPtr &req, ThreadContext *tc,
-               BaseTLB::Mode mode)
+               BaseMMU::Mode mode)
         {
             cpu->sendFetch(fault, req, tc);
         }
@@ -329,7 +333,8 @@ class TimingSimpleCPU : public BaseSimpleCPU
 
     EventFunctionWrapper fetchEvent;
 
-    struct IprEvent : Event {
+    struct IprEvent : Event
+    {
         Packet *pkt;
         TimingSimpleCPU *cpu;
         IprEvent(Packet *_pkt, TimingSimpleCPU *_cpu, Tick t);
@@ -368,5 +373,7 @@ class TimingSimpleCPU : public BaseSimpleCPU
      */
     bool tryCompleteDrain();
 };
+
+} // namespace gem5
 
 #endif // __CPU_SIMPLE_TIMING_HH__

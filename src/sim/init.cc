@@ -58,7 +58,6 @@
 #include "config/have_protobuf.hh"
 #include "python/pybind11/pybind.hh"
 #include "sim/async.hh"
-#include "sim/core.hh"
 
 #if HAVE_PROTOBUF
 #include <google/protobuf/stubs/common.h>
@@ -66,6 +65,9 @@
 #endif
 
 namespace py = pybind11;
+
+namespace gem5
+{
 
 // The python library is totally messed up with respect to constness,
 // so make a simple macro to make life a little easier
@@ -141,12 +143,10 @@ EmbeddedPython::initAll()
 
     // Load the rest of the embedded python files into the embedded
     // python importer
-    std::list<EmbeddedPython *>::iterator i = getList().begin();
-    std::list<EmbeddedPython *>::iterator end = getList().end();
-    for (; i != end; ++i)
-        if (!(*i)->addModule())
+    for (auto *embedded: getList()) {
+        if (!embedded->addModule())
             return 1;
-
+    }
     return 0;
 }
 
@@ -189,11 +189,7 @@ EmbeddedPyBind::getMap()
     return objs;
 }
 
-#if PY_MAJOR_VERSION >= 3
 PyObject *
-#else
-void
-#endif
 EmbeddedPyBind::initAll()
 {
     std::list<EmbeddedPyBind *> pending;
@@ -228,9 +224,7 @@ EmbeddedPyBind::initAll()
         }
     }
 
-#if PY_MAJOR_VERSION >= 3
     return m_m5.ptr();
-#endif
 }
 
 void
@@ -245,7 +239,7 @@ registerNativeModules()
  * Make the commands array weak so that they can be overridden (used
  * by unit tests to specify a different python main function.
  */
-M5_WEAK const char *m5MainCommands[] = {
+GEM5_WEAK const char *m5MainCommands[] = {
     "import m5",
     "m5.main()",
     0 // sentinel is required
@@ -266,7 +260,6 @@ m5Main(int argc, char **_argv)
 #endif
 
 
-#if PY_MAJOR_VERSION >= 3
     typedef std::unique_ptr<wchar_t[], decltype(&PyMem_RawFree)> WArgUPtr;
     std::vector<WArgUPtr> v_argv;
     std::vector<wchar_t *> vp_argv;
@@ -278,9 +271,6 @@ m5Main(int argc, char **_argv)
     }
 
     wchar_t **argv = vp_argv.data();
-#else
-    char **argv = _argv;
-#endif
 
     PySys_SetArgv(argc, argv);
 
@@ -313,3 +303,5 @@ m5Main(int argc, char **_argv)
 
     return 0;
 }
+
+} // namespace gem5

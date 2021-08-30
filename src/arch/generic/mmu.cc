@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2011-2012,2016-2017, 2019-2020 ARM Limited
+ * Copyright (c) 2011-2012,2016-2017, 2019-2021 Arm Limited
  * All rights reserved
  *
  * The license below extends only to copyright in the software and shall
@@ -42,6 +42,89 @@
  */
 
 #include "arch/generic/mmu.hh"
+#include "arch/generic/tlb.hh"
+
+namespace gem5
+{
+
+void
+BaseMMU::init()
+{
+    auto traverse_hierarchy = [this](BaseTLB *starter) {
+        for (BaseTLB *tlb = starter; tlb; tlb = tlb->nextLevel()) {
+            switch (tlb->type()) {
+              case TypeTLB::instruction:
+                if (instruction.find(tlb) == instruction.end())
+                    instruction.insert(tlb);
+                break;
+              case TypeTLB::data:
+                if (data.find(tlb) == data.end())
+                    data.insert(tlb);
+                break;
+              case TypeTLB::unified:
+                if (unified.find(tlb) == unified.end())
+                    unified.insert(tlb);
+                break;
+              default:
+                panic("Invalid TLB type\n");
+            }
+        }
+    };
+
+    traverse_hierarchy(itb);
+    traverse_hierarchy(dtb);
+}
+
+void
+BaseMMU::flushAll()
+{
+    for (auto tlb : instruction) {
+        tlb->flushAll();
+    }
+
+    for (auto tlb : data) {
+        tlb->flushAll();
+    }
+
+    for (auto tlb : unified) {
+        tlb->flushAll();
+    }
+}
+
+void
+BaseMMU::demapPage(Addr vaddr, uint64_t asn)
+{
+    itb->demapPage(vaddr, asn);
+    dtb->demapPage(vaddr, asn);
+}
+
+Fault
+BaseMMU::translateAtomic(const RequestPtr &req, ThreadContext *tc,
+                         BaseMMU::Mode mode)
+{
+    return getTlb(mode)->translateAtomic(req, tc, mode);
+}
+
+void
+BaseMMU::translateTiming(const RequestPtr &req, ThreadContext *tc,
+                         BaseMMU::Translation *translation, BaseMMU::Mode mode)
+{
+    return getTlb(mode)->translateTiming(req, tc, translation, mode);
+}
+
+Fault
+BaseMMU::translateFunctional(const RequestPtr &req, ThreadContext *tc,
+                             BaseMMU::Mode mode)
+{
+    return getTlb(mode)->translateFunctional(req, tc, mode);
+}
+
+Fault
+BaseMMU::finalizePhysical(const RequestPtr &req, ThreadContext *tc,
+                          BaseMMU::Mode mode) const
+{
+    return getTlb(mode)->finalizePhysical(req, tc, mode);
+}
 
 void
 BaseMMU::takeOverFrom(BaseMMU *old_mmu)
@@ -60,3 +143,5 @@ BaseMMU::takeOverFrom(BaseMMU *old_mmu)
     itb->takeOverFrom(old_mmu->itb);
     dtb->takeOverFrom(old_mmu->dtb);
 }
+
+} // namespace gem5

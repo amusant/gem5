@@ -35,10 +35,14 @@
 #define __ARCH_ARM_FREEBSD_SE_WORKLOAD_HH__
 
 #include "arch/arm/freebsd/freebsd.hh"
-#include "arch/arm/registers.hh"
+#include "arch/arm/regs/cc.hh"
+#include "arch/arm/regs/int.hh"
 #include "arch/arm/se_workload.hh"
 #include "params/ArmEmuFreebsd.hh"
 #include "sim/syscall_desc.hh"
+
+namespace gem5
+{
 
 namespace ArmISA
 {
@@ -63,13 +67,14 @@ class EmuFreebsd : public SEWorkload
 
 } // namespace ArmISA
 
-namespace GuestABI
+GEM5_DEPRECATED_NAMESPACE(GuestABI, guest_abi);
+namespace guest_abi
 {
 
 template <typename ABI>
 struct Result<ABI, SyscallReturn,
-    typename std::enable_if_t<std::is_base_of<
-        ArmISA::EmuFreebsd::BaseSyscallABI, ABI>::value>>
+    typename std::enable_if_t<std::is_base_of_v<
+        ArmISA::EmuFreebsd::BaseSyscallABI, ABI>>>
 {
     static void
     store(ThreadContext *tc, const SyscallReturn &ret)
@@ -91,6 +96,7 @@ struct Result<ABI, SyscallReturn,
     }
 };
 
-} // namespace GuestABI
+} // namespace guest_abi
+} // namespace gem5
 
 #endif // __ARCH_ARM_FREEBSD_SE_WORKLOAD_HH__

@@ -33,8 +33,10 @@
 
 #include "dev/hsa/hw_scheduler.hh"
 
+#include "base/compiler.hh"
+#include "base/trace.hh"
 #include "debug/HSAPacketProcessor.hh"
-#include "mem/packet_access.hh"
+#include "sim/cur_tick.hh"
 
 #define HWSCHDLR_EVENT_DESCRIPTION_GENERATOR(XEVENT) \
   const char*                                    \
@@ -42,6 +44,9 @@
   {                                              \
       return #XEVENT;                            \
   }
+
+namespace gem5
+{
 
 HWSCHDLR_EVENT_DESCRIPTION_GENERATOR(SchedulerWakeupEvent)
 
@@ -82,18 +87,13 @@ void
 HWScheduler::registerNewQueue(uint64_t hostReadIndexPointer,
                               uint64_t basePointer,
                               uint64_t queue_id,
-                              uint32_t size)
+                              uint32_t size, int doorbellSize)
 {
     assert(queue_id < MAX_ACTIVE_QUEUES);
     // Map queue ID to doorbell.
     // We are only using offset to pio base address as doorbell
     // We use the same mapping function used by hsa runtime to do this mapping
-    //
-    // Originally
-    // #define VOID_PTR_ADD32(ptr,n)
-    //     (void*)((uint32_t*)(ptr) + n)/*ptr + offset*/
-    // (Addr)VOID_PTR_ADD32(0, queue_id)
-    Addr db_offset = sizeof(uint32_t)*queue_id;
+    Addr db_offset = queue_id * doorbellSize;
     if (dbMap.find(db_offset) != dbMap.end()) {
         panic("Creating an already existing queue (queueID %d)", queue_id);
     }
@@ -116,7 +116,8 @@ HWScheduler::registerNewQueue(uint64_t hostReadIndexPointer,
 
     // Check if this newly created queue can be directly mapped
     // to registered queue list
-    M5_VAR_USED bool register_q = mapQIfSlotAvlbl(queue_id, aql_buf, q_desc);
+    [[maybe_unused]] bool register_q =
+        mapQIfSlotAvlbl(queue_id, aql_buf, q_desc);
     schedWakeup();
     DPRINTF(HSAPacketProcessor,
              "%s: offset = %p, qID = %d, is_regd = %s, AL size %d\n",
@@ -316,7 +317,7 @@ HWScheduler::isRLQIdle(uint32_t rl_idx)
 }
 
 void
-HWScheduler::write(Addr db_addr, uint32_t doorbell_reg)
+HWScheduler::write(Addr db_addr, uint64_t doorbell_reg)
 {
     auto dbmap_iter = dbMap.find(db_addr);
     if (dbmap_iter == dbMap.end()) {
@@ -333,17 +334,9 @@ HWScheduler::write(Addr db_addr, uint32_t doorbell_reg)
 }
 
 void
-HWScheduler::unregisterQueue(uint64_t queue_id)
+HWScheduler::unregisterQueue(uint64_t queue_id, int doorbellSize)
 {
-    // Pointer arithmetic on a null pointer is undefined behavior. Clang
-    // compilers therefore complain if the following reads:
-    // `(Addr)(VOID_PRT_ADD32(0, queue_id))`
-    //
-    // Originally
-    // #define VOID_PTR_ADD32(ptr,n)
-    //     (void*)((uint32_t*)(ptr) + n)/*ptr + offset*/
-    // (Addr)VOID_PTR_ADD32(0, queue_id)
-    Addr db_offset = sizeof(uint32_t)*queue_id;
+    Addr db_offset = queue_id * doorbellSize;
     auto dbmap_iter = dbMap.find(db_offset);
     if (dbmap_iter == dbMap.end()) {
         panic("Destroying a non-existing queue (db_offset %x)",
@@ -380,3 +373,5 @@ HWScheduler::unregisterQueue(uint64_t queue_id)
     }
     schedWakeup();
 }
+
+} // namespace gem5

@@ -57,6 +57,7 @@
 /// application on the host machine.
 
 #if defined(__linux__)
+#include <sched.h>
 #include <sys/eventfd.h>
 #include <sys/statfs.h>
 
@@ -86,7 +87,6 @@
 #include <string>
 
 #include "arch/generic/tlb.hh"
-#include "arch/utility.hh"
 #include "base/intmath.hh"
 #include "base/loader/object_file.hh"
 #include "base/logging.hh"
@@ -97,6 +97,7 @@
 #include "cpu/thread_context.hh"
 #include "kern/linux/linux.hh"
 #include "mem/page_table.hh"
+#include "mem/se_translating_port_proxy.hh"
 #include "params/Process.hh"
 #include "sim/emul_driver.hh"
 #include "sim/futex_map.hh"
@@ -113,6 +114,9 @@
 #elif defined(__FreeBSD__) && !defined(CMSG_ALIGN)
 #define CMSG_ALIGN(n) _ALIGN(n)
 #endif
+
+namespace gem5
+{
 
 //////////////////////////////////////////////////////////////////////
 //
@@ -268,7 +272,7 @@ SyscallReturn dup2Func(SyscallDesc *desc, ThreadContext *tc,
 
 /// Target fcntl() handler.
 SyscallReturn fcntlFunc(SyscallDesc *desc, ThreadContext *tc,
-                        int tgt_fd, int cmd, GuestABI::VarArgs<int> varargs);
+                        int tgt_fd, int cmd, guest_abi::VarArgs<int> varargs);
 
 /// Target fcntl64() handler.
 SyscallReturn fcntl64Func(SyscallDesc *desc, ThreadContext *tc,
@@ -390,7 +394,7 @@ futexFunc(SyscallDesc *desc, ThreadContext *tc,
     if (OS::TGT_FUTEX_WAIT == op || OS::TGT_FUTEX_WAIT_BITSET == op) {
         // Ensure futex system call accessed atomically.
         BufferArg buf(uaddr, sizeof(int));
-        buf.copyIn(tc->getVirtProxy());
+        buf.copyIn(SETranslatingPortProxy(tc));
         int mem_val = *(int*)buf.bufferPtr();
 
         /*
@@ -417,7 +421,7 @@ futexFunc(SyscallDesc *desc, ThreadContext *tc,
 
         // Ensure futex system call accessed atomically.
         BufferArg buf(uaddr, sizeof(int));
-        buf.copyIn(tc->getVirtProxy());
+        buf.copyIn(SETranslatingPortProxy(tc));
         int mem_val = *(int*)buf.bufferPtr();
         /*
          * For CMP_REQUEUE, the whole operation is only started only if
@@ -450,7 +454,7 @@ futexFunc(SyscallDesc *desc, ThreadContext *tc,
          */
         // get value from simulated-space
         BufferArg buf(uaddr2, sizeof(int));
-        buf.copyIn(tc->getVirtProxy());
+        buf.copyIn(SETranslatingPortProxy(tc));
         int oldval = *(int*)buf.bufferPtr();
         int newval = oldval;
         // extract op, oparg, cmp, cmparg from val3
@@ -474,7 +478,7 @@ futexFunc(SyscallDesc *desc, ThreadContext *tc,
             newval ^= wake_oparg;
         // copy updated value back to simulated-space
         *(int*)buf.bufferPtr() = newval;
-        buf.copyOut(tc->getVirtProxy());
+        buf.copyOut(SETranslatingPortProxy(tc));
         // perform the first wake-up
         int woken1 = futex_map.wakeup(uaddr, process->tgid(), val);
         int woken2 = 0;
@@ -520,7 +524,7 @@ getElapsedTimeMicro(T1 &sec, T2 &usec)
 {
     static const int OneMillion = 1000 * 1000;
 
-    uint64_t elapsed_usecs = curTick() / SimClock::Int::us;
+    uint64_t elapsed_usecs = curTick() / sim_clock::as_int::us;
     sec = elapsed_usecs / OneMillion;
     usec = elapsed_usecs % OneMillion;
 }
@@ -533,7 +537,7 @@ getElapsedTimeNano(T1 &sec, T2 &nsec)
 {
     static const int OneBillion = 1000 * 1000 * 1000;
 
-    uint64_t elapsed_nsecs = curTick() / SimClock::Int::ns;
+    uint64_t elapsed_nsecs = curTick() / sim_clock::as_int::ns;
     sec = elapsed_nsecs / OneBillion;
     nsec = elapsed_nsecs % OneBillion;
 }
@@ -699,20 +703,20 @@ ioctlFunc(SyscallDesc *desc, ThreadContext *tc,
         switch (req) {
           case SIOCGIFCONF: {
             BufferArg conf_arg(addr, sizeof(ifconf));
-            conf_arg.copyIn(tc->getVirtProxy());
+            conf_arg.copyIn(SETranslatingPortProxy(tc));
 
             ifconf *conf = (ifconf*)conf_arg.bufferPtr();
             Addr ifc_buf_addr = (Addr)conf->ifc_buf;
             BufferArg ifc_buf_arg(ifc_buf_addr, conf->ifc_len);
-            ifc_buf_arg.copyIn(tc->getVirtProxy());
+            ifc_buf_arg.copyIn(SETranslatingPortProxy(tc));
 
             conf->ifc_buf = (char*)ifc_buf_arg.bufferPtr();
 
             status = ioctl(sfdp->getSimFD(), req, conf_arg.bufferPtr());
             if (status != -1) {
                 conf->ifc_buf = (char*)ifc_buf_addr;
-                ifc_buf_arg.copyOut(tc->getVirtProxy());
-                conf_arg.copyOut(tc->getVirtProxy());
+                ifc_buf_arg.copyOut(SETranslatingPortProxy(tc));
+                conf_arg.copyOut(SETranslatingPortProxy(tc));
             }
 
             return status;
@@ -728,11 +732,11 @@ ioctlFunc(SyscallDesc *desc, ThreadContext *tc,
 #endif
           case SIOCGIFMTU: {
             BufferArg req_arg(addr, sizeof(ifreq));
-            req_arg.copyIn(tc->getVirtProxy());
+            req_arg.copyIn(SETranslatingPortProxy(tc));
 
             status = ioctl(sfdp->getSimFD(), req, req_arg.bufferPtr());
             if (status != -1)
-                req_arg.copyOut(tc->getVirtProxy());
+                req_arg.copyOut(SETranslatingPortProxy(tc));
             return status;
           }
         }
@@ -760,7 +764,7 @@ openatFunc(SyscallDesc *desc, ThreadContext *tc,
      * string from that memory space into the host's working memory space.
      */
     std::string path;
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
 #ifdef __CYGWIN32__
@@ -772,14 +776,13 @@ openatFunc(SyscallDesc *desc, ThreadContext *tc,
      * Translate target flags into host flags. Flags exist which are not
      * ported between architectures which can cause check failures.
      */
-    for (int i = 0; i < OS::NUM_OPEN_FLAGS; i++) {
-        if (tgt_flags & OS::openFlagTable[i].tgtFlag) {
-            tgt_flags &= ~OS::openFlagTable[i].tgtFlag;
-            host_flags |= OS::openFlagTable[i].hostFlag;
+    for (const auto &p: OS::openFlagTable) {
+        if (tgt_flags & p.first) {
+            tgt_flags &= ~p.first;
+            host_flags |= p.second;
         }
     }
-    if (tgt_flags)
-        warn("%s: cannot decode flags %#x", desc->name(), tgt_flags);
+    warn_if(tgt_flags, "%s: cannot decode flags %#x", desc->name(), tgt_flags);
 
 #ifdef __CYGWIN32__
     host_flags |= O_BINARY;
@@ -889,6 +892,8 @@ openatFunc(SyscallDesc *desc, ThreadContext *tc,
      * process to act as a handle for the opened file.
      */
     auto ffdp = std::make_shared<FileFDEntry>(sim_fd, host_flags, path, 0);
+    // Record the file mode for checkpoint restoring
+    ffdp->setFileMode(mode);
     int tgt_fd = p->fds->allocFD(ffdp);
     DPRINTF_SYSCALL(Verbose, "%s: sim_fd[%d], target_fd[%d] -> path:%s\n"
                     "(inferred from:%s)\n", desc->name(),
@@ -977,7 +982,7 @@ chmodFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> pathname, mode_t mode)
     std::string path;
     auto process = tc->getProcessPtr();
 
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
     mode_t hostMode = 0;
@@ -1004,7 +1009,7 @@ pollFunc(SyscallDesc *desc, ThreadContext *tc,
     auto p = tc->getProcessPtr();
 
     BufferArg fdsBuf(fdsPtr, sizeof(struct pollfd) * nfds);
-    fdsBuf.copyIn(tc->getVirtProxy());
+    fdsBuf.copyIn(SETranslatingPortProxy(tc));
 
     /**
      * Record the target file descriptors in a local variable. We need to
@@ -1064,7 +1069,7 @@ pollFunc(SyscallDesc *desc, ThreadContext *tc,
      * Copy out the pollfd struct because the host may have updated fields
      * in the structure.
      */
-    fdsBuf.copyOut(tc->getVirtProxy());
+    fdsBuf.copyOut(SETranslatingPortProxy(tc));
 
     return status;
 }
@@ -1093,7 +1098,7 @@ template <class OS>
 SyscallReturn
 mremapFunc(SyscallDesc *desc, ThreadContext *tc,
         VPtr<> start, uint64_t old_length, uint64_t new_length, uint64_t flags,
-        GuestABI::VarArgs<uint64_t> varargs)
+        guest_abi::VarArgs<uint64_t> varargs)
 {
     auto p = tc->getProcessPtr();
     Addr page_bytes = p->pTable->pageSize();
@@ -1180,7 +1185,7 @@ statFunc(SyscallDesc *desc, ThreadContext *tc,
     std::string path;
     auto process = tc->getProcessPtr();
 
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
     // Adjust path for cwd and redirection
@@ -1207,7 +1212,7 @@ stat64Func(SyscallDesc *desc, ThreadContext *tc,
     std::string path;
     auto process = tc->getProcessPtr();
 
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
     // Adjust path for cwd and redirection
@@ -1242,7 +1247,7 @@ fstatat64Func(SyscallDesc *desc, ThreadContext *tc,
         warn("fstatat64: first argument not AT_FDCWD; unlikely to work");
 
     std::string path;
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
     // Adjust path for cwd and redirection
@@ -1304,7 +1309,7 @@ lstatFunc(SyscallDesc *desc, ThreadContext *tc,
     std::string path;
     auto process = tc->getProcessPtr();
 
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
     // Adjust path for cwd and redirection
@@ -1330,7 +1335,7 @@ lstat64Func(SyscallDesc *desc, ThreadContext *tc,
     std::string path;
     auto process = tc->getProcessPtr();
 
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
     // Adjust path for cwd and redirection
@@ -1388,7 +1393,7 @@ statfsFunc(SyscallDesc *desc, ThreadContext *tc,
     std::string path;
     auto process = tc->getProcessPtr();
 
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
     // Adjust path for cwd and redirection
@@ -1448,6 +1453,7 @@ cloneFunc(SyscallDesc *desc, ThreadContext *tc, RegVal flags, RegVal newStack,
     pp->euid = p->euid();
     pp->gid = p->gid();
     pp->egid = p->egid();
+    pp->release = p->release;
 
     /* Find the first free PID that's less than the maximum */
     std::set<int> const& pids = p->system->PIDs;
@@ -1476,7 +1482,7 @@ cloneFunc(SyscallDesc *desc, ThreadContext *tc, RegVal flags, RegVal newStack,
         BufferArg ptidBuf(ptidPtr, sizeof(long));
         long *ptid = (long *)ptidBuf.bufferPtr();
         *ptid = cp->pid();
-        ptidBuf.copyOut(tc->getVirtProxy());
+        ptidBuf.copyOut(SETranslatingPortProxy(tc));
     }
 
     if (flags & OS::TGT_CLONE_THREAD) {
@@ -1499,7 +1505,7 @@ cloneFunc(SyscallDesc *desc, ThreadContext *tc, RegVal flags, RegVal newStack,
         BufferArg ctidBuf(ctidPtr, sizeof(long));
         long *ctid = (long *)ctidBuf.bufferPtr();
         *ctid = cp->pid();
-        ctidBuf.copyOut(ctc->getVirtProxy());
+        ctidBuf.copyOut(SETranslatingPortProxy(ctc));
     }
 
     if (flags & OS::TGT_CLONE_CHILD_CLEARTID)
@@ -1515,6 +1521,10 @@ cloneFunc(SyscallDesc *desc, ThreadContext *tc, RegVal flags, RegVal newStack,
     cpc.advance();
     ctc->pcState(cpc);
     ctc->activate();
+
+    if (flags & OS::TGT_CLONE_VFORK) {
+        tc->suspend();
+    }
 
     return cp->pid();
 }
@@ -1565,7 +1575,7 @@ readvFunc(SyscallDesc *desc, ThreadContext *tc,
         return -EBADF;
     int sim_fd = ffdp->getSimFD();
 
-    PortProxy &prox = tc->getVirtProxy();
+    SETranslatingPortProxy prox(tc);
     typename OS::tgt_iovec tiov[count];
     struct iovec hiov[count];
     for (size_t i = 0; i < count; ++i) {
@@ -1602,7 +1612,7 @@ writevFunc(SyscallDesc *desc, ThreadContext *tc,
         return -EBADF;
     int sim_fd = hbfdp->getSimFD();
 
-    PortProxy &prox = tc->getVirtProxy();
+    SETranslatingPortProxy prox(tc);
     struct iovec hiov[count];
     for (size_t i = 0; i < count; ++i) {
         typename OS::tgt_iovec tiov;
@@ -1698,14 +1708,14 @@ mmapFunc(SyscallDesc *desc, ThreadContext *tc,
         if (p->interpImage.contains(tc->pcState().instAddr())) {
             std::shared_ptr<FDEntry> fdep = (*p->fds)[tgt_fd];
             auto ffdp = std::dynamic_pointer_cast<FileFDEntry>(fdep);
-            auto *lib = Loader::createObjectFile(p->checkPathRedirect(
+            auto *lib = loader::createObjectFile(p->checkPathRedirect(
                     ffdp->getFileName()));
             DPRINTF_SYSCALL(Verbose, "Loading symbols from %s\n",
                 ffdp->getFileName());
 
             if (lib) {
                 Addr offset = lib->buildImage().minAddr() + start;
-                Loader::debugSymbolTable.insert(*lib->symtab().offset(offset));
+                loader::debugSymbolTable.insert(*lib->symtab().offset(offset));
             }
         }
     }
@@ -1782,7 +1792,7 @@ pread64Func(SyscallDesc *desc, ThreadContext *tc,
 
     int bytes_read = pread(sim_fd, bufArg.bufferPtr(), nbytes, offset);
 
-    bufArg.copyOut(tc->getVirtProxy());
+    bufArg.copyOut(SETranslatingPortProxy(tc));
 
     return (bytes_read == -1) ? -errno : bytes_read;
 }
@@ -1800,7 +1810,7 @@ pwrite64Func(SyscallDesc *desc, ThreadContext *tc,
     int sim_fd = ffdp->getSimFD();
 
     BufferArg bufArg(bufPtr, nbytes);
-    bufArg.copyIn(tc->getVirtProxy());
+    bufArg.copyIn(SETranslatingPortProxy(tc));
 
     int bytes_written = pwrite(sim_fd, bufArg.bufferPtr(), nbytes, offset);
 
@@ -1942,7 +1952,7 @@ utimesFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> pathname,
     std::string path;
     auto process = tc->getProcessPtr();
 
-    if (!tc->getVirtProxy().tryReadString(path, pathname))
+    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
     struct timeval hostTimeval[2];
@@ -1970,7 +1980,7 @@ execveFunc(SyscallDesc *desc, ThreadContext *tc,
     auto p = tc->getProcessPtr();
 
     std::string path;
-    PortProxy & mem_proxy = tc->getVirtProxy();
+    SETranslatingPortProxy mem_proxy(tc);
     if (!mem_proxy.tryReadString(path, pathname))
         return -EFAULT;
 
@@ -1993,6 +2003,16 @@ execveFunc(SyscallDesc *desc, ThreadContext *tc,
     };
 
     /**
+     * If we were a thread created by a clone with vfork set, wake up
+     * the thread that created us
+     */
+    if (!p->vforkContexts.empty()) {
+        ThreadContext *vtc = p->system->threads[p->vforkContexts.front()];
+        assert(vtc->status() == ThreadContext::Suspended);
+        vtc->activate();
+    }
+
+    /**
      * Note that ProcessParams is generated by swig and there are no other
      * examples of how to create anything but this default constructor. The
      * fields are manually initialized instead of passing parameters to the
@@ -2013,6 +2033,7 @@ execveFunc(SyscallDesc *desc, ThreadContext *tc,
     pp->errout.assign("cerr");
     pp->cwd.assign(p->tgtCwd);
     pp->system = p->system;
+    pp->release = p->release;
     /**
      * Prevent process object creation with identical PIDs (which will trip
      * a fatal check in Process constructor). The execve call is supposed to
@@ -2023,7 +2044,9 @@ execveFunc(SyscallDesc *desc, ThreadContext *tc,
      */
     p->system->PIDs.erase(p->pid());
     Process *new_p = pp->create();
-    delete pp;
+    // TODO: there is no way to know when the Process SimObject is done with
+    // the params pointer. Both the params pointer (pp) and the process
+    // pointer (p) are normally managed in python and are never cleaned up.
 
     /**
      * Work through the file descriptor array and close any files marked
@@ -2038,10 +2061,10 @@ execveFunc(SyscallDesc *desc, ThreadContext *tc,
 
     *new_p->sigchld = true;
 
-    delete p;
     tc->clearArchRegs();
     tc->setProcessPtr(new_p);
     new_p->assignThreadContext(tc->contextId());
+    new_p->init();
     new_p->initState();
     tc->activate();
     TheISA::PCState pcState = tc->pcState();
@@ -2103,7 +2126,7 @@ SyscallReturn
 timesFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<typename OS::tms> bufp)
 {
     // Fill in the time structure (in clocks)
-    int64_t clocks = curTick() * OS::M5_SC_CLK_TCK / SimClock::Int::s;
+    int64_t clocks = curTick() * OS::M5_SC_CLK_TCK / sim_clock::as_int::s;
     bufp->tms_utime = clocks;
     bufp->tms_stime = 0;
     bufp->tms_cutime = 0;
@@ -2125,10 +2148,10 @@ timeFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> taddr)
     getElapsedTimeMicro(sec, usec);
     sec += seconds_since_epoch;
 
+    SETranslatingPortProxy p(tc);
     if (taddr != 0) {
         typename OS::time_t t = sec;
         t = htog(t, OS::byteOrder);
-        PortProxy &p = tc->getVirtProxy();
         p.writeBlob(taddr, &t, (int)sizeof(typename OS::time_t));
     }
     return sec;
@@ -2213,7 +2236,7 @@ socketpairFunc(SyscallDesc *desc, ThreadContext *tc,
     fds[0] = p->fds->allocFD(sfdp1);
     auto sfdp2 = std::make_shared<SocketFDEntry>(fds[1], domain, type, prot);
     fds[1] = p->fds->allocFD(sfdp2);
-    svBuf.copyOut(tc->getVirtProxy());
+    svBuf.copyOut(SETranslatingPortProxy(tc));
 
     return status;
 }
@@ -2373,13 +2396,19 @@ selectFunc(SyscallDesc *desc, ThreadContext *tc, int nfds,
      */
     for (int i = 0; i < nfds_h; i++) {
         if (readfds && FD_ISSET(i, &readfds_h))
-            FD_SET(trans_map[i], readfds);
+            FD_SET(trans_map[i],
+                   reinterpret_cast<fd_set *>(
+                       (typename OS::fd_set *)readfds));
 
         if (writefds && FD_ISSET(i, &writefds_h))
-            FD_SET(trans_map[i], writefds);
+            FD_SET(trans_map[i],
+                   reinterpret_cast<fd_set *>(
+                       (typename OS::fd_set *)writefds));
 
         if (errorfds && FD_ISSET(i, &errorfds_h))
-            FD_SET(trans_map[i], errorfds);
+            FD_SET(trans_map[i],
+                   reinterpret_cast<fd_set *>(
+                       (typename OS::fd_set *)errorfds));
     }
 
     return retval;
@@ -2408,7 +2437,7 @@ readFunc(SyscallDesc *desc, ThreadContext *tc,
     int bytes_read = read(sim_fd, buf_arg.bufferPtr(), nbytes);
 
     if (bytes_read > 0)
-        buf_arg.copyOut(tc->getVirtProxy());
+        buf_arg.copyOut(SETranslatingPortProxy(tc));
 
     return (bytes_read == -1) ? -errno : bytes_read;
 }
@@ -2426,7 +2455,7 @@ writeFunc(SyscallDesc *desc, ThreadContext *tc,
     int sim_fd = hbfdp->getSimFD();
 
     BufferArg buf_arg(buf_ptr, nbytes);
-    buf_arg.copyIn(tc->getVirtProxy());
+    buf_arg.copyIn(SETranslatingPortProxy(tc));
 
     struct pollfd pfd;
     pfd.fd = sim_fd;
@@ -2502,7 +2531,7 @@ success:
     const int EXITED = 0;
     BufferArg statusBuf(statPtr, sizeof(int));
     *(int *)statusBuf.bufferPtr() = EXITED;
-    statusBuf.copyOut(tc->getVirtProxy());
+    statusBuf.copyOut(SETranslatingPortProxy(tc));
 
     // Return the child PID.
     pid_t retval = iter->sender->pid();
@@ -2542,14 +2571,14 @@ acceptFunc(SyscallDesc *desc, ThreadContext *tc,
 
     if (lenPtr) {
         lenBufPtr = new BufferArg(lenPtr, sizeof(socklen_t));
-        lenBufPtr->copyIn(tc->getVirtProxy());
+        lenBufPtr->copyIn(SETranslatingPortProxy(tc));
         memcpy(&addrLen, (socklen_t *)lenBufPtr->bufferPtr(),
                sizeof(socklen_t));
     }
 
     if (addrPtr) {
         addrBufPtr = new BufferArg(addrPtr, sizeof(struct sockaddr));
-        addrBufPtr->copyIn(tc->getVirtProxy());
+        addrBufPtr->copyIn(SETranslatingPortProxy(tc));
         memcpy(&sa, (struct sockaddr *)addrBufPtr->bufferPtr(),
                sizeof(struct sockaddr));
     }
@@ -2561,13 +2590,13 @@ acceptFunc(SyscallDesc *desc, ThreadContext *tc,
 
     if (addrPtr) {
         memcpy(addrBufPtr->bufferPtr(), &sa, sizeof(sa));
-        addrBufPtr->copyOut(tc->getVirtProxy());
+        addrBufPtr->copyOut(SETranslatingPortProxy(tc));
         delete(addrBufPtr);
     }
 
     if (lenPtr) {
         *(socklen_t *)lenBufPtr->bufferPtr() = addrLen;
-        lenBufPtr->copyOut(tc->getVirtProxy());
+        lenBufPtr->copyOut(SETranslatingPortProxy(tc));
         delete(lenBufPtr);
     }
 
@@ -2602,5 +2631,31 @@ eventfdFunc(SyscallDesc *desc, ThreadContext *tc,
     return -1;
 #endif
 }
+
+/// Target sched_getaffinity
+template <class OS>
+SyscallReturn
+schedGetaffinityFunc(SyscallDesc *desc, ThreadContext *tc,
+                     pid_t pid, size_t cpusetsize, VPtr<> cpu_set_mask)
+{
+#if defined(__linux__)
+    if (cpusetsize < CPU_ALLOC_SIZE(tc->getSystemPtr()->threads.size()))
+        return -EINVAL;
+
+    SETranslatingPortProxy proxy(tc);
+    BufferArg maskBuf(cpu_set_mask, cpusetsize);
+    maskBuf.copyIn(proxy);
+    for (int i = 0; i < tc->getSystemPtr()->threads.size(); i++) {
+        CPU_SET(i, (cpu_set_t *)maskBuf.bufferPtr());
+    }
+    maskBuf.copyOut(proxy);
+    return CPU_ALLOC_SIZE(tc->getSystemPtr()->threads.size());
+#else
+    warnUnsupportedOS("sched_getaffinity");
+    return -1;
+#endif
+}
+
+} // namespace gem5
 
 #endif // __SIM_SYSCALL_EMUL_HH__

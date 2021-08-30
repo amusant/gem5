@@ -41,6 +41,7 @@
 
 #include "mem/ruby/system/RubyPort.hh"
 
+#include "base/compiler.hh"
 #include "cpu/testers/rubytest/RubyTester.hh"
 #include "debug/Config.hh"
 #include "debug/Drain.hh"
@@ -50,6 +51,12 @@
 #include "mem/simple_mem.hh"
 #include "sim/full_system.hh"
 #include "sim/system.hh"
+
+namespace gem5
+{
+
+namespace ruby
+{
 
 RubyPort::RubyPort(const Params &p)
     : ClockedObject(p), m_ruby_system(p.ruby_system), m_version(p.version),
@@ -206,7 +213,7 @@ RubyPort::PioResponsePort::recvTimingReq(PacketPtr pkt)
             if (it->contains(pkt->getAddr())) {
                 // generally it is not safe to assume success here as
                 // the port could be blocked
-                M5_VAR_USED bool success =
+                [[maybe_unused]] bool success =
                     ruby_port->request_ports[i]->sendTimingReq(pkt);
                 assert(success);
                 return true;
@@ -338,16 +345,27 @@ RubyPort::MemResponsePort::recvAtomic(PacketPtr pkt)
                RubySystem::getBlockSizeBytes());
     }
 
-    // Find appropriate directory for address
-    // This assumes that protocols have a Directory machine,
-    // which has its memPort hooked up to memory. This can
-    // fail for some custom protocols.
-    MachineID id = ruby_port->m_controller->mapAddressToMachine(
-                    pkt->getAddr(), MachineType_Directory);
+    // Find the machine type of memory controller interface
     RubySystem *rs = ruby_port->m_ruby_system;
-    AbstractController *directory =
-        rs->m_abstract_controls[id.getType()][id.getNum()];
-    Tick latency = directory->recvAtomic(pkt);
+    static int mem_interface_type = -1;
+    if (mem_interface_type == -1) {
+        if (rs->m_abstract_controls[MachineType_Directory].size() != 0) {
+            mem_interface_type = MachineType_Directory;
+        }
+        else if (rs->m_abstract_controls[MachineType_Memory].size() != 0) {
+            mem_interface_type = MachineType_Memory;
+        }
+        else {
+            panic("Can't find the memory controller interface\n");
+        }
+    }
+
+    // Find the controller for the target address
+    MachineID id = ruby_port->m_controller->mapAddressToMachine(
+                    pkt->getAddr(), (MachineType)mem_interface_type);
+    AbstractController *mem_interface =
+        rs->m_abstract_controls[mem_interface_type][id.getNum()];
+    Tick latency = mem_interface->recvAtomic(pkt);
     if (access_backing_store)
         rs->getPhysMem()->access(pkt);
     return latency;
@@ -373,7 +391,7 @@ RubyPort::MemResponsePort::recvFunctional(PacketPtr pkt)
 {
     DPRINTF(RubyPort, "Functional access for address: %#x\n", pkt->getAddr());
 
-    M5_VAR_USED RubyPort *rp = static_cast<RubyPort *>(&owner);
+    [[maybe_unused]] RubyPort *rp = static_cast<RubyPort *>(&owner);
     RubySystem *rs = rp->m_ruby_system;
 
     // Check for pio requests and directly send them to the dedicated
@@ -564,7 +582,7 @@ RubyPort::MemResponsePort::hitCallback(PacketPtr pkt)
         // We must check device memory first in case it overlaps with the
         // system memory range.
         if (ruby_port->system->isDeviceMemAddr(pkt)) {
-            auto dmem = ruby_port->system->getDeviceMemory(pkt->requestorId());
+            auto dmem = ruby_port->system->getDeviceMemory(pkt);
             dmem->access(pkt);
         } else if (ruby_port->system->isMemAddr(pkt->getAddr())) {
             rs->getPhysMem()->access(pkt);
@@ -600,17 +618,33 @@ RubyPort::PioResponsePort::getAddrRanges() const
         ranges.splice(ranges.begin(),
                 ruby_port->request_ports[i]->getAddrRanges());
     }
-    for (M5_VAR_USED const auto &r : ranges)
+    for ([[maybe_unused]] const auto &r : ranges)
         DPRINTF(RubyPort, "%s\n", r.to_string());
     return ranges;
+}
+
+bool
+RubyPort::MemResponsePort::isShadowRomAddress(Addr addr) const
+{
+    RubyPort *ruby_port = static_cast<RubyPort *>(&owner);
+    AddrRangeList ranges = ruby_port->system->getShadowRomRanges();
+
+    for (auto it = ranges.begin(); it != ranges.end(); ++it) {
+        if (it->contains(addr)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool
 RubyPort::MemResponsePort::isPhysMemAddress(PacketPtr pkt) const
 {
     RubyPort *ruby_port = static_cast<RubyPort *>(&owner);
-    return ruby_port->system->isMemAddr(pkt->getAddr())
-        || ruby_port->system->isDeviceMemAddr(pkt);
+    Addr addr = pkt->getAddr();
+    return (ruby_port->system->isMemAddr(addr) && !isShadowRomAddress(addr))
+           || ruby_port->system->isDeviceMemAddr(pkt);
 }
 
 void
@@ -658,3 +692,6 @@ RubyPort::functionalWrite(Packet *func_pkt)
     }
     return num_written;
 }
+
+} // namespace ruby
+} // namespace gem5

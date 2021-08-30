@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2019 The Regents of the University of California
- * Copyright (c) 2018-2019 ARM Limited
+ * Copyright (c) 2018-2019, 2021 Arm Limited
  * All rights reserved
  *
  * The license below extends only to copyright in the software and shall
@@ -43,6 +43,8 @@
 #include "base/addr_range.hh"
 #include "base/bitfield.hh"
 
+using namespace gem5;
+
 TEST(AddrRangeTest, ValidRange)
 {
     AddrRange r;
@@ -78,9 +80,9 @@ TEST(AddrRangeTest, EmptyRange)
     EXPECT_FALSE(r.interleaved());
 
     /*
-     * With no masks, "stripes()" returns ULL(1).
+     * With no masks, "stripes()" returns 1ULL.
      */
-    EXPECT_EQ(ULL(1), r.stripes());
+    EXPECT_EQ(1ULL, r.stripes());
     EXPECT_EQ("[0:0]", r.to_string());
 }
 
@@ -93,7 +95,7 @@ TEST(AddrRangeTest, RangeSizeOfOne)
     EXPECT_EQ(1, r.size());
     EXPECT_EQ(1, r.granularity());
     EXPECT_FALSE(r.interleaved());
-    EXPECT_EQ(ULL(1), r.stripes());
+    EXPECT_EQ(1ULL, r.stripes());
     EXPECT_EQ("[0:0x1]", r.to_string());
 }
 
@@ -106,7 +108,7 @@ TEST(AddrRangeTest, Range16Bit)
     EXPECT_EQ(0x0FFF, r.size());
     EXPECT_EQ(0x0FFF, r.granularity());
     EXPECT_FALSE(r.interleaved());
-    EXPECT_EQ(ULL(1), r.stripes());
+    EXPECT_EQ(1ULL, r.stripes());
     EXPECT_EQ("[0xf000:0xffff]", r.to_string());
 }
 
@@ -380,7 +382,7 @@ TEST(AddrRangeTest, LsbInterleavingMask)
      */
     EXPECT_EQ(1, r.granularity());
     EXPECT_TRUE(r.interleaved());
-    EXPECT_EQ(ULL(2), r.stripes());
+    EXPECT_EQ(2ULL, r.stripes());
     EXPECT_EQ("[0:0xff] a[0]^\b=1", r.to_string());
 }
 
@@ -403,7 +405,7 @@ TEST(AddrRangeTest, TwoInterleavingMasks)
 
     EXPECT_EQ(0x3FFF, r.size());
     EXPECT_TRUE(r.interleaved());
-    EXPECT_EQ(ULL(4), r.stripes());
+    EXPECT_EQ(4ULL, r.stripes());
     EXPECT_EQ("[0:0xffff] a[0]^\b=1 a[1]^\b=1", r.to_string());
 }
 
@@ -413,7 +415,7 @@ TEST(AddrRangeTest, ComplexInterleavingMasks)
     Addr end   = 0xFFFF;
     std::vector<Addr> masks;
     masks.push_back((1 << 1) | 1);
-    masks.push_back((ULL(1) << 63) | (ULL(1) << 62));
+    masks.push_back((1ULL << 63) | (1ULL << 62));
     uint8_t intlv_match = 0;
 
     AddrRange r(start, end, masks, intlv_match);
@@ -423,7 +425,7 @@ TEST(AddrRangeTest, ComplexInterleavingMasks)
 
     EXPECT_EQ(0x3FFF, r.size());
     EXPECT_TRUE(r.interleaved());
-    EXPECT_EQ(ULL(4), r.stripes());
+    EXPECT_EQ(4ULL, r.stripes());
     EXPECT_EQ("[0:0xffff] a[0]^a[1]^\b=0 a[62]^a[63]^\b=0", r.to_string());
 }
 
@@ -1087,4 +1089,349 @@ TEST(AddrRangeTest, RangeSizeConstruction){
     AddrRange r = RangeSize(0x5, 5);
     EXPECT_EQ(0x5, r.start());
     EXPECT_EQ(0xA, r.end());
+}
+
+/*
+ * The exclude list is excluding the entire range: return an empty
+ * list of ranges
+ *
+ * |---------------------|
+ * |       range         |
+ * |---------------------|
+ *
+ * |------------------------------|
+ * |       exclude_range          |
+ * |------------------------------|
+ */
+TEST(AddrRangeTest, ExcludeAll)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x0, 0x200)
+    };
+
+    AddrRange r(0x00, 0x100);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_TRUE(ranges.empty());
+}
+
+/*
+ * The exclude list is excluding the entire range: return an empty
+ * list of ranges. The exclude_range = range
+ *
+ * |---------------------|
+ * |       range         |
+ * |---------------------|
+ *
+ * |---------------------|
+ * |    exclude_range    |
+ * |---------------------|
+ */
+TEST(AddrRangeTest, ExcludeAllEqual)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x0, 0x100)
+    };
+
+    AddrRange r(0x00, 0x100);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_TRUE(ranges.empty());
+}
+
+/*
+ * The exclude list is made of multiple adjacent ranges covering the entire
+ * interval: return an empty list of ranges.
+ *
+ * |---------------------------------------------------------------|
+ * |                            range                              |
+ * |---------------------------------------------------------------|
+ *
+ * |--------------------------|---------------|--------------------------|
+ * |       exclude_range      | exclude_range |       exclude_range      |
+ * |--------------------------|---------------|--------------------------|
+ */
+TEST(AddrRangeTest, ExcludeAllMultiple)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x0, 0x30),
+        AddrRange(0x30, 0x40),
+        AddrRange(0x40, 0x120)
+    };
+
+    AddrRange r(0x00, 0x100);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_TRUE(ranges.empty());
+}
+
+/*
+ * ExcludeAllOverlapping:
+ * The exclude list is made of multiple overlapping ranges covering the entire
+ * interval: return an empty list of ranges.
+ *
+ *           |-----------------------------------|
+ *           |              range                |
+ *           |-----------------------------------|
+ *
+ *  |-----------------------------|
+ *  |       exclude_range         |
+ *  |-----------------------------|
+ *                          |-----------------------------|
+ *                          |       exclude_range         |
+ *                          |-----------------------------|
+ */
+TEST(AddrRangeTest, ExcludeAllOverlapping)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x0, 0x150),
+        AddrRange(0x140, 0x220)
+    };
+
+    AddrRange r(0x100, 0x200);
+
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_TRUE(ranges.empty());
+}
+
+/*
+ * The exclude list is empty:
+ * the return list contains the unmodified range
+ *
+ * |---------------------|
+ * |       range         |
+ * |---------------------|
+ *
+ */
+TEST(AddrRangeTest, ExcludeEmpty)
+{
+    const std::vector<AddrRange> exclude_ranges;
+
+    AddrRange r(0x00, 0x100);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_EQ(ranges.size(), 1);
+    EXPECT_EQ(ranges.front(), r);
+}
+
+
+/*
+ * Ranges do not overlap:
+ * the return list contains the unmodified range
+ *
+ * |---------------------|
+ * |       range         |
+ * |---------------------|
+ *
+ *                       |------------------------------|
+ *                       |       exclude_range          |
+ *                       |------------------------------|
+ */
+TEST(AddrRangeTest, NoExclusion)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x100, 0x200)
+    };
+
+    AddrRange r(0x00, 0x100);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_EQ(ranges.size(), 1);
+    EXPECT_EQ(ranges.front(), r);
+}
+
+/*
+ * DoubleExclusion:
+ * The exclusion should return two ranges:
+ * AddrRange(0x130, 0x140)
+ * AddrRange(0x170, 0x200)
+ *
+ *           |-----------------------------------|
+ *           |              range                |
+ *           |-----------------------------------|
+ *
+ *  |-----------------|  |-----------------|
+ *  |  exclude_range  |  |  exclude_range  |
+ *  |-----------------|  |-----------------|
+ */
+TEST(AddrRangeTest, DoubleExclusion)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x000, 0x130),
+        AddrRange(0x140, 0x170),
+    };
+
+    const AddrRange expected_range1(0x130, 0x140);
+    const AddrRange expected_range2(0x170, 0x200);
+
+    AddrRange r(0x100, 0x200);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_EQ(ranges.size(), 2);
+    EXPECT_EQ(ranges[0], expected_range1);
+    EXPECT_EQ(ranges[1], expected_range2);
+}
+
+/*
+ * MultipleExclusion:
+ * The exclusion should return two ranges:
+ * AddrRange(0x130, 0x140)
+ * AddrRange(0x170, 0x180)
+ *
+ *           |-----------------------------------|
+ *           |              range                |
+ *           |-----------------------------------|
+ *
+ *  |-----------------|  |-----------------|  |-----------------|
+ *  |  exclude_range  |  |  exclude_range  |  |  exclude_range  |
+ *  |-----------------|  |-----------------|  |-----------------|
+ */
+TEST(AddrRangeTest, MultipleExclusion)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x000, 0x130),
+        AddrRange(0x140, 0x170),
+        AddrRange(0x180, 0x210)
+    };
+
+    const AddrRange expected_range1(0x130, 0x140);
+    const AddrRange expected_range2(0x170, 0x180);
+
+    AddrRange r(0x100, 0x200);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_EQ(ranges.size(), 2);
+    EXPECT_EQ(ranges[0], expected_range1);
+    EXPECT_EQ(ranges[1], expected_range2);
+}
+
+/*
+ * MultipleExclusionOverlapping:
+ * The exclusion should return one range:
+ * AddrRange(0x130, 0x140)
+ *
+ *           |-----------------------------------|
+ *           |              range                |
+ *           |-----------------------------------|
+ *
+ *  |-----------------|  |-----------------|
+ *  |  exclude_range  |  |  exclude_range  |
+ *  |-----------------|  |-----------------|
+ *                                 |-----------------|
+ *                                 |  exclude_range  |
+ *                                 |-----------------|
+ */
+TEST(AddrRangeTest, MultipleExclusionOverlapping)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x000, 0x130),
+        AddrRange(0x140, 0x170),
+        AddrRange(0x150, 0x210)
+    };
+
+    const AddrRange expected_range1(0x130, 0x140);
+
+    AddrRange r(0x100, 0x200);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_EQ(ranges.size(), 1);
+    EXPECT_EQ(ranges[0], expected_range1);
+}
+
+/*
+ * ExclusionOverlapping:
+ * The exclusion should return two range:
+ * AddrRange(0x100, 0x120)
+ * AddrRange(0x180, 0x200)
+ *
+ *           |-----------------------------------|
+ *           |              range                |
+ *           |-----------------------------------|
+ *
+ *                   |--------------------|
+ *                   |    exclude_range   |
+ *                   |--------------------|
+ *
+ *                      |---------------|
+ *                      | exclude_range |
+ *                      |---------------|
+ */
+TEST(AddrRangeTest, ExclusionOverlapping)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x120, 0x180),
+        AddrRange(0x130, 0x170)
+    };
+
+    const AddrRange expected_range1(0x100, 0x120);
+    const AddrRange expected_range2(0x180, 0x200);
+
+    AddrRange r(0x100, 0x200);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_EQ(ranges.size(), 2);
+    EXPECT_EQ(ranges[0], expected_range1);
+    EXPECT_EQ(ranges[1], expected_range2);
+}
+
+/*
+ * MultipleExclusionUnsorted:
+ * The exclusion should return two ranges:
+ * AddrRange(0x130, 0x140)
+ * AddrRange(0x170, 0x180)
+ * Same as MultipleExclusion, but the exclude list is provided
+ * in unsorted order
+ *
+ *           |-----------------------------------|
+ *           |              range                |
+ *           |-----------------------------------|
+ *
+ *  |-----------------|  |-----------------|  |-----------------|
+ *  |  exclude_range  |  |  exclude_range  |  |  exclude_range  |
+ *  |-----------------|  |-----------------|  |-----------------|
+ */
+TEST(AddrRangeTest, MultipleExclusionUnsorted)
+{
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x180, 0x210),
+        AddrRange(0x000, 0x130),
+        AddrRange(0x140, 0x170)
+    };
+
+    const AddrRange expected_range1(0x130, 0x140);
+    const AddrRange expected_range2(0x170, 0x180);
+
+    AddrRange r(0x100, 0x200);
+    auto ranges = r.exclude(exclude_ranges);
+
+    EXPECT_EQ(ranges.size(), 2);
+    EXPECT_EQ(ranges[0], expected_range1);
+    EXPECT_EQ(ranges[1], expected_range2);
+}
+
+/*
+ * InterleavingRanges:
+ * The exclude method does not support interleaving ranges
+ */
+TEST(AddrRangeDeathTest, ExcludeInterleavingRanges)
+{
+  /* An `assert(!interleaved());` exists at the top of the `exclude(...)`
+   * method. This means EXPECT_DEATH will only function when DEBUG is enabled
+   * (as when compiled to `.opt`). When disabled (as when compiled to `.fast`),
+   * `r.exclude` fails more catastrophically via a `panic` which GTest cannot
+   * handle correctly. We therefore include a `#ifdef NDEBUG` guard so this
+   * test is skipped when DEBUG is disabled.
+   */
+#ifdef NDEBUG
+    GTEST_SKIP() << "Skipping as assetions are stripped from fast builds.";
+#endif
+    const std::vector<AddrRange> exclude_ranges{
+        AddrRange(0x180, 0x210),
+    };
+
+    AddrRange r(0x100, 0x200, {1}, 0);
+
+    EXPECT_TRUE(r.interleaved());
+    EXPECT_DEATH(r.exclude(exclude_ranges), "");
 }

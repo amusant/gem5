@@ -135,6 +135,9 @@ def createCxxConfigDirectoryEntryFile(code, name, simobj, is_header):
         end_of_decl = ';'
         code('#include "sim/cxx_config.hh"')
         code()
+        code('namespace gem5')
+        code('{')
+        code()
         code('class ${param_class} : public CxxConfigParams,'
             ' public ${name}Params')
         code('{')
@@ -161,6 +164,8 @@ def createCxxConfigDirectoryEntryFile(code, name, simobj, is_header):
         code('#include "base/str.hh"')
         code('#include "cxx_config/${name}.hh"')
 
+        code('namespace gem5')
+        code('{')
         code()
         code('${member_prefix}DirectoryEntry::DirectoryEntry()');
         code('{')
@@ -383,6 +388,8 @@ def createCxxConfigDirectoryEntryFile(code, name, simobj, is_header):
     if is_header:
         code.dedent()
         code('};')
+
+    code('} // namespace gem5')
 
 # The metaclass for SimObject.  This class controls how new classes
 # that derive from SimObject are instantiated, and provides inherited
@@ -745,6 +752,9 @@ class MetaSimObject(type):
 
             code('''namespace py = pybind11;
 
+namespace gem5
+{
+
 static void
 module_init(py::module_ &m_internal)
 {
@@ -813,10 +823,15 @@ module_init(py::module_ &m_internal)
             code('static EmbeddedPyBind '
                  'embed_obj("${0}", module_init, "${1}");',
                 cls, cls._base.type if cls._base else "")
+            code()
+            code('} // namespace gem5')
 
         # include the create() methods whether or not python is enabled.
         if not hasattr(cls, 'abstract') or not cls.abstract:
             if 'type' in cls.__dict__:
+                code()
+                code('namespace gem5')
+                code('{')
                 code()
                 code('namespace')
                 code('{')
@@ -839,8 +854,8 @@ module_init(py::module_ &m_internal)
                 # constructor.
                 code('template <class CxxClass>')
                 code('class Dummy${cls}Shunt<CxxClass, std::enable_if_t<')
-                code('    std::is_constructible<CxxClass,')
-                code('        const ${cls}Params &>::value>>')
+                code('    std::is_constructible_v<CxxClass,')
+                code('        const ${cls}Params &>>>')
                 code('{')
                 code('  public:')
                 code('    using Params = ${cls}Params;')
@@ -856,8 +871,8 @@ module_init(py::module_ &m_internal)
                 # not exist.
                 code('template <class CxxClass>')
                 code('class Dummy${cls}Shunt<CxxClass, std::enable_if_t<')
-                code('    !std::is_constructible<CxxClass,')
-                code('        const ${cls}Params &>::value>>')
+                code('    !std::is_constructible_v<CxxClass,')
+                code('        const ${cls}Params &>>>')
                 code('{')
                 code('  public:')
                 code('    using Params = Dummy${cls}ParamsClass;')
@@ -874,13 +889,15 @@ module_init(py::module_ &m_internal)
                 # method, or the Dummy one. Either an implementation is
                 # mandantory since this was shunted off to the dummy class, or
                 # one is optional which will override this weak version.
-                code('M5_VAR_USED ${{cls.cxx_class}} *')
+                code('[[maybe_unused]] ${{cls.cxx_class}} *')
                 code('Dummy${cls}Shunt<${{cls.cxx_class}}>::Params::create() '
                      'const')
                 code('{')
                 code('    return Dummy${cls}Shunt<${{cls.cxx_class}}>::')
                 code('        create(*this);')
                 code('}')
+                code()
+                code('} // namespace gem5')
 
     _warned_about_nested_templates = False
 
@@ -1009,6 +1026,10 @@ module_init(py::module_ &m_internal)
                 code('#include "enums/${{ptype.__name__}}.hh"')
                 code()
 
+        code('namespace gem5')
+        code('{')
+        code('')
+
         # now generate the actual param struct
         code("struct ${cls}Params")
         if cls._base:
@@ -1034,6 +1055,8 @@ module_init(py::module_ &m_internal)
 
         code.dedent()
         code('};')
+        code()
+        code('} // namespace gem5')
 
         code()
         code('#endif // __PARAMS__${cls}__')
@@ -1192,7 +1215,8 @@ class SimObject(object, metaclass=MetaSimObject):
     abstract = True
 
     cxx_header = "sim/sim_object.hh"
-    cxx_extra_bases = [ "Drainable", "Serializable", "Stats::Group" ]
+    cxx_class = 'gem5::SimObject'
+    cxx_extra_bases = [ "Drainable", "Serializable", "statistics::Group" ]
     eventq_index = Param.UInt32(Parent.eventq_index, "Event Queue Index")
 
     cxx_exports = [
@@ -1491,16 +1515,17 @@ class SimObject(object, metaclass=MetaSimObject):
         child = coerceSimObjectOrVector(child)
         if child.has_parent():
             warn(f"{self}.{name} already has parent (Previously declared as "
-                 f"{child._parent}.{name}).\n"
+                 f"{child._parent}.{name}), not resetting parent.\n"
                  f"\tNote: {name} is not a parameter of {type(self).__name__}")
+            return
         if name in self._children:
             # This code path had an undiscovered bug that would make it fail
             # at runtime. It had been here for a long time and was only
             # exposed by a buggy script. Changes here will probably not be
             # exercised without specialized testing.
             self.clear_child(name)
-        child.set_parent(self, name)
         if not isNullPointer(child):
+            child.set_parent(self, name)
             self._children[name] = child
 
     # Take SimObject-valued parameters that haven't been explicitly
