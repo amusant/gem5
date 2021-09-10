@@ -133,7 +133,7 @@ GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
 GEM5_QUIET_FLAGS=--debug-flags=Ramulator
 
-CONFIG_CPUS_OPTIONS= --num-cores 1 --cpu-freq 1GHz --cpu atomic
+CONFIG_CPUS_OPTIONS= --num-cores 1 --cpu-freq 1GHz --cpu hpi
 CONFIG_MEM_OPTIONS= --mem-type=Ramulator --ramulator-config=$(GEM5_PATH)/ext/ramulator/Ramulator/configs/DDR4-config.cfg --mem-size 2GB #--mem-type DDR3_1600_8x8 
 
 CONFIG_OPTIONS= --machine-type=VExpress_GEM5_Foundation \
