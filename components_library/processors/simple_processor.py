@@ -28,15 +28,12 @@
 from components_library.utils.override import overrides
 from components_library.boards.mem_mode import MemMode
 from components_library.processors.simple_core import SimpleCore
-from m5.objects import KvmVM
 
 from m5.util import warn
 
 from .abstract_processor import AbstractProcessor
 from .cpu_types import CPUTypes
 from ..boards.abstract_board import AbstractBoard
-from ..coherence_protocol import is_ruby
-from ..runtime import get_runtime_coherence_protocol
 
 from typing import List
 
@@ -80,7 +77,7 @@ class SimpleProcessor(AbstractProcessor):
         elif self._cpu_type == CPUTypes.KVM:
             board.set_mem_mode(MemMode.ATOMIC_NONCACHING)
         elif self._cpu_type == CPUTypes.ATOMIC:
-            if is_ruby(get_runtime_coherence_protocol()):
+            if board.get_cache_hierarchy().is_ruby():
                 warn(
                     "Using an atomic core with Ruby will result in "
                     "'atomic_noncaching' memory mode. This will skip caching "

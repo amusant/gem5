@@ -133,6 +133,10 @@ def addNoISAOptions(parser):
                         help="Memory channels interleave")
 
     parser.add_argument("--memchecker", action="store_true")
+    parser.add_option("--ramulator-config", type="string",
+                      dest="ramulator_config",
+                      help="Specify the Ramulator configuration file")
+    parser.add_option("--membus-lat", type="int", default=4)
 
     # Cache Options
     parser.add_argument("--external-memory-system", type=str,
@@ -533,3 +537,7 @@ def addFSOptions(parser):
     parser.add_argument(
         "--command-line-file", action="store", default=None, type=str,
         help="File with a template for the kernel command line")
+
+    # Debug option
+    parser.add_argument("--wait-gdb", default=False, action='store_true',
+                        help="Wait for remote GDB to connect.")

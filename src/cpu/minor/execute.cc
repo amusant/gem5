@@ -1747,6 +1747,28 @@ Execute::getCommittingThread()
                 can_commit_insts = can_commit_insts &&
                     (can_transfer_mem_inst || can_execute_fu_inst);
             }
+
+            else if (inst->inLSQ && (lsq.findResponse(inst) == NULL)
+                && (!ex_info.inFUMemInsts->empty() && lsq.canRequest()) ){
+
+                bool can_transfer_mem_inst = false;
+
+                const MinorDynInstPtr head_mem_ref_inst =
+                    ex_info.inFUMemInsts->front().inst;
+
+                FUPipeline *fu = funcUnits[head_mem_ref_inst->fuIndex];
+
+                const MinorDynInstPtr &fu_inst = fu->front().inst;
+                can_transfer_mem_inst =
+                    !fu_inst->isBubble() &&
+                     fu_inst->id.threadId == tid &&
+                     !fu_inst->inLSQ &&
+                     fu_inst->canEarlyIssue &&
+                     inst->id.execSeqNum > fu_inst->instToWaitFor;   
+
+                can_commit_insts = can_transfer_mem_inst;
+            }
+            
         }
 
 

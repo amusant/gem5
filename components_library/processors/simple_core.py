@@ -24,6 +24,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+from typing import Optional
 from components_library.runtime import get_runtime_isa
 from components_library.processors.abstract_core import AbstractCore
 
@@ -32,11 +33,11 @@ from ..isas import ISA
 from ..utils.override import overrides
 
 from m5.objects import (
+    BaseMMU,
     Port,
     AtomicSimpleCPU,
     DerivO3CPU,
     TimingSimpleCPU,
-    X86KvmCPU,
     BaseCPU,
     Process,
 )
@@ -84,7 +85,8 @@ class SimpleCore(AbstractCore):
 
     @overrides(AbstractCore)
     def connect_interrupt(
-        self, interrupt_requestor: Port, interrupt_responce: Port
+        self, interrupt_requestor: Optional[Port] = None,
+        interrupt_responce: Optional[Port] = None
     ) -> None:
 
         # TODO: This model assumes that we will only create an interrupt
@@ -95,3 +97,7 @@ class SimpleCore(AbstractCore):
             self.core.interrupts[0].pio = interrupt_requestor
             self.core.interrupts[0].int_requestor = interrupt_responce
             self.core.interrupts[0].int_responder = interrupt_requestor
+
+    @overrides(AbstractCore)
+    def get_mmu(self) -> BaseMMU:
+        return self.core.mmu

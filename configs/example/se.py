@@ -254,8 +254,8 @@ if args.ruby:
         # Connect the cpu's cache ports to Ruby
         ruby_port.connectCpuPorts(system.cpu[i])
 else:
-    MemClass = Simulation.setMemClass(args)
-    system.membus = SystemXBar()
+    MemClass = Simulation.setMemClass(options)
+    system.membus = SystemXBar(forward_latency = options.membus_lat)
     system.system_port = system.membus.slave
     CacheConfig.config_cache(args, system)
     MemConfig.config_mem(args, system)
