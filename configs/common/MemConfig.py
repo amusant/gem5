@@ -38,7 +38,7 @@ from common import ObjectList
 from common import HMC
 
 def create_mem_intf(intf, r, i, intlv_bits, intlv_size,
-                    xor_low_bit):
+                    xor_low_bit, options):
     """
     Helper function for creating a single memoy controller from the given
     options.  This function is invoked multiple times in config_mem function
@@ -62,11 +62,11 @@ def create_mem_intf(intf, r, i, intlv_bits, intlv_size,
     # mapping and row-buffer size
     interface = intf()
 
-    if issubclass(cls, m5.objects.Ramulator):
+    if issubclass(intf, m5.objects.Ramulator):
         if not options.ramulator_config:
             fatal("--mem-type=ramulator require --ramulator-config option")
-        ctrl.ramulatorConfigFile = options.ramulator_config
-        ctrl.num_cpus = options.num_cpus
+        interface.ramulatorConfigFile = options.ramulator_config
+        interface.num_cpus = options.num_cpus
 
     # Only do this for DRAMs
     if issubclass(intf, m5.objects.DRAMInterface):
@@ -203,10 +203,17 @@ def config_mem(options, system):
         range_iter += 1
 
         for i in range(nbr_mem_ctrls):
-            if opt_mem_type and (not opt_nvm_type or range_iter % 2 != 0):
+            if(opt_mem_type=="Ramulator" and
+            (not opt_nvm_type or range_iter % 2 != 0)):
+                ctrl_intf= create_mem_intf(intf, r, i,
+                intlv_bits, intlv_size, opt_xor_low_bit,options)
+                mem_ctrls.append(ctrl_intf)
+            elif opt_mem_type and (not opt_nvm_type or range_iter % 2 != 0):
                 # Create the DRAM interface
                 dram_intf = create_mem_intf(intf, r, i,
-                    intlv_bits, intlv_size, opt_xor_low_bit)
+                    intlv_bits, intlv_size, opt_xor_low_bit,options)
+
+
 
                 # Set the number of ranks based on the command-line
                 # options if it was explicitly set
@@ -230,7 +237,7 @@ def config_mem(options, system):
 
             elif opt_nvm_type and (not opt_mem_type or range_iter % 2 == 0):
                 nvm_intf = create_mem_intf(n_intf, r, i,
-                    intlv_bits, intlv_size, opt_xor_low_bit)
+                    intlv_bits, intlv_size, opt_xor_low_bit,options)
 
                 # Set the number of ranks based on the command-line
                 # options if it was explicitly set

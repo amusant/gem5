@@ -19,6 +19,8 @@ namespace ramulator
     class Request;
     class Gem5Wrapper;
 }
+using namespace gem5;
+using namespace memory;
 
 class Ramulator : public AbstractMemory
 {
@@ -102,5 +104,4 @@ protected:
     void readComplete(ramulator::Request& req);
     void writeComplete(ramulator::Request& req);
 };
-
 #endif // RAMULATOR_HH

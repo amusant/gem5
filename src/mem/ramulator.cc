@@ -11,6 +11,8 @@
 #include "debug/Ramulator.hh"
 #include "sim/system.hh"
 
+using namespace gem5;
+
 Ramulator::Ramulator(const Params &p):
     AbstractMemory(p),
     port(name() + ".port", *this),
@@ -53,7 +55,7 @@ void Ramulator::init()
 
     // initialize the Ramulator wrapper
     wrapper = new ramulator::Gem5Wrapper(configs, system()->cacheLineSize());
-    ticks_per_clk = Tick(wrapper->tCK * SimClock::Float::ns);
+    ticks_per_clk = Tick(wrapper->tCK * sim_clock::as_float::ns);
 
     DPRINTF(Ramulator,
     "Initialzed Ramulator with config file '%s' (tCK=%lf, %d ticks per clk)\n",

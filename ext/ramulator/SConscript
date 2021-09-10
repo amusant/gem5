@@ -47,8 +47,9 @@ dramenv.Append(CXXFLAGS=['-Wno-unused-variable'])
 dramenv.Append(CXXFLAGS=['-Wno-reorder'])
 
 # added support to hook in gem5 headers
+dramenv.ConfigFile(["HAVE_DEPRECATED_NAMESPACE"])
 dramenv.Append(CPPPATH = Dir('../../src/'))
-
+dramenv.Append(CPPPATH = Dir('.'))
 dramenv.Library('ramulator', [dramenv.SharedObject(f) for f in dram_files])
 
 main.Prepend(CPPPATH=Dir('.'))
