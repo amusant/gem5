@@ -71,3 +71,6 @@ class AbstractMemory(ClockedObject):
     # particularly useful for ROMs.
     image_file = Param.String('',
             "Image to load into memory as its initial contents")
+
+    secure = Param.Bool("False","Memory Security : block unsecure transaction")
+

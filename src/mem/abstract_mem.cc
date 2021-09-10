@@ -59,6 +59,7 @@ namespace memory
 
 AbstractMemory::AbstractMemory(const Params &p) :
     ClockedObject(p), range(p.range), pmemAddr(NULL),
+    secure(p.secure),
     backdoor(params().range, nullptr,
              (MemBackdoor::Flags)(MemBackdoor::Readable |
                                   MemBackdoor::Writeable)),
@@ -485,7 +486,10 @@ AbstractMemory::functionalAccess(PacketPtr pkt)
 
     uint8_t *host_addr = toHostAddr(pkt->getAddr());
 
-    if (pkt->isRead()) {
+    if(secure && !pkt->isSecure()){
+        pkt->makeResponse();
+        pkt->setBadAddress();
+    }else if (pkt->isRead()) {
         if (pmemAddr) {
             pkt->setData(host_addr);
         }
