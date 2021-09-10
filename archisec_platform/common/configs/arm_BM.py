@@ -33,7 +33,7 @@ class Cache_Config:
     L1D=L1_DCache#L1_DCache#ex5_big.L1D
     L2=L2Cache#L2Cache#ex5_big.L2
 #DerivO3CPU(),TimingSimpleCPU(),MinorCPU()]
-CPU_Config=TimingSimpleCPU
+CPU_Config=DerivO3CPU()
 class WalkCache(Cache_Config.WalkCache):
     tag_latency = 4
     data_latency = 4
@@ -98,16 +98,20 @@ class L2(Cache_Config.L2):
     # Default parameters
     size = '1MB'
     assoc = 8
-    tag_latency = 20
-    data_latency = 20
-    response_latency = 60
-    mshrs = 20
+    tag_latency = 2
+    data_latency = 2
+    response_latency = 40
+    mshrs = 10
     tgts_per_mshr = 12
     #clusivity='mostly_excl'
 
     #SimpleOpts.add_option('--l2_size', help="L2 cache size. Default: %s" % size)
 
 #ruby caches
+
+
+
+
 """
 def create_system( system, dma_ports, bootmem,full_system,ruby_system,l1i_size,l1i_assoc,l1d_size,l1d_assoc,send_evicts=True):
     system.ruby = RubySystem()
@@ -322,6 +326,15 @@ def main():
     parser.add_argument("--bin", type=str,
                         default=None,
                         help="Binary to run")
+    parser.add_argument("--bootmem", type=str,
+                        default=None,
+                        help="enable bootmem mode and specify the bootmem to use")
+    parser.add_argument("--DTB_addr", type=int,
+                        default=0x880000000,
+                        help="DTB address")
+    parser.add_argument("--mount_addr", type=int,
+                        default=0x800000000,
+                        help="mount address")
     parser.add_argument("--cpu", type=int,
                        default=1,
                        help="number of cpu")
@@ -341,7 +354,7 @@ def main():
     parser.add_argument("--boot_args",type=str,default="default_boot_args",help="Boot arguments (added to DTB)")
     parser.add_argument("--L2_size",default='1MB',help="size of L2 defaut=1MB")
     parser.add_argument("--L2_assoc",default=8,type=int,help="assoc of L2 default =8")
-
+    parser.add_argument("--wait_for_gdb",action="store_true",help="wait for gdb before starting execution")
     parser.add_argument("--ruby",action="store_true",
                             help="activate ruby caches")
 
@@ -381,11 +394,12 @@ def main():
 
     args = parser.parse_args()
     print("bin ="+str(args.bin))
+    print("boot ="+str(args.bootmem))
     print("boot_args ="+args.boot_args)
     #system = ArmSystem()
-    try:
+    try:#gem5<20.0
         system = LinuxArmSystem(boot_osflags=args.boot_args,atags_addr=0x88000000)
-    except :
+    except :#gem5 20.0
         system = ArmSystem()
     #system = System()
 
@@ -400,7 +414,7 @@ def main():
     system.intrctrl = IntrControl()
     system.terminal = Terminal()
 
-    system.clk_domain.clock = '1GHz'
+    system.clk_domain.clock = '1.4GHz'#raspberry pi 3 b+
   
     system.clk_domain.voltage_domain =  system.voltage_domain 
 
@@ -412,7 +426,7 @@ def main():
 
 
     system.mem_mode = 'timing'
-    mem_size = '8GB'
+    mem_size = '1GB'
     mem_range = system.realview._mem_regions[0]
     assert long(mem_range.size()) >= long(Addr(mem_size))
     system.mem_ranges = [ AddrRange(start=mem_range.start, size=mem_size) ]
@@ -492,6 +506,9 @@ def main():
     
 
     for cpu in system.cpus:
+        if(args.wait_for_gdb):
+            cpu.wait_for_remote_gdb = 'True'
+        
         cpu.createInterruptController()
 
     #marche pas sur ARM 
@@ -531,7 +548,7 @@ def main():
         system.dmabridge = Bridge(delay='50ns', ranges=[system.mem_ranges[0]])
         system.dmabridge.master = system.membus.slave
         system.dmabridge.slave = system.iobus.master
-
+    
     
 
     if(args.full_system):
@@ -542,10 +559,21 @@ def main():
             system.generateDtb(m5.options.outdir+'/system.dtb')
 
         try:
-            system.workload=ArmFsLinux(atags_addr=0x90000000,command_line=args.boot_args,object_file=args.bin,load_addr_offset=0,dtb_filename=m5.options.outdir+'/system.dtb')
+            system.workload=ArmFsLinux(atags_addr=0x88000000,
+            command_line=args.boot_args,object_file=args.bin,
+            load_addr_offset=0,dtb_filename=m5.options.outdir+'/system.dtb',
+            boot_loader="system/arm/binaries/"+str(args.bootmem))
         except:
             system.reset_addr=0
             system.kernel=args.bin
+            if(args.bootmem!=None):
+                system.highest_el_is_64=True
+                system.load_offset=0x80000000
+                system.atags_addr=0x8000000
+                system.boot_loader="system/arm/binaries/"+str(args.bootmem)
+                if not hasattr(system.realview.gic, 'cpu_addr'):
+                    system.flags_addr = 0x30
+
         print(m5.options.outdir+'/system.dtb')
  
         for cpu in system.cpus:

@@ -1,5 +1,7 @@
 #include <stdint.h>
 #include <stdio.h>
+#include "aarch64/asm.h"
+#include "aarch64/cache.h"
 #pragma once
 typedef volatile struct mutex_s  {
     volatile char m;
@@ -29,6 +31,63 @@ extern mutex_t CONST_INIT_MUTEX;
 
 #define INIT_SEMAPHORE(v)                                                            \
   { .m = INIT_MUTEX, .sema = v }
+//synchronization primitives should not be used if the MMU and the cache are not enabled
+#define LDXRB(reg,addr) {\
+if(IS_CACHE_ON()){\
+  asm volatile("ldxrb %w[r],[%[ad]]\n":[r]"r="(reg):[ad]"r"(addr):);\
+}else{\
+  DC_CIVAC(addr);\
+  asm volatile("ldrb %w[r],[%[ad]]\n":[r]"r="(reg):[ad]"r"(addr):);\
+}\
+}
+ 
+#define LDAXRB(reg,addr) {\
+if(IS_CACHE_ON()){\
+  asm volatile("ldaxrb %w[r],[%[ad]]\n":[r]"=r"(reg):[ad]"r"(addr):);\
+}else{\
+  DC_CIVAC(addr);\
+  asm volatile("ldrb %w[r],[%[ad]]\n":[r]"=r"(reg):[ad]"r"(addr):);\
+}\
+}
+
+#define LDARB(reg,addr) {\
+if(IS_CACHE_ON()){\
+  asm volatile("ldxrb %w[r],[%[ad]]\n":[r]"=r"(reg):[ad]"r"(addr):);\
+}else{\
+  DC_CIVAC(addr);\
+  asm volatile("ldrb %w[r],[%[ad]]\n":[r]"=r"(reg):[ad]"r"(addr):);\
+}\
+}
+
+#define STXRB(reg,addr,failled) {\
+if(IS_CACHE_ON()){\
+  asm volatile("stxrb %w[f],%w[r],[%[ad]]\n":[f]"=r"(failled):[ad]"r"(addr),[r]"r"(reg):);\
+}else{\
+  asm volatile("strb %w[r],[%[ad]]\n"::[r]"r"(reg),[ad]"r"(addr):);\
+  failled=0;\
+ DC_CIVAC(addr);\
+}\
+} 
+
+#define STLXRB(reg,addr,failled) {\
+if(IS_CACHE_ON()){\
+  asm volatile("stlxrb %w[f],%w[r],[%[ad]]\n":[f]"=&r"(failled):[ad]"r"(addr),[r]"r"(reg):);\
+}else{\
+  asm volatile("strb %w[r],[%[ad]]\n"::[r]"r"(reg),[ad]"r"(addr):);\
+  failled=0;\
+ DC_CIVAC(addr);\
+}\
+}
+
+#define STLRB(reg,addr) {\
+if(IS_CACHE_ON()){\
+  asm volatile("stlrb %w[r],[%[ad]]\n"::[ad]"r"(addr),[r]"r"(reg):);\
+}else{\
+  asm volatile("strb %w[r],[%[ad]]\n"::[r]"r"(reg),[ad]"r"(addr):);\
+ DC_CIVAC(addr);\
+}\
+}
+
 
 void set_event(event_t *e) __attribute__((noinline));
 void reset_event(event_t *e) __attribute__((noinline));

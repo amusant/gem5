@@ -1,4 +1,5 @@
 #include "kernel/thread.h"
+#include "aarch64/registers.h"
 
 void bThread_restore_context(bThread_t* th) {
 	//calling a function dirty x30 (x30 is handle separatly by the)
@@ -33,12 +34,12 @@ void bThread_restore_context(bThread_t* th) {
 
 bThread_t* bThread_init(void* addr) {
 	bThread_t* t = (bThread_t*)addr;
-	t->alloc_head = (void*)BAD_ADDR;
-	t->pt_head = (void*)BAD_ADDR;
+	t->alloc_head.v = (void*)BAD_ADDR;
+	t->pt_head.v = (void*)BAD_ADDR;
 
-	t->heap_ptr = (void*)BAD_ADDR;
-	t->stack_ptr = (void*)ZERO_ADDR;//this is a bad addr for a stack pointer
-	t->libc_sbrk = (void*)BAD_ADDR;
+	t->heap_ptr.v = (void*)BAD_ADDR;
+	t->stack_ptr.v = (void*)ZERO_ADDR;//this is a bad addr for a stack pointer
+	//t->libc_sbrk = (void*)BAD_ADDR;
 
 	t->state = NONE;
 	return t;
@@ -46,7 +47,7 @@ bThread_t* bThread_init(void* addr) {
 bThread_table_t* bThread_table_init(void* addr){
 	bThread_table_t* t = (bThread_table_t*)addr;
 	bThread_init(&(t->th));
-	t->next_th=BAD_ADDR;
+	t->next_th.v=BAD_ADDR;
 	return t;
 }
 
@@ -54,24 +55,24 @@ void bThread_setup(bThread_t* t, void* fun, pstate_t p) {
 	memset((char*)(t->ctx.X), 0, 31 * sizeof(size_t));
 	t->ctx.pstate = p;
 	t->ctx.PC = fun;
-	t->ctx.SP = (size_t)t->stack_ptr;
+	t->ctx.SP = (size_t)PHY_(t,stack_ptr);
 }
 
 //thread
 bThread_t* bThread_create(void* th_mem, size_t s, bPT_head_t* pt_head) {
 	bThread_t* t = bThread_init(th_mem);
-	t->heap_ptr = (char*)th_mem + sizeof(bThread_t);
-	t->stack_ptr = (char*)th_mem + s;
-	t->pt_head = pt_head;
+	t->heap_ptr.v = (char*)th_mem + sizeof(bThread_t);
+	t->stack_ptr.v = (char*)th_mem + s;
+	t->pt_head.v = pt_head;
 	return t;
 }
 
 //take "s" from the thread "t" memory to build an alloc table
 
 void* bThread_build_alloc_table(bThread_t* t, size_t s) {
-	if (t->alloc_head == BAD_ADDR && t->heap_ptr != BAD_ADDR) {
+	if (PHY_(t,alloc_head) == BAD_ADDR && PHY_(t,heap_ptr) != BAD_ADDR) {
 
-		t->alloc_head = bAlloc_init_table(t->heap_ptr, s);
+		t->alloc_head.v = bAlloc_init_table(PHY_(t,heap_ptr), s);
 		return GOOD_ADDR;
 	}
 	return BAD_ADDR;
@@ -91,6 +92,8 @@ void bThread_debug_info(bThread_t* t) {
 	dbg_printf("	alloc_head=%llx:\n", t->alloc_head);
 	dbg_printf("	heap_ptr=%llx:\n", t->heap_ptr);
 	dbg_printf("	stack_ptr=%llx:\n", t->stack_ptr);
+	//dbg_printf("	libc_sbrk_end=%llx:\n", t->libc_sbrk_end);
+	//dbg_printf("	libc_sbrk=%llx:\n", t->libc_sbrk);
 	dbg_printf("	PC=%llx:\n", t->ctx.PC);
 	dbg_printf("		SP=%llx:\n", t->ctx.SP);
 	dbg_printf("		Pstate=%llx:\n", t->ctx.pstate);

@@ -1,38 +1,46 @@
-#include "basic/pagetable.h"
+#include "tools/pagetable.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include "aarch64/tools.h"
+#include "aarch64/kernel_macro.h"
+#include "aarch64/registers.h"
+#include "aarch64/mmu.h"
 #include "common_def.h"
+
+#define RESOLVE_TABLE_PTR(base,ptr) ((ptr!=BAD_ADDR_ULL&&base!=BAD_ADDR)?(bPT_table_t*)((size_t)base + (size_t)ptr):(bPT_table_t*)BAD_ADDR)
+#define RESOLVE_PTR(base,ptr) ((ptr!=BAD_ADDR_ULL&&base!=BAD_ADDR)?(void*)((size_t)base + (size_t)ptr):(void*)BAD_ADDR)
+#define COMPUTE_TABLE_PTR(base,ptr) ((ptr!=BAD_ADDR&&base!=BAD_ADDR)?(bPT_table_unresolved_ptr_t)((size_t)ptr - (size_t)base):(bPT_table_unresolved_ptr_t)BAD_ADDR)
+#define COMPUTE_PTR(base,ptr) ((ptr!=BAD_ADDR&&base!=BAD_ADDR)?(bPT_unresolved_ptr_t)((size_t)ptr - (size_t)base):(bPT_unresolved_ptr_t)BAD_ADDR)
+
+#define bPT_for_entries(i,granule_info) for(int i=0;i< granule_info.entry_count; i++)
 
 void bPT_init_pagetable(bPT_table_t * table,bPT_head_t* head);
 long long allocate_subroutine(bPT_table_t *lvl_t, bPT_entry_t data,size_t size, int lvl, bPT_head_t *head);
 
 size_t bPT_va_ttbr_prefix(bPT_head_t *head,char* addr){
    if(head->info.TTBR==2){
-      int bcount= (head->info.TCR_conf&TCR_TTBR1(TCR_T0SZ_MASK))>>16ull;
+      int bcount= TCR_T0SZ_MASK&((head->info.TCR_conf&TCR_TTBR1(TCR_T0SZ_MASK))>>16ull);//TCR_T1SZ
       size_t mask=1ull<<63;
       for(int i=1;i<bcount;i++){
         mask|=mask>>1;
       }
-      return (char*)(mask|(size_t)addr);
+      return (size_t)(mask|(size_t)addr);
     }else{
-      return (char*)(addr);
+      return (size_t)(addr);
     }
 }
 
 
 char* bPT_new_page(bPT_head_t *head, bPT_entry_t data, size_t size) {
-  char tmp_buffer[50];
   //allocating entries for the first table
-  if(head->info.last_address==head->table)bPT_init_pagetable(head->table,head);
+  if(head->info.last_address==head->table)bPT_init_pagetable(RESOLVE_TABLE_PTR(head,head->table),head);
 
-  long long addr = allocate_subroutine(head->table, data, size, 0, head);
+  long long addr = allocate_subroutine(RESOLVE_TABLE_PTR(head,head->table), data, size, 0, head);
   if (addr == -1) {
-    buffer_printf(tmp_buffer, 50,
+    dbg_printf(
                   "error : erreur d'allocation de page dans la table\n");
     return(char*)-1;
   } else {
-     return bPT_va_ttbr_prefix(head,(char*)addr);
+     return (char*)bPT_va_ttbr_prefix(head,(char*)addr);
   }
 
 }
@@ -91,15 +99,19 @@ bPT_granules_info_t bPT_get_granules_info(int lvl,size_t TCR){
 
 #define PA48_BIT_MASK 0x0000ffffffffffffULL
 
+
 bPT_table_t* bPT_table_from_entry(bPT_entry_t entry,bPT_head_t *head){
     bPT_granules_info_t granules=bPT_get_granules_info(0,head->info.TCR_conf);//level independant information
     size_t mask=(PA48_BIT_MASK&~granules.granules_mask);
-    return (bPT_table_t*)((entry.raw & mask)|((size_t)(head->table)&~PA48_BIT_MASK));
+    char* original_space_entry=(char*)((entry.raw & mask)|((size_t)(head->table)&~PA48_BIT_MASK));
+    
+    return (bPT_table_t*)(original_space_entry-head->info.entry_base+(char*)head);
 }
 
 bPT_entry_t bPT_entry_from_table(bPT_entry_t entry,bPT_table_t* pagetable,bPT_head_t *head){
     bPT_granules_info_t granules=bPT_get_granules_info(0,head->info.TCR_conf);//level independant information
-    entry.raw=( (size_t)pagetable & (PA48_BIT_MASK&~granules.granules_mask))|(entry.raw&(~PA48_BIT_MASK|granules.granules_mask));
+    size_t original_space_pagetable=((size_t)pagetable-(size_t)head)+(size_t)head->info.entry_base;
+    entry.raw=( original_space_pagetable & (PA48_BIT_MASK&~granules.granules_mask))|(entry.raw&(~PA48_BIT_MASK|granules.granules_mask));
     entry.entry.entry_desc =PT_LOW_TABLE_DESC;
     return entry;
 }
@@ -113,17 +125,21 @@ bPT_head_t* bPT_init(void* start_address) {
   uint64_t mask_addr = 
       (((unsigned long long)start_address+sizeof(bPT_head_t))+0xFFF) & 0xFFFFFFFFFFFFF000; // align 12 bit
   // defining lvl0 table
-  head->table = (bPT_table_t *)(mask_addr); // next12 bit bondary
-  head->table->entries[0] = ILLEGAL_TABLE_ENTRY;
+  bPT_table_t * table =(bPT_table_t *)(mask_addr);
+  head->table =COMPUTE_TABLE_PTR(head,table); // next12 bit bondary
+  table->entries[0] = ILLEGAL_TABLE_ENTRY;
   head->info.max_table_size = 10 * 1024 * 1024; // 10MB
-  head->info.start_address = start_address;//use start address;
-  head->info.last_address = (void*)(mask_addr);//creating the table (entries will be allocated later)
+  head->info.start_address = COMPUTE_TABLE_PTR(head,start_address);//use start address;
+  head->info.last_address = COMPUTE_TABLE_PTR(head,(void*)(mask_addr));//creating the table (entries will be allocated later)
   head->info.TCR_conf = DEFAULT_TCR_CONF;
   head->info.EL = ELt0|ELt1|ELt2|ELt3;
   head->info.default_entry.raw=PT_LOW_AF | PT_LOW_SH_OUTER | PT_LOW_AP_RW_EL0 | PT_LOW_IDX3;
   head->info.TTBR = 1;
-  head->info.table_list=BAD_ADDR;
+  head->info.CNP=1;
+  head->info.table_list=COMPUTE_TABLE_PTR(head,BAD_ADDR);
   head->info.table_list_len=0;
+  head->info.asid=0;
+  head->info.entry_base=start_address;
   return head;
 }
 
@@ -131,33 +147,74 @@ void bPT_init_table(bPT_table_t* table,bPT_head_t* head){
   
 }
 
-
 void bPT_mmu(bPT_head_t* head) {
+   //dbg_printf("MMU: TCR_conf=%llx, TTBR=%i\n",head->info.TCR_conf,head->info.TTBR);
+
     if (head->info.TTBR) {//TTBR
+        register int mmu_en=0;
+        register size_t tcr=head->info.TCR_conf;
+        //register size_t tcr_3=head->info.tcr_el3_conf.raw;
+        register size_t ttbr=TTBR(head->info.asid, (size_t)RESOLVE_TABLE_PTR(head,head->table),head->info.CNP);
         if ((head->info.EL & ELt3)!=0 && GET_EL()>3) {
-            SET_SREG(TCR_EL3, head->info.TCR_conf);
-            if (head->info.TTBR & 1u) {//TTBR0
-                SET_SREG(TTBR0_EL3, (size_t)head->table);
-            }
+           if(IS_MMU_ENABLED_EL(3)){
+             mmu_en=1;
+             DISABLE_MMU_EL(3);
+           }else mmu_en=0;
+            SET_SREG(TCR_EL3, tcr);
+            //TTBR0
+            SET_SREG(TTBR0_EL3, ttbr);
             //only TTBR0
+            if(mmu_en)ENABLE_MMU_EL(3);
         }
-        if ((head->info.EL & ELt2)!=0 && GET_EL()>2) {
-            SET_SREG(TCR_EL2,head->info.TCR_conf);
+        if ((head->info.EL & ELt2)!=0) {
+            
             if (head->info.TTBR & 0x1u) {//TTBR0
-                SET_SREG(TTBR0_EL2, (size_t)head->table);
+               if(IS_MMU_ENABLED_EL(2)){
+                mmu_en=1;
+                DISABLE_MMU_EL(2);
+               }else mmu_en=0;
+
+                SET_SREG(TCR_EL2,tcr);
+                SET_SREG(TTBR0_EL2, ttbr);
+               if(mmu_en)ENABLE_MMU_EL(2);
+                
             }
             if (head->info.TTBR & 0x2u) {//TTBR1
-                SET_SREG(TTBR1_EL2, (size_t)head->table);
+                if(IS_MMU_ENABLED_EL(2)){
+                  mmu_en=1;
+                  DISABLE_MMU_EL(2);
+                }else mmu_en=0;
+                
+                SET_SREG(TCR_EL2,tcr);
+                SET_SREG(TTBR0_EL2,ttbr);//TTBR1 never enabled
+                
+                if(mmu_en)ENABLE_MMU_EL(2);
             }
         }
-        if ((head->info.EL & ELt1)!=0 && GET_EL()>1) {
-            SET_SREG(TCR_EL1, head->info.TCR_conf);
+        if ((head->info.EL & ELt1)!=0) {
+          
             if (head->info.TTBR & 0x1u) {//TTBR0
-                SET_SREG(TTBR0_EL1, (size_t)head->table);
+                if(IS_MMU_ENABLED_EL(1)){
+                  mmu_en=1;
+                  DISABLE_MMU_EL(1);
+                }else mmu_en=0;
+
+                SET_SREG(TCR_EL1, tcr);
+                SET_SREG(TTBR0_EL1, ttbr);
+                if(mmu_en)ENABLE_MMU_EL(2);
             }
             if (head->info.TTBR & 0x2u) {//TTBR1
-                SET_SREG(TTBR1_EL1, (size_t)head->table);
+                if(IS_MMU_ENABLED_EL(1)){
+                  mmu_en=1;
+                  DISABLE_MMU_EL(1);
+                }else mmu_en=0;
+
+                SET_SREG(TCR_EL1, tcr);
+                SET_SREG(TTBR1_EL1,ttbr);
+                if(mmu_en)ENABLE_MMU_EL(2);
+                
             }
+            
         }
         //no EL0 table
     }
@@ -185,7 +242,7 @@ void bPT_init_pagetable(bPT_table_t * table,bPT_head_t* head){
   for(int i=0;i<granules.entry_count;i++){
     table->entries[i]=ILLEGAL_TABLE_ENTRY;
   }
-  if(head->info.last_address==table){//if last_adress is the same as the table (unallocated table)
+  if(RESOLVE_PTR(head,head->info.last_address)==(void*)table){//if last_adress is the same as the table (unallocated table)
     head->info.last_address+=granules.entry_count*sizeof(bPT_entry_t);//force allocation 
     //in some case we want to have allocated table (TCR might change)
   }
@@ -194,14 +251,18 @@ void bPT_init_pagetable(bPT_table_t * table,bPT_head_t* head){
 
 
 bPT_table_t *bPT_create_sub_pagetable(bPT_head_t* head) {
-  uint64_t newlocation = (uint64_t)head->info.last_address;
+  bPT_unresolved_ptr_t newlocation = head->info.last_address;
   // checking max size
-  if ((newlocation - (size_t)head->info.start_address) <
+  if ((newlocation - head->info.start_address) <
       head->info.max_table_size) {
-	    bPT_table_t * new_pt=(bPT_table_t *)newlocation;
+	    bPT_table_t * new_pt=(bPT_table_t *)RESOLVE_PTR(head,newlocation);
 	    bPT_init_pagetable(new_pt,head);
       head->info.table_list_len+=1;
-      if(head->info.table_list==BAD_ADDR)head->info.table_list=new_pt;
+      
+      if(RESOLVE_TABLE_PTR(head,head->info.table_list)==BAD_ADDR){
+        //head->info.table_list=new_pt;
+        head->info.table_list=COMPUTE_PTR(head,new_pt);
+      }
 	    return new_pt;
   } else {
     return NULL;
@@ -262,88 +323,128 @@ bPT_page_info_t bPT_explore_table(bPT_table_t *lvl_t,int lvl,int rq_lvl,size_t r
        return page_info;
          
 }
+size_t sub_bPT_map_section_with_entry(bPT_head_t* head,bPT_table_t* lvl_t,size_t vaddr,size_t size_to_map,bPT_entry_t*entry,int as_one_block,bPT_page_info_t* info,int lvl);
 
-//correct MemSection to be according to mapping and page
+
+//correct MemSection has to be according to mapping and page
 //@as_one_block : map only one section as one block
 bPT_page_info_t bPT_map_section_with_entry(bPT_head_t* head,bMem_section_t* section,bPT_entry_t*entry,int as_one_block){
   bPT_page_info_t info=bPT_init_page_info();
   bPT_granules_info_t granules=bPT_get_granules_info(0,head->info.TCR_conf);
-  if(head->info.last_address==head->table)bPT_init_pagetable(head->table,head);
-  if(section->virt_addr.ptr==BAD_ADDR)section->virt_addr.raw=section->addr.raw;
+  if(head->info.last_address==head->table)
+        bPT_init_pagetable(RESOLVE_TABLE_PTR(head,head->table),head);
+  if(section->virt_addr.ptr==BAD_ADDR)
+      section->virt_addr.raw=section->addr.raw;
 
-  section->size+=granules.granules_mask&section->addr.raw;
-  section->addr.raw&=~granules.granules_mask;
-  section->virt_addr.raw&=~granules.granules_mask;
-  section->virt_addr.ptr=bPT_va_ttbr_prefix(head,section->virt_addr.ptr);
+  section->size+=granules.granules_mask&section->addr.raw;//extracting granules offset 
+  //to keep the size of the table 
+  section->addr.raw&=~granules.granules_mask;//forcing allignment (PA)
+  section->virt_addr.raw&=~granules.granules_mask;//forcing allignment(VA)
+  section->virt_addr.raw=bPT_va_ttbr_prefix(head,section->virt_addr.ptr);//adding the prefix(11...111 or 000...00)
   section->size=(section->size%granules.granules_size!=0)?
         (section->size-(section->size%granules.granules_size)+granules.granules_size):
-        section->size;
-  PT_RAW_ADRESS_SET(entry->raw, section->addr.raw);
+        section->size;//forcing to have a size that is a multiple of the page size
+  PT_RAW_ADDRESS_SET(entry->raw, section->addr.raw);
   //checking section->addr and section->virt_addr to respect the table Boundaries
   
 
-  //go going recusively (maybe a while loop?) to the good page in the table (creating the missing tables at the same times)
-  int lvl=0;
+  //go going recursively (maybe a while loop?) to the good page in the table (creating the missing tables at the same times)
   size_t mapped_size=0;
-  bPT_table_t* lvl_t=head->table;
+  bPT_table_t* lvl_t=RESOLVE_TABLE_PTR(head,head->table);
+  //size_t effective_address=PA48_BIT_MASK&section->virt_addr.raw;
+  //dbg_printf("effective_address=%llx\n",effective_address);
+  //dbg_printf("entry=%llx\n",entry->raw);
+  //dbg_printf("size_to_map=%llx\n",section->size);
   info.page_start=section->addr.raw;
-  //dbg_printf("size=%llx\n",section->size);
-  while(mapped_size!=section->size){
-    granules=bPT_get_granules_info(lvl,head->info.TCR_conf);
-    if(as_one_block){
-      if(lvl+1<granules.max_lvl){
-        bPT_granules_info_t lower_granules=bPT_get_granules_info(lvl+1,head->info.TCR_conf);
-        if(section->size>lower_granules.block_entry_size){//corecting the size
-            section->size=granules.block_entry_size;
-            size_t addr_mask=granules.index_mask;
-            while(((1ULL<<63)&addr_mask)==0)addr_mask|=addr_mask<<1;
-            section->virt_addr.raw&=addr_mask;
-        }
-      }
+  mapped_size=sub_bPT_map_section_with_entry(head,lvl_t,section->virt_addr.raw,section->size,entry,as_one_block,&info,0);
+  //dbg_printf("mapped_size=%llx (target=%llx)\n",mapped_size,section->size);
+
+  return info;
+}
+
+bPT_page_info_t bPT_map_section(bPT_head_t* head,bPT_MemSection_t* sec){
+  bPT_page_info_t info=bPT_map_section_with_entry(head,&sec->mem,&sec->template,0);
+  return info;
+}
+void bPT_fill_table_with_entry(bPT_head_t* head,bPT_table_t* table,int lvl,bPT_entry_t base_entry,BOOL incr_addr){
+     bPT_granules_info_t granules=bPT_get_granules_info(lvl,head->info.TCR_conf);
+     bPT_for_entries(i,granules){
+       table->entries[i]=base_entry;
+       if(incr_addr)base_entry.raw+=granules.block_entry_size;
+     }
+}
+
+//return mapped_size
+size_t sub_bPT_map_section_with_entry(bPT_head_t* head,bPT_table_t* lvl_t,size_t vaddr,size_t size_to_map,bPT_entry_t*entry,int as_one_block,bPT_page_info_t* info,int lvl){
+    size_t effective_address=PA48_BIT_MASK&vaddr;
+    bPT_granules_info_t granules=bPT_get_granules_info(lvl,head->info.TCR_conf);
+    unsigned int index=((effective_address&granules.index_mask)>>granules.index_rshift);
+    size_t mapped_size=0;
+    //mapping pre_table
+    //dbg_printf("table@%llx => lvl=%i (t=%llx):\n",lvl_t,lvl,size_to_map);
+    if(effective_address%granules.block_entry_size!=0){//if effective_address is not aligned
+      //dbg_printf("pre_table[%i]\n",index);
+      bPT_table_t* newtable;
+      //dbg_printf("pre_table->%i :",sub_index);
+        if(lvl_t->entries[index].entry.entry_desc!= PT_LOW_TABLE_DESC){
+          
+            newtable=bPT_create_sub_pagetable(head);
+            if(lvl_t->entries[index].entry.entry_desc==PT_LOW_BLCK_DESC)//reproducing in the sub table the replaced entry
+              bPT_fill_table_with_entry(head,newtable,lvl+1,lvl_t->entries[index],TRUE);
+            lvl_t->entries[index]=bPT_entry_from_table(*entry,newtable,head);
+           }else{
+            newtable=bPT_table_from_entry(lvl_t->entries[index],head);
+           }
+           //going into the sub table
+            info->lvl[lvl]=&lvl_t->entries[index];
+            size_t sub_size=size_to_map%granules.block_entry_size;
+            mapped_size+=sub_bPT_map_section_with_entry(head,newtable,vaddr,sub_size,entry,as_one_block,info,lvl+1);
+      index++;
     }
-    int index=(section->virt_addr.raw&granules.index_mask)>>granules.index_rshift;
-    //dbg_printf("@%llx[%i] :\n",lvl_t,index);
-    for(;(mapped_size+granules.block_entry_size)<=section->size;
-        mapped_size+=granules.block_entry_size){
-        //dbg_printf("  -block[%i]\n",index);
+    //mapping block_s (not lvl0)
+    if(lvl!=0){
+      //dbg_printf("mapping_block : \n");
+      for(;
+        index<granules.entry_count &&
+        mapped_size+granules.block_entry_size<=size_to_map;
+        mapped_size+=granules.block_entry_size
+      ){
+        //dbg_printf("block[%u]=>s=%llx\n",index,mapped_size);
         lvl_t->entries[index]=*entry;
         lvl_t->entries[index].entry.entry_desc = (lvl<granules.max_lvl)?PT_LOW_BLCK_DESC:PT_LOW_BLCK3_DESC;
-        if(info.lvl[lvl]==BAD_ADDR){
-          info.lvl[lvl]=&lvl_t->entries[index];
+        if(info->lvl[lvl]==BAD_ADDR){
+          info->lvl[lvl]=&lvl_t->entries[index];
           size_t addr_mask=granules.index_mask;
           while(((1ULL<<63)&addr_mask)==0)addr_mask|=addr_mask<<1;
         }
         entry->entry.address+=granules.block_entry_short;
+        //dbg_printf("[%u]\n",index);
         index++;
+        //dbg_printf("[%u]\n",index);
+      }
     }
-    //dbg_printf("mapped_size=%llx :\n",mapped_size);
-    if(section->size!=mapped_size){
-        //dbg_printf("table->%i :",index);
-        bPT_table_t* newtable;
+    //mapping post table
+    if((size_to_map-mapped_size)!=0 && index<granules.entry_count){//if we have not mapped everything
+      //dbg_printf("post_table[%i]\n",index);
+      bPT_table_t* newtable;
+      //dbg_printf("pre_table->%i :",sub_index);
         if(lvl_t->entries[index].entry.entry_desc!= PT_LOW_TABLE_DESC){
             newtable=bPT_create_sub_pagetable(head);
+            if(lvl_t->entries[index].entry.entry_desc==PT_LOW_BLCK_DESC){//reproducing in the sub table the replaced entry
+              bPT_fill_table_with_entry(head,newtable,lvl+1,lvl_t->entries[index],TRUE);
+            }
             lvl_t->entries[index]=bPT_entry_from_table(*entry,newtable,head);
-        }else{
-          newtable=bPT_table_from_entry(lvl_t->entries[index],head);
-        }
-        //going into the sub table
-        info.lvl[lvl]=&lvl_t->entries[index];
-        lvl_t=newtable;
-        lvl++;
-    }else{//finished
-      info.page_start=section->addr.raw;
-      info.virt_addr=section->virt_addr.raw;
-      info.last_level=lvl;
-      info.page_size=mapped_size;
+           }else{
+            newtable=bPT_table_from_entry(lvl_t->entries[index],head);
+           }
+           //going into the sub table
+            info->lvl[lvl]=&lvl_t->entries[index];
+            //mapping from the offset to the
+            size_t sub_size=(size_to_map-mapped_size)%granules.block_entry_size;
+            mapped_size+=sub_bPT_map_section_with_entry(head,newtable,vaddr+mapped_size,sub_size,entry,as_one_block,info,lvl+1);
     }
-  }
-  return info;
+    return mapped_size;
 }
-bPT_page_info_t bPT_map_section(bPT_head_t* head,bPT_MemSection_t* sec){
-  return bPT_map_section_with_entry(head,&sec->mem,&sec->template,0);
-}
-
-
 
 
 
@@ -388,10 +489,42 @@ void bPT_table_dbg_info(bPT_table_t * table,int lvl, size_t TCR_conf){
   }
   
 }
+void bPT_sub_table_explore(bPT_head_t * head,bPT_table_t* table,int lvl,size_t virt_addr,int fuse_entry){
+    bPT_granules_info_t granules=bPT_get_granules_info(lvl,head->info.TCR_conf);
+    size_t va=virt_addr;
+    size_t ps,pe,vs,ve;
+      for(size_t i=0;i<granules.entry_count;i++){
+          va=virt_addr+(i*granules.block_entry_size);
+          if((table->entries[i].entry.entry_desc==PT_LOW_BLCK_DESC) ||
+            (lvl>=3 && table->entries[i].entry.entry_desc==PT_LOW_BLCK3_DESC)){
+              for(int j=0;j<lvl+1;j++)dbg_printf("\t");
+              dbg_printf("-entry[lvl=%i,%i]@%llx:\n",lvl,i,&table->entries[i]);
+              
+              ps=PT_GET_PHYS_ADDRESS(table->entries[i]);
+              pe=ps+granules.block_entry_size;
+              vs=va;
+              ve=vs+granules.block_entry_size;
+              for(int j=0;j<lvl+1;j++)dbg_printf("\t");
+              dbg_printf("\t-entry=%llx\n",table->entries[i]);
+              for(int j=0;j<lvl+1;j++)dbg_printf("\t");
+              dbg_printf("\t-[%llx:%llx]->v:[%llx:%llx]\n",ps,pe,vs,ve);
+          }else{
+              if(table->entries[i].entry.entry_desc==PT_LOW_TABLE_DESC && lvl<3){
+              bPT_table_t* low_table=bPT_table_from_entry(table->entries[i],head);
+              for(int j=0;j<lvl+1;j++)dbg_printf("\t");
+              dbg_printf("-table[lvl=%i]@%llx:\n",lvl,low_table);
+              bPT_sub_table_explore(head,low_table,lvl+1,va,fuse_entry);
+            }else{
+            //for(int j=0;j<lvl+1;j++)dbg_printf("\t");
+            //dbg_printf("-entry[lvl=%i]@%llx=%llx\n",lvl,&table->entries[i],table->entries[i]);
+            }
+          }
+    }
+}
 
 
 void bPT_head_dbg_info(bPT_head_t * head,int explore){
-    dbg_printf("head @%llx :\n",head);
+    dbg_printf("PT structure @%llx :\n",head);
     dbg_printf("  info:\n");
     dbg_printf("  head_table=%llx\n",head->table);
     dbg_printf("  [%llx,%llx]\n",head->info.start_address,head->info.last_address);
@@ -399,15 +532,17 @@ void bPT_head_dbg_info(bPT_head_t * head,int explore){
     dbg_printf("  TCR_conf=%llx, TTBR=%i\n",head->info.TCR_conf,head->info.TTBR);
     dbg_printf("  EL=%i\n",head->info.EL);
     if(explore){
-      
+      dbg_printf("exploring table:\n");
+      bPT_sub_table_explore(head,RESOLVE_TABLE_PTR(head,head->table),0,0,0);
     }else{
       
-      bPT_table_t* table = head->table;
+      bPT_table_t* table = RESOLVE_TABLE_PTR(head,head->table);
       dbg_printf("head@%llx:\n",table);
       bPT_table_dbg_info(table,0, head->info.TCR_conf);
       dbg_printf("tables[%lli]@%llx:\n",head->info.table_list_len,head->info.table_list);
+      bPT_table_t* table_list = RESOLVE_TABLE_PTR(head,head->info.table_list);
       for(size_t i=0;i<head->info.table_list_len;i++){
-        bPT_table_dbg_info(&head->info.table_list[i],0, head->info.TCR_conf);
+        bPT_table_dbg_info(&table_list[i],0, head->info.TCR_conf);
       }
 
     }

@@ -4,7 +4,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include "aarch64/tools.h"
-
+#include "aarch64/registers.h"
 #include <stdint.h>
 
 #define min(a,b) ((a>b?:b,a))
@@ -43,55 +43,9 @@ int get_cpuid() {
 	return (id & 0xffffff) | ((id & 0xff00000000) >> 8);
 }
 
-//***********************
-//CACHE FUNCTION
-//***********************
-inline size_t log_cache_line_size() {
-	size_t tmp;
-	__asm volatile("mrs	%[tmp], ctr_el0\n"
-	"ubfm		%[tmp], %[tmp], #16, #19\n"	// cache line size encoding
-		:[tmp]"=r" (tmp) //output
-		:
-		: "cc"
-		);
-	return  tmp + 2;
-}
 
 
-inline size_t cache_size() {
-	size_t returned, tmp;
-	__asm volatile("mrs	%[tmp], ctr_el0\n"
-	    "ubfm		%[tmp], %[tmp], #16, #19\n"	// cache line size encoding
-		"mov		%[reg], #4	\n"	// bytes per word
-		"lsl		%[reg], %[reg], %[tmp] \n"	// actual cache line size"
-		:[tmp]"=r" (tmp), [reg]"=r"(returned) //output
-		:
-		: "cc"
-		);
-	return  returned;
-}
-void dcache_flush_verbose(volatile void * addr, size_t size) {
-	size_t cs = cache_size();
-	/* __asm volatile ("1: mcr p15, 0, r15, c7, c10, 3\n"
-			 " bne 1b\n" ::: "cc");*/
-	size_t temp = (size_t)addr;
-	while (temp < ((size_t)addr + size)) {
-		printf("clearin %llx\n", temp);
-		__asm volatile("dc civac , %0\n":: "r" (temp): "memory");
-		__asm volatile ("DSB ISH");
-		__asm volatile ("ISB");
-		temp += cs;
-	}
-}
 
-void dcache_flush(volatile void * addr) {
-
-	__asm volatile("""dc civac , %0\n":: "r" (addr): "memory");
-	__asm volatile ("DSB SY");
-	__asm volatile ("ISB");
-
-
-}
 
 //*******************
 //UART AND PRINTF
@@ -100,7 +54,7 @@ void dcache_flush(volatile void * addr) {
 // The following two functions implement the basis for printf and the UART
 // component in gem5.
 volatile unsigned char * const UART0DR = (unsigned char *)UART0_BASE;
-volatile unsigned char* const UART1DR = (unsigned char*)UART1_BASE;
+//volatile unsigned char* const UART1DR = (unsigned char*)UART1_BASE;
 //mutex_t terminal_m = INIT_MUTEX;
 //void bKernel_kernel_lock_terminal(void* ker);
 //void bKernel_kernel_unlock_terminal(void* ker);
@@ -302,7 +256,7 @@ uint64_t get_duration(void(*fun)(void*), void* param) {
 	return t2 - t1;
 }
 
-uint64_t time_access(void* address) {
+uint64_t time_access(volatile void* address) {
 	uint64_t t1, t2;
 	t1 = arm_v8_get_timing();
 	__asm volatile(" LDR x0,[%[addr]] "::[addr]"r"(address):"x0");
@@ -350,13 +304,7 @@ uint64_t fast_time_access(volatile void* address) {
 		: "memory"//clobbers
 		);
 }
-  void prefetch(void *addr, size_t size) { 
-	  const char* prfm_end = ((char*)addr) + size;
-	  for (char* i = addr; i <prfm_end ; i+=64) {
-		__asm volatile("prfm PLDL1KEEP, [%0]\n" ::"r"(i));
-	  }
-	
-  }
+
 
  uint64_t cache_timing_pre_flush(volatile void* address) {
 	uint64_t t1, t2;

@@ -37,13 +37,15 @@ COMMON_DEFINE=
 				-DGIC_REDIST_BASE=0x2c010000 \
 				-Dmbox=0x8000fff8 -Ddtb=0x80000100 \
 				-DGICV3 
-ARM_BASE_DEFINE=-DUART0_BASE=0xffff00001c090000 -DUART1_BASE=0xffff00001c090000 \
-				-DUART2_BASE=0xffff00001c090000 -DUART3_BASE=0xffff00001c090000\
-				-DSYSREGS_BASE=0x1c010000 -DPHYS_OFFSET=0x80000000\
-				-DGIC_DIST_BASE=0x2c000000 \
-				-DGIC_REDIST_BASE=0x2c010000 \
-				-Dmbox=0x8000fff8 -DDTB_ADDRESS=0x80000100 \
-				-DGICV3 
+ARM_BASE_DEFINE= -DUART0_BASE=0XFFFFFFFFFFFFFFFF -DGICV3 #-DUART0_BASE=0xffff00003f215040 -DGICV3 
+
+#-DUART1_BASE=0xffff00003f215040
+#-DUART0_BASE=0xffff00003f215040 -DGICV3
+				#-DUART0_BASE=0xffff00003f201000 -DGICV3
+				#-DUART1_BASE=0xffff00001c090000 \
+				-DUART0_BASE=0XFFFFFFFFFFFFFFFF
+				#-DUART2_BASE=0xffff00001c090000 -DUART3_BASE=0xffff00001c090000\
+				#-DGICV3 
 
 BOOT_FLAGS = -DENABLE_MMU
 		
@@ -54,37 +56,38 @@ BOOT_FLAGS = -DENABLE_MMU
 
 
 
-OBJ_LD_LIST= $(OBJ_LIST)
 
-COMMON_DEP =Makefile $(wildcard $(addsuffix /*,$(INCLUDE_DIR)))
+
+
 
 #****************************************************************
 #dir object names and target
 #****************************************************************
 INCLUDE_DIR=inc include src/libfdt $(addsuffix /include,$(LIB_DIR))
-SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*.c)
-OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(SRC_LIST_C)))
+SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*/*.c) $(wildcard src/*/*.c) $(wildcard src/*.S) $(wildcard src/*/*.S)
+OBJ_LIST=$(patsubst %.S,%.o,$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(SRC_LIST_C))))
 LIB_DIR= $(wildcard ../../lib/*)
 LIB_LIST=$(addsuffix .a,$(addprefix lib/,$(LIBS)))
 OBJ_LD_LIST= $(OBJ_LIST)
 
 TARGET=bin/basic_kernel_example.bin
-COMMON_DEP =Makefile $(wildcard $(addsuffix /*,$(INCLUDE_DIR)))
+
+COMMON_DEP =Makefile $(wildcard $(addsuffix /*/*.h ,$(INCLUDE_DIR)))
 
 
 #*********************************************************************
 #micro kernel and core tools
 #*********************************************************************
 FAST_BOOT=1
-NO_PREFETCH_BEFORE_BOOT=1
+NO_PREFETCH_BEFORE_BOOT=0
 
 
 KERNEL_DEFINE= -DFAST_BOOT=$(FAST_BOOT)\
 			   -DNO_PREFETCH_BEFORE_BOOT=$(NO_PREFETCH_BEFORE_BOOT)
 		
-OPTI=-g -O2
-WARNING = -Wall
-ARCH= -mabi=lp64 -march=armv8.1-a
+OPTI= -O2 -g
+WARNING = -Wall  -Wno-unused-but-set-variable
+ARCH=   -march=armv8-a -mabi=lp64 -mcpu=cortex-a53  -mstrict-align 
 #***************************************************************************
 #AUTO FLAGS
 #***************************************************************************
@@ -101,7 +104,7 @@ ASFLAGS      = -EL
 
 default: bin/aarch64_basic_kernel.a
 empty:
-all: $(OBJ_LIST) bin/aarch64_basic_kernel.a
+all: $(OBJ_LIST) bin/aarch64_basic_kernel.a 
 
 
 bin/%.a: $(OBJ_LIST) $(COMMON_DEP)
@@ -110,17 +113,13 @@ bin/%.a: $(OBJ_LIST) $(COMMON_DEP)
 	$(CP) $@ $(addprefix lib,$(notdir $@))
 		   
 		
+
 obj/%.o: src/%.c $(COMMON_DEP)
 	$(MKDIR) -p $(dir $@)
+	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< -I$(dir $<) 
+obj/%.o: src/%.S $(COMMON_DEP)
+	$(MKDIR) -p $(dir $@)
 	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
-
-#obj/%.o: src/basic_kernel/%.c $(COMMON_DEP)
-#	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
-#obj/%.o: src/libfdt/%.c $(COMMON_DEP)
-#	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
-#obj/%.o: src/%.c $(COMMON_DEP)
-#	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
-
 
 
 clean_obj/%.o: 

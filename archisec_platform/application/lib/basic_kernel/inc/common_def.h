@@ -10,14 +10,15 @@
 #define GOOD_ADDR (void*)0LL
 #define ZERO_ADDR (void*)0LL
 
-
-
+#define BOOL char
+#define TRUE -1
+#define FALSE 0
 
 //BASIC KERNEL STRUCTURE
 #define KERNEL_RESERVED_SPACE (64ll*1024ll*1024ll)//64MB
-#define KER_STACK_SIZE 128*0x400ll//128KB
+#define KER_STACK_SIZE 256*0x400ll//128KB
 #define KERNEL_DBG_BUFFER_SIZE 120
-
+typedef unsigned char uchar;
 
 
 void dbg_printf(const char* format, ...);

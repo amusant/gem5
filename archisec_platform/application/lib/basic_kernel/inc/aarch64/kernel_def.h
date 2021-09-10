@@ -1,6 +1,7 @@
-
+#pragma once
+#include <stddef.h>
 //*******************************
-//SCTLR, System Control Register
+//SCTLR, System Translation Control Register
 //*******************************
 #define SCTLR_MMU 1 //(M) MMU Enable
 #define SCTLR_ALIGN 0x2 //(A) Enable alignment fault checking
@@ -178,13 +179,13 @@
 #define MAIR_MEM_IN_WB_W 0x0D //Inner Write-Back Non-transient Write-allocate
 
 //**************************
-//TCR configuration
+//TCR configuration (EL1, EL2)
 //**************************
 
 //memory size 2^(64-TOSZ) => TOSZ=number of bit that must be zero for TTBR0 to be use
 #define TCR_T0SZ_MASK 0x3FULL
 
-#define TCR_EPD0 0x40ULL //TTBR0 : Translation fault on TLB miss (if 0 -> table walk is perform)
+#define TCR_EPD0 0x80ULL //TTBR0 : Translation fault on TLB miss (if 0 -> table walk is perform)
 //INNER cachability for TTBR0
 
 #define TCR_IRGN0_NC 0x000ULL //Inner Non-cacheable
@@ -223,6 +224,7 @@
 #define TCR_IPS_44 0x400000000ull
 #define TCR_IPS_48 0x500000000ull
 #define TCR_IPS_52 0x600000000ull
+#define TCR_IPS_MASK 0x700000000ull
 
 
 //TOZ (number of adress bit)
@@ -246,9 +248,84 @@
 #define TCR_HWU061 (1ULL << 45)
 #define TCR_HWU062 (1ULL << 46)
 
+typedef union TCR_EL3_S{
+ struct {
+    unsigned char t0sz : 6,//number of byte for matching table
+     : 2,
+     irgn0 : 2,//inner cachability (0=>Non, 1=>WB_RW_allocate,2=>WT_R_allocate,3=>WB_R_allocate)
+     orgn0 : 2,//outer cachability (0=>Non, 1=>WB_RW_allocate,2=>WT_R_allocate,3=>WB_R_allocate)
+     sh0 : 2,//shareability (0=>Non,2=>outer,3=>inner)
+     tg0 : 2,//granular (0=>4KB,1=>64KB,2=>16KB)
+     ps : 3,// Physical space size 
+      : 1,
+     tbi : 1,//set => top byte ignore in address calculation
+     ha : 1,//set => hardware set access flag
+     hd : 1,
+      : 1,
+     hpd:  1,//set -> disable hierarchical permission (AP, PXN UXN)
+     hwu59 : 1,
+     hwu60 : 1,
+     hwu61 : 1,
+     hwu62 : 1,
+     tbid: 1,//set -> tbi only apply for data
+     tcma : 1,
+      : 1,
+     ds : 1;
+} info;
+size_t raw;
+} TCR_EL3_t;
+
+typedef union TCR_EL21_S{
+ struct {
+    unsigned char t0sz : 6,//number of byte for matching table
+    :0,
+     epd0 : 1,//Translation fault on TLB miss (if 0 -> table walk is perform)
+     irgn0 : 2,//inner cachability (0=>Non, 1=>WB_RW_allocate,2=>WT_R_allocate,3=>WB_R_allocate)
+     orgn0 : 2,//outer cachability (0=>Non, 1=>WB_RW_allocate,2=>WT_R_allocate,3=>WB_R_allocate)
+     sh0 : 2,//shareability (0=>Non,2=>outer,3=>inner)
+     tg0 : 2,//granular (0=>4KB,1=>64KB,2=>16KB)
+     ts1z : 6,//number of byte for matching table (TTBR1)
+     a1 :1,//
+     epd1 : 1,//
+     irgn1 : 2,//inner cachability (0=>Non, 1=>WB_RW_allocate,2=>WT_R_allocate,3=>WB_R_allocate)
+     orgn1 : 2,//outer cachability (0=>Non, 1=>WB_RW_allocate,2=>WT_R_allocate,3=>WB_R_allocate)
+     sh1 : 2,//shareability (0=>Non,2=>outer,3=>inner)
+     tg1 : 2,//granular (0=>4KB,1=>64KB,2=>16KB)
+     ips : 3,// intermediate Physical space size 
+      : 1,
+     as :1,//0=>8 bit asid, 1=>16bit asid
+     tbi0 : 1,//set => top byte ignore in address calculation
+     tbi1 : 1,//set => top byte ignore in address calculation
+     ha : 1,//set => hardware set access flag
+     hd : 1,
+     hpd0:  1,//set -> disable hierarchical permission (AP, PXN UXN)
+     hpd1:  1,//set -> disable hierarchical permission (AP, PXN UXN)
+     hwu059 : 1,
+     hwu060 : 1,
+     hwu061 : 1,
+     hwu062 : 1,
+     hwu159 : 1,
+     hwu160 : 1,
+     hwu161 : 1,
+     hwu162 : 1,
+     tbid0: 1,//set -> tbi only apply for data
+     tbid1: 1,//set -> tbi only apply for data
+     nfd0:1,
+     nfd1:1,
+     e0pd0:1,
+     e0pd1:1,
+     tcma0 : 1,
+     tcma1 : 1,
+     ds : 1,
+      : 4;
+    
+} info;
+size_t raw;
+} TCR_EL21_t;
+
 //size of memory
 //AS=> set use the upper bit of TTBR0 et TTBR1
 
 #define TCR_AS  0x1000000000uul
 
-#define TCR_TTBR1(v) (((v & 0xFFFFLL) << 16) | ((v & TCR_TBI0) << 1) | ((v&TCR_HPD0)<<1) | ((v&(TCR_HWU059|TCR_HWU060|TCR_HWU061|TCR_HWU062))<<4))
+#define TCR_TTBR1(v) ((((((v & 0x3FFFLL) | (0x8000ULL)) << 16) | ((v & TCR_TBI0) << 1LL)) | ((v&TCR_HPD0)<<1LL)) | ((v&(TCR_HWU059|TCR_HWU060|TCR_HWU061|TCR_HWU062))<<4LL))

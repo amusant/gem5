@@ -1,6 +1,6 @@
 #include <stddef.h>
 #include <string.h>
-#include "basic/list.h"
+#include "tools/list.h"
 
 
 //all pointer have to point to valid data as long as the structure is used.
@@ -48,12 +48,12 @@ bList_t* bList_addr_op(bList_t* list,void* (*addr_op)(void* addr,void* params),v
     MEM_OP_MACRO(list->deallocator);
     MEM_OP_MACRO(list->deallocator_params);
     bList_elem_t* elem=list->head;
-    do{
+    while(elem!= BAD_ADDR){
         MEM_OP_MACRO(elem->next);
         MEM_OP_MACRO(elem->prev);
         MEM_OP_MACRO(elem->data);
         elem=elem->next;
-    }while(elem!= BAD_ADDR);
+    }
     //the memory operation have been applied to the whole list
     return list;
 }
@@ -84,7 +84,10 @@ bList_elem_t* bList_index_e(bList_t* list,int index){
 }
 void* bList_index(bList_t* list,int index){
     bList_elem_t* elem=bList_index_e(list,index);
-    return elem->data; 
+    if(elem!=BAD_ADDR)
+        return elem->data; 
+    else
+        return BAD_ADDR;
 }
 
 bList_elem_t* bList_search_elem(bList_t* list,void* data_ptr){
@@ -100,10 +103,12 @@ bList_elem_t* bList_search_elem(bList_t* list,void* data_ptr){
 //extract an elem from the list
 bList_elem_t* bList_extract(bList_t* list,bList_elem_t* elem){
     //prev->next become current element next item
-    elem->prev->next=elem->next;
+    if(elem->prev!= BAD_ADDR)
+        elem->prev->next=elem->next;
 
     //next->prev become current element previous item
-    elem->next->prev=elem->prev;
+    if(elem->next!= BAD_ADDR)
+        elem->next->prev=elem->prev;
 
     if(list->tail==elem){
         list->tail=elem->prev;
@@ -172,6 +177,7 @@ void* bList_pop(bList_t* list, size_t* size_p){
 
 
 void bList_remove_e(bList_t* list,bList_elem_t* elem){
+    //dbg_printf("elem@%llx:n=%llx,p=%llx\n",elem,elem->next,elem->prev);
     elem=bList_extract(list,elem);
 
     bList_deallocate(list,elem->data);

@@ -1,64 +1,96 @@
+#include "common_def.h"
+#include "aarch64/registers.h"
 #include "aarch64/atomic.h"
 #include "aarch64/tools.h"
+
 #include <string.h>
+
+BOOL _test_and_set(volatile char* ptr){
+	uchar tmp,failled;
+	uchar one=0xffu;
+	__asm volatile("DSB SY\n ISB\n");
+	LDARB(tmp,ptr);
+	__asm volatile("DSB SY\n ISB\n");
+	STXRB(one,ptr,failled);
+	
+	__asm volatile("DSB SY\n ISB\n");
+	return tmp!=0;
+	//return __atomic_test_and_set(ptr __ATOMIC_ACQ_REL);
+} 
+//return TRUE if succeeded
+BOOL char_atomic_set(volatile char* ptr,unsigned char value){
+	uchar tmp,failled=0;
+	__asm volatile("DSB SY\n ISB\n");
+	do{
+		STLRB(value,ptr);
+	}while(failled);
+	DC_CIVAC(ptr);
+	//*ptr=value;
+	__asm volatile("DSB SY\n ISB\n");
+	return failled!=0;
+	//return __atomic_test_and_set(ptr __ATOMIC_ACQ_REL);
+} 
 //*****************************
 //MUTEX AND EVENT
 //******************************
+
+
+
+
 mutex_t CONST_INIT_MUTEX = { .m = 0 ,.last_owner = -1 };
-void mutex_lock(mutex_t* mutex) {
-	//__asm volatile ("DC IVAC, %0":: "r"(mutex));
+void quiet_mutex_lock(mutex_t* mutex) {
+	//DC_CIVAC(&mutex->m);
+	__asm volatile("DSB SY\n ISB\n ":: "r"(mutex));
 	if (mutex->m) {
 		if (mutex->last_owner == GET_CPUID()) return;
 	}
-
-	__asm volatile("DSB SY\n ISB\n ":: "r"(mutex));
-	while (__atomic_test_and_set(&(mutex->m), __ATOMIC_ACQ_REL)){
-		__asm volatile ("DSB SY\n ISB\n ":: "r"(mutex));
-		
+	while (_test_and_set(&mutex->m)){
 		__asm volatile ("wfe\n wfe\n");//WFE make mutex 
-		__asm volatile ("DSB SY\n ISB\n ":: "r"(mutex));
+		if(mutex->last_owner == GET_CPUID())break;
 	}
 	mutex->last_owner = GET_CPUID();
-	//__asm volatile ("DC CIVAC, %0":: "r"(&mutex->m));
 	__asm volatile ("DSB SY\n ISB\n ":: "r"(&mutex->m));
 }
-void mutex_unlock(mutex_t* mutex) {
+void quiet_mutex_unlock(mutex_t* mutex) {
 	__asm volatile ("DSB SY\n ISB\n":: "r"(mutex));
 	if (mutex->last_owner == GET_CPUID() && mutex->m) {
-		mutex->m = 0;
-		__asm volatile ("DSB SY\n ISB\n ":: "r"(mutex));
+		char_atomic_set(&mutex->m,0);
 		__asm volatile ("SEV");//
 	}
-	//__asm volatile ("DC CIVAC, %0":: "r"(&mutex->m));
+	
+	//__asm volatile ("DC CIVAC, %0":: "r"());
+	__asm volatile ("DSB SY\n ISB\n":: "r"(mutex));
 }
 
 void noisy_mutex_lock(mutex_t* mutex) {
-	//__asm volatile ("DC IVAC, %0":: "r"(mutex));
+	__asm volatile ("DSB SY\n ISB\n ":: "r"(mutex));
+	//DC_CIVAC(&mutex->m);
 	if (mutex->m) {
 		if (mutex->last_owner == GET_CPUID()) return;
 	}
-
-	__asm volatile("DSB SY\n ISB\n ":: "r"(mutex));
-	while (__atomic_test_and_set(&(mutex->m), __ATOMIC_ACQ_REL)) {
-		__asm volatile ("DSB SY\n ISB\n ":: "r"(mutex));
-		
-		__asm volatile ("DSB SY\n ISB\n ":: "r"(mutex));
+	while (_test_and_set(&mutex->m)){
+		if(mutex->last_owner == GET_CPUID())break;
 	}
-	mutex->last_owner = GET_CPUID();
 	
-	__asm volatile ("DC CIVAC, %0":: "r"(mutex->m));
-	//__asm volatile ("DC CIVAC, %0":: "r"(&mutex->last_owner));
+	mutex->last_owner = GET_CPUID();
 	__asm volatile ("DSB SY\n ISB\n ":: "r"(mutex));
 }
 void noisy_mutex_unlock(mutex_t* mutex) {
-	__asm volatile ("DSB SY\n ISB\n":: "r"(mutex));
+	__asm volatile ("DSB SY\n ISB\n":: "r"(mutex->m));
 	if (mutex->last_owner == GET_CPUID() && mutex->m) {
-		mutex->m = 0;
-		__asm volatile ("DSB SY\n ISB\n ":: "r"(mutex));
-	}	
-	//__asm volatile ("DC CIVAC, %0":: "r"(mutex));
+		char_atomic_set(&mutex->m,0);
+	}
+	
+	__asm volatile ("DSB SY\n ISB\n":: "r"(mutex));
 }
 
+void mutex_lock(mutex_t* mutex) {
+	return quiet_mutex_lock(mutex);
+}
+
+void mutex_unlock(mutex_t* mutex) {
+	return quiet_mutex_unlock(mutex);
+}
 
 
 void atomic_set(mutex_t* mutex, void* pointer, void* value, size_t value_size) {

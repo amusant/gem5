@@ -1,4 +1,4 @@
-#include "basic/section.h"
+#include "tools/section.h"
 #include <arm_neon.h>
 #include "aarch64/kernel_macro.h"
 #include "aarch64/tools.h"
@@ -35,7 +35,8 @@ void bMem_section_set(bMem_section_t* sec,char c){
 	}
 }
 bAddr_t bMem_section_CurrAddr(bMem_section_t* sec){
-	return IS_MMU_ON()?sec->virt_addr:sec->addr;
+	
+	return  ((GET_EL()<2)&&IS_MMU_ON())?sec->virt_addr:sec->addr;
 }
 
 
