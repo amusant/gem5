@@ -1,5 +1,18 @@
 #!/bin/sh
-m5 checkpoint 
+if [ "$SCRIPT_CALLED" != "1" ]; then
+    echo "first script call : checkpoint";
+    m5 checkpoint ;
+    export SCRIPT_CALLED=1
+    m5 readfile | sh;
+else
+echo "second script call";
+#*********************************************
 mount /dev/vdb /mnt
+#*********************************************
+/mnt/main pre_test
 xtest --install-ta /mnt/ta
+m5 checkpoint
 /mnt/main
+m5 checkpoint
+m5 exit
+fi;

@@ -45,7 +45,7 @@ from m5.util import addToPath
 from m5.objects import *
 from m5.options import *
 import argparse
-
+import sys
 m5.util.addToPath('../..')
 
 from common import SysPaths
@@ -119,6 +119,8 @@ class L3(Cache):
 class MemBus(SystemXBar):
     badaddr_responder = BadAddr(warn_access="warn")
     default = Self.badaddr_responder.pio
+
+
 
 def simpleSystem(BaseSystem, caches, mem_size, platform=None, **kwargs):
     """
@@ -351,9 +353,84 @@ def create_cow_image(name):
     return image;
 
 
+def create_bootSystem(args):
+    ''' Create and configure the system object. '''
+    if args.readfile and not os.path.isfile(args.readfile):
+        print("Error: Bootscript %s does not exist" % args.readfile)
+        sys.exit(1)
+
+    object_file = args.kernel if args.kernel else ""
+
+    cpu_class = "atomic"
+    mem_mode = cpu_class.memory_mode()
+    # Only simulate caches when using a timing CPU (e.g., the HPI model)
+    want_caches = True if mem_mode == "timing" else False
+
+    platform = ObjectList.platform_list.get(args.machine_type)
+
+    system = simpleSystem(ArmSystem,
+                                  want_caches,
+                                  args.mem_size,
+                                  platform=platform(),
+                                  mem_mode=mem_mode,
+                                  readfile=args.readfile)
+    args.num_cpus=args.num_cores
+    MemConfig.config_mem(args, system)
+    if args.semi_enable:
+        system.semihosting = ArmSemihosting(
+            stdin=args.semi_stdin,
+            stdout=args.semi_stdout,
+            stderr=args.semi_stderr,
+            files_root_dir=args.semi_path,
+            cmd_line = " ".join([ object_file ] + args.args)
+        )
+    
+    if args.disk_image:
+        # Create a VirtIO block device for the system's boot
+        # disk. Attach the disk image using gem5's Copy-on-Write
+        # functionality to avoid writing changes to the stored copy of
+        # the disk image.
+        system.realview.vio[0].vio = VirtIOBlock(
+            image=create_cow_image(args.disk_image))
+    if args.secondary_disk:
+        system.realview.vio[1].vio = VirtIOBlock(
+            image=create_cow_image(args.secondary_disk))
+    # Wire up the system's memory system
+    system.connect()
+
+    # Add CPU clusters to the system
+    system.cpu_cluster = [
+        CpuCluster(system,
+                           args.num_cores,
+                           args.cpu_freq, "1.0V",
+                           *cpu_types[args.cpu]),
+    ]
+    #system.cpu_cluster[0].addPMUs([i for i in range(92,92+args.num_cores)])
+    system.optee=OPTEE_firmware()
+    # Create a cache hierarchy for the cluster. We are assuming that
+    # clusters have core-private L1 caches and an L2 that's shared
+    # within the cluster.
+    for cluster in system.cpu_cluster:
+        system.addCaches(want_caches, last_cache_level=2)
+    
+    # Setup gem5's minimal Linux boot loader.
+    system.auto_reset_addr = True
+
+    # Using GICv3
+    system.realview.gic.gicv4 = False
+
+    system.highest_el_is_64 = True
+    system.have_virtualization = True
+    system.have_security = True
+    
+    workload_class = workloads.workload_list.get(args.workload)
+    system.workload = workload_class(
+        object_file, system)
+    
+    return system
+
 def create(args):
     ''' Create and configure the system object. '''
-
     if args.readfile and not os.path.isfile(args.readfile):
         print("Error: Bootscript %s does not exist" % args.readfile)
         sys.exit(1)
@@ -375,7 +452,12 @@ def create(args):
                                   readfile=args.readfile)
     args.num_cpus=args.num_cores
     MemConfig.config_mem(args, system)
-    
+    system.realview.trusted_dram=Ramulator(
+        ramulatorConfigFile=args.ramulator_config,
+        num_cpus=args.num_cores,
+        secure=True,
+        range=AddrRange(0x6000000, size='32MB')
+    )
     if args.semi_enable:
         system.semihosting = ArmSemihosting(
             stdin=args.semi_stdin,
@@ -433,25 +515,55 @@ def run(args):
     cptdir = m5.options.outdir
     if args.checkpoint:
         print("Checkpoint directory: %s" % cptdir)
+    if(args.roi_with_cp):
+        in_roi=args.start_in_roi
+        if(in_roi):
+            sys.stdout= open(args.roi_stdout, 'w')
+            m5.stdout_file= open(args.roi_stdout, 'w')
+            m5.redirect_stdout= True
+            print("aaaaaaaaaaaaaaaa")
+        while True:
+            event = m5.simulate()
+            exit_msg = event.getCause()
+            if exit_msg == "checkpoint":
+                if in_roi:
+                    print("ROI finished @%d" % m5.curTick())
+                    sys.stderr = sys.__stdout__
+                    print("Leaving ROI checkpoint at tick %d" % m5.curTick())
+                    in_roi=False
+                else:
+                    print("Entering ROI checkpoint at tick %d" % m5.curTick())
+                    cpt_dir = os.path.join(m5.options.outdir, "roi_cpt")
+                    m5.checkpoint(os.path.join(cpt_dir))
+                    print("ROI checkpoint done")
+                    sys.stdout= open(args.roi_stdout, 'w')
+                    print("ROI started @%d" % m5.curTick())
+                    in_roi=True
+            else:
+                print(exit_msg, " @ ", m5.curTick() ," with ",event.getCode())
+                sys.exit(event.getCode())
 
-    while True:
-        event = m5.simulate()
-        exit_msg = event.getCause()
-        if exit_msg == "checkpoint":
-            print("Dropping checkpoint at tick %d" % m5.curTick())
-            cpt_dir = os.path.join(m5.options.outdir, "cpt.%d" % m5.curTick())
-            m5.checkpoint(os.path.join(cpt_dir))
-            print("Checkpoint done.")
-        else:
-            print(exit_msg, " @ ", m5.curTick())
-            break
+    else:
+        while True:     
+            event = m5.simulate()
+            exit_msg = event.getCause()
+            if exit_msg == "checkpoint":
+                print("Dropping checkpoint at tick %d" % m5.curTick())
+                cpt_dir = os.path.join(m5.options.outdir, "cpt.%d" % m5.curTick())
+                m5.checkpoint(os.path.join(cpt_dir))
+                print("Checkpoint done.")
+            else:
+                print(exit_msg, " @ ", m5.curTick() ," with ",event.getCode())
+                sys.exit(event.getCode())
 
-    sys.exit(event.getCode())
 
 
 def main():
     parser = argparse.ArgumentParser(epilog=__doc__)
 
+    
+    parser.add_argument("--interactive", action="store_true",
+                        help="interactive")
     parser.add_argument("--kernel", type=str,
                         default=None,
                         help="Binary to run")
@@ -512,6 +624,14 @@ def main():
                               'Arm Semihosting'))
     parser.add_argument("args", default=[], nargs="*",
                         help="Semihosting arguments to pass to benchmark")
+
+    parser.add_argument("--start-in-roi", action="store_true", default=False,
+                        help="Start in the Region of Interest")                  
+    parser.add_argument("--roi-with-cp", action="store_true",
+                        help="Deploy a roi between 2 checkpoint")
+                
+    parser.add_argument("--roi-stdout", default=None,  type=str,
+                        help="stdout overide for roi")    
     parser.add_argument("-P", "--param", action="append", default=[],
         help="Set a SimObject parameter relative to the root node. "
              "An extended Python multi range slicing syntax can be used "
@@ -525,7 +645,6 @@ def main():
 
     root = Root(full_system=True)
     root.system = create(args)
-
     root.apply_config(args.param)
 
     if args.restore is not None:
@@ -537,7 +656,8 @@ def main():
         # No run, autogenerate DTB and exit
         root.system.generateDtb(os.path.join(m5.options.outdir, 'system.dtb'))
     else:
-        run(args)
+        if(not args.interactive):
+            run(args)
 
 if __name__ == "__m5_main__":
     main()

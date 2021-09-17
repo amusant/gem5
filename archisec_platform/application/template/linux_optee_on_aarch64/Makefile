@@ -131,7 +131,8 @@ CONFIG_FILE=optee_bm.py
 GEM5_OPTIONS= -v
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
-GEM5_QUIET_FLAGS=--debug-flags=Ramulator
+GEM5_QUIET_FLAGS= --debug-flags=IsaFake
+GEM5_ROI_FLAGS= --debug-flags=IsaFake,TLB,TLBVerbose --stdout=roi2.logs --redirect-stdout 
 
 CONFIG_CPUS_OPTIONS= --num-cores 1 --cpu-freq 1GHz --cpu hpi
 CONFIG_MEM_OPTIONS= --mem-type=Ramulator --ramulator-config=$(GEM5_PATH)/ext/ramulator/Ramulator/configs/DDR4-config.cfg --mem-size 2GB #--mem-type DDR3_1600_8x8 
@@ -146,8 +147,9 @@ CONFIG_OPTIONS_GDB= --param 'system.workload.wait_for_remote_gdb = True'  --chec
 ifeq (,$(wildcard m5out/cpt.*))
 	CONFIG_RESTORE_CHECKPOINT=
 else
-	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/cpt.*)
+	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/cpt.*) --roi-with-cp --roi-stdout=roi.logs
 endif
+CONFIG_ROI_CHECKPOINT=--restore=m5out/roi_cpt --roi-with-cp --start-in-roi --roi-stdout=roi.logs 
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
 CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT)
 
@@ -185,7 +187,7 @@ export TA_INCLUDE_DIRS:=$(realpath $(TA_INCLUDE_DIRS))
 #***************************************************************************				 
 #rules	
 #***************************************************************************
-.PHONY: lib lib/%.a phony_rule clean update_makefile
+.PHONY: lib lib/%.a phony_rule clean update_makefile $(TARGET_TA)
 
 default: $(TARGET_DISK)
 system_semihosting: system/semihosting/devtree.dtb system/semihosting/Image
@@ -229,16 +231,21 @@ gem5:  $(TARGET_DISK) required_to_run
 	$(GEM5_CL) $(GEM5_RELEASE_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
 gem5_q:  $(TARGET_DISK) required_to_run
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
+gem5_roi:  $(TARGET_DISK) required_to_run
+	$(GEM5_CL) $(GEM5_ROI_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_ROI_CHECKPOINT) $(CONFIG_AUTO_SHELL)
+	
 gem5_qr: $(TARGET_DISK) required_to_run
-	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_SHELL)
+	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_SHELL) 
 gem5_dd:  $(TARGET_DISK)  required_to_run
 	$(GEM5_DBG_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
 gem5_i: $(TARGET_DISK) required_to_run
-	$(GEM5_CL) -i $(CONFIG_FILE_PATH)  $(CONFIG_OPTIONS)
+	$(GEM5_CL) -i $(CONFIG_FILE_PATH)  $(CONFIG_OPTIONS) --interactive
 gem5_h:
 	$(GEM5_CL) $(CONFIG_FILE_PATH) --help
+gem5_a: required_to_run
+	$(GEM5_CL) $(CONFIG_FILE_PATH) $(ARGS)
 gem5_cl: required_to_run
-	$(GEM5_CL) $(CONFIG_FILE_PATH) $(CL)
+	$(GEM5_CL)
 #***************************************************************************				 
 #gem5 gdb debug
 #***************************************************************************

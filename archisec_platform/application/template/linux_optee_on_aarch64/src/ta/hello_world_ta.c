@@ -133,6 +133,33 @@ static TEE_Result dec_value(uint32_t param_types,
 
 	return TEE_SUCCESS;
 }
+
+static TEE_Result pass_pointer(uint32_t param_types,
+	TEE_Param params[4])
+{
+	uint32_t exp_param_types = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INOUT,
+						   TEE_PARAM_TYPE_NONE,
+						   TEE_PARAM_TYPE_NONE,
+						   TEE_PARAM_TYPE_NONE);
+
+	DMSG("has been called");
+
+	if (param_types != exp_param_types)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	IMSG("Got value: %u from NW", params[0].value.a);
+	char* ptr=TEE_Malloc(sizeof(uint32_t),TEE_MALLOC_FILL_ZERO);
+	IMSG("mem allocaed at %llx\n",(size_t)ptr);
+
+	params[0].value.a=(size_t)ptr-0x40065000+0x622e000;
+	*((uint32_t*)ptr)=4242424242;
+	//__asm("MRS %0,PAR_EL1":"=r"(params[0].value.a));
+
+	IMSG("pointer@%llx[%llx]=%u",(size_t)ptr, (size_t)params[0].value.a,*(uint32_t*)ptr);
+
+	return TEE_SUCCESS;
+}
+
 /*
  * Called when a TA is invoked. sess_ctx hold that value that was
  * assigned by TA_OpenSessionEntryPoint(). The rest of the paramters
@@ -149,6 +176,8 @@ TEE_Result TA_InvokeCommandEntryPoint(void __maybe_unused *sess_ctx,
 		return inc_value(param_types, params);
 	case TA_HELLO_WORLD_CMD_DEC_VALUE:
 		return dec_value(param_types, params);
+	case TA_HELLO_WORLD_PASS_POINTER:
+		return pass_pointer(param_types, params);
 	default:
 		return TEE_ERROR_BAD_PARAMETERS;
 	}
