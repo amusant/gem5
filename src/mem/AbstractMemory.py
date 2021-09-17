@@ -73,4 +73,5 @@ class AbstractMemory(ClockedObject):
             "Image to load into memory as its initial contents")
 
     secure = Param.Bool("False","Memory Security : block unsecure transaction")
+    read_only = Param.Bool("False","Read ONLY ignore write transaction")
 

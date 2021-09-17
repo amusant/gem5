@@ -1084,7 +1084,7 @@ Interrupts:
     ]
 
     bootmem = SimpleMemory(range=AddrRange(0, size='64MiB'),
-                           conf_table_reported=False)
+                           conf_table_reported=False,read_only=True)
 
     # NOR flash, flash0
     flash0 = SimpleMemory(range=AddrRange(0x08000000, size='64MiB'),
@@ -1436,8 +1436,7 @@ class VExpress_GEM5_Foundation(VExpress_GEM5_Base):
 
     def _on_chip_devices(self):
         return super(VExpress_GEM5_Foundation, self)._on_chip_devices() + [
-                self.gic,
-                self.fake_scu
+                self.gic
             ]
 
     def _off_chip_devices(self):
