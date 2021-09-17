@@ -54,6 +54,8 @@ void Ramulator::init()
     }
 
     // initialize the Ramulator wrapper
+    configs["SimObjectName"]=name();
+    warn("ramulator defined with %s",configs["SimObjectName"]);
     wrapper = new ramulator::Gem5Wrapper(configs, system()->cacheLineSize());
     ticks_per_clk = Tick(wrapper->tCK * sim_clock::as_float::ns);
 
