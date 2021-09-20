@@ -53,11 +53,11 @@ from common import MemConfig
 from common import ObjectList
 from common.cores.arm import HPI
 from m5.util.fdthelper import *
+import m5.debug
 import workloads
-import m5
 from common.Caches import *
 from common import ObjectList
-
+from contextlib import redirect_stderr
 have_kvm = "ArmV8KvmCPU" in ObjectList.cpu_list.get_names()
 have_fastmodel = "FastModelCortexA76" in ObjectList.cpu_list.get_names()
 
@@ -122,13 +122,8 @@ class MemBus(SystemXBar):
 
 
 
-def simpleSystem(BaseSystem, caches, mem_size, platform=None, **kwargs):
-    """
-    Create a simple system example.  The base class in configurable so
-    that it is possible (e.g) to link the platform (hardware configuration)
-    with a baremetal ArmSystem or with a LinuxArmSystem.
-    """
-    class SimpleSystem(BaseSystem):
+
+class SimpleSystem(ArmSystem):
         cache_line_size = 64
         
         def __init__(self, caches, mem_size, platform=None, **kwargs):
@@ -231,8 +226,34 @@ def simpleSystem(BaseSystem, caches, mem_size, platform=None, **kwargs):
             for cluster in self._clusters:
                 cluster.connectMemSide(cluster_mem_bus)
 
-    return SimpleSystem(caches, mem_size, platform, **kwargs)
 
+class FastCpuCluster(SubSystem):
+    def __init__(self, system,  num_cpus, cpu_clock, cpu_voltage,
+                 cpu_type):
+        super(CpuCluster, self).__init__()
+        self._cpu_type = cpu_type
+
+        assert num_cpus > 0
+        
+        self.voltage_domain = VoltageDomain(voltage=cpu_voltage)
+        self.clk_domain = SrcClockDomain(clock=cpu_clock,
+                                         voltage_domain=self.voltage_domain)
+
+        self.cpus = [ self._cpu_type(cpu_id=system.numCpus() + idx,
+                                     clk_domain=self.clk_domain)
+                      for idx in range(num_cpus) ]
+
+        for cpu in self.cpus:
+            cpu.createThreads()
+            cpu.createInterruptController()
+            cpu.socket_id = system.numCpuClusters()
+        system.addCpuCluster(self, num_cpus)
+
+    def requireCaches(self):
+        return False
+
+    def memoryMode(self):
+        return self._cpu_type.memory_mode()
 
 class CpuCluster(SubSystem):
     def __init__(self, system,  num_cpus, cpu_clock, cpu_voltage,
@@ -352,82 +373,10 @@ def create_cow_image(name):
     image.child.image_file = name
     return image;
 
-
-def create_bootSystem(args):
-    ''' Create and configure the system object. '''
-    if args.readfile and not os.path.isfile(args.readfile):
-        print("Error: Bootscript %s does not exist" % args.readfile)
-        sys.exit(1)
-
-    object_file = args.kernel if args.kernel else ""
-
-    cpu_class = "atomic"
+def system_accelerate(system):
+    cpu_class = cpu_types["atomic"][0]
     mem_mode = cpu_class.memory_mode()
-    # Only simulate caches when using a timing CPU (e.g., the HPI model)
-    want_caches = True if mem_mode == "timing" else False
-
-    platform = ObjectList.platform_list.get(args.machine_type)
-
-    system = simpleSystem(ArmSystem,
-                                  want_caches,
-                                  args.mem_size,
-                                  platform=platform(),
-                                  mem_mode=mem_mode,
-                                  readfile=args.readfile)
-    args.num_cpus=args.num_cores
-    MemConfig.config_mem(args, system)
-    if args.semi_enable:
-        system.semihosting = ArmSemihosting(
-            stdin=args.semi_stdin,
-            stdout=args.semi_stdout,
-            stderr=args.semi_stderr,
-            files_root_dir=args.semi_path,
-            cmd_line = " ".join([ object_file ] + args.args)
-        )
-    
-    if args.disk_image:
-        # Create a VirtIO block device for the system's boot
-        # disk. Attach the disk image using gem5's Copy-on-Write
-        # functionality to avoid writing changes to the stored copy of
-        # the disk image.
-        system.realview.vio[0].vio = VirtIOBlock(
-            image=create_cow_image(args.disk_image))
-    if args.secondary_disk:
-        system.realview.vio[1].vio = VirtIOBlock(
-            image=create_cow_image(args.secondary_disk))
-    # Wire up the system's memory system
-    system.connect()
-
-    # Add CPU clusters to the system
-    system.cpu_cluster = [
-        CpuCluster(system,
-                           args.num_cores,
-                           args.cpu_freq, "1.0V",
-                           *cpu_types[args.cpu]),
-    ]
-    #system.cpu_cluster[0].addPMUs([i for i in range(92,92+args.num_cores)])
-    system.optee=OPTEE_firmware()
-    # Create a cache hierarchy for the cluster. We are assuming that
-    # clusters have core-private L1 caches and an L2 that's shared
-    # within the cluster.
-    for cluster in system.cpu_cluster:
-        system.addCaches(want_caches, last_cache_level=2)
-    
-    # Setup gem5's minimal Linux boot loader.
-    system.auto_reset_addr = True
-
-    # Using GICv3
-    system.realview.gic.gicv4 = False
-
-    system.highest_el_is_64 = True
-    system.have_virtualization = True
-    system.have_security = True
-    
-    workload_class = workloads.workload_list.get(args.workload)
-    system.workload = workload_class(
-        object_file, system)
-    
-    return system
+    system.cpu_cluster=FastCpuCluster()
 
 def create(args):
     ''' Create and configure the system object. '''
@@ -444,8 +393,7 @@ def create(args):
 
     platform = ObjectList.platform_list.get(args.machine_type)
 
-    system = simpleSystem(ArmSystem,
-                                  want_caches,
+    system = SimpleSystem(want_caches,
                                   args.mem_size,
                                   platform=platform(),
                                   mem_mode=mem_mode,
@@ -511,11 +459,16 @@ def create(args):
     
     return system
 
+
+
+
+
 def run(args):
     cptdir = m5.options.outdir
     if args.checkpoint:
         print("Checkpoint directory: %s" % cptdir)
-    if(args.roi_with_cp):
+    if(args.roi_with_cp and False):
+        print("ROI mode")
         in_roi=args.start_in_roi
         if(in_roi):
             sys.stdout= open(args.roi_stdout, 'w')
@@ -552,9 +505,58 @@ def run(args):
                 cpt_dir = os.path.join(m5.options.outdir, "cpt.%d" % m5.curTick())
                 m5.checkpoint(os.path.join(cpt_dir))
                 print("Checkpoint done.")
+            elif exit_msg == "m5_fail instruction encountered":
+                handle_m5fail(event.getCode(),args)
             else:
-                print(exit_msg, " @ ", m5.curTick() ," with ",event.getCode())
+                print(exit_msg, "@", m5.curTick() ,"with",event.getCode())
                 sys.exit(event.getCode())
+
+root=None
+in_roi=False
+
+def change_debug_flags(flags,turn_off=False):
+    on_flags = []
+    off_flags = []
+    for flag in flags:
+        off = False
+        if flag.startswith('-'):
+            flag = flag[1:]
+            off = True
+        if flag not in m5.debug.flags:
+            print("invalid debug flag '%s'" % flag, file=sys.stderr)
+            continue
+        if turn_off or off:
+            m5.debug.flags[flag].disable()
+        else:
+            m5.debug.flags[flag].enable()
+
+def handle_m5fail(code,args):
+    global in_roi
+    if(code==3):
+        if(not in_roi):
+            in_roi=True
+            if(args.roi_debug_flags):
+                change_debug_flags(args.roi_debug_flags)
+            print("entering ROI => piping everything to ", args.roi_stdout)
+            m5._redir_fd = os.open(args.roi_stdout,os.O_RDWR| os.O_APPEND | os.O_CREAT )
+            os.dup2(m5._redir_fd, sys.stdout.fileno())
+            os.dup2(m5._redir_fd, sys.stderr.fileno())
+            
+            print("Entering ROI @ ",m5.curTick())
+        else:
+            in_roi=False
+            print("Leaving ROI @ ",m5.curTick())
+            
+            os.dup2(0,sys.stdout.fileno())
+            os.dup2(0, sys.stderr.fileno())
+            os.close(m5._redir_fd)
+            change_debug_flags(args.roi_debug_flags,True)
+            change_debug_flags(m5.options.debug_flags)
+            print("leaving ROI")
+            
+    else:
+        print("unknown m5fail code=",code)
+
 
 
 
@@ -631,7 +633,10 @@ def main():
                         help="Deploy a roi between 2 checkpoint")
                 
     parser.add_argument("--roi-stdout", default=None,  type=str,
-                        help="stdout overide for roi")    
+                        help="stdout overide for roi")
+    parser.add_argument("--roi-debug-flags", metavar="FLAG[,FLAG]", type=str,
+                        help="flags for the roi sections")      
+    
     parser.add_argument("-P", "--param", action="append", default=[],
         help="Set a SimObject parameter relative to the root node. "
              "An extended Python multi range slicing syntax can be used "
@@ -642,7 +647,9 @@ def main():
              "only parameters of its children.")
 
     args = parser.parse_args()
-
+    if args.roi_debug_flags:
+        print(args.roi_debug_flags)
+        args.roi_debug_flags = args.roi_debug_flags.split(",")
     root = Root(full_system=True)
     root.system = create(args)
     root.apply_config(args.param)

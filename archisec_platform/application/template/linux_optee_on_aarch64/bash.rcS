@@ -1,4 +1,5 @@
 #!/bin/sh
+alias roi="m5 fail 3"
 if [ "$SCRIPT_CALLED" != "1" ]; then
     echo "first script call : checkpoint";
     m5 checkpoint ;
@@ -11,8 +12,8 @@ mount /dev/vdb /mnt
 #*********************************************
 /mnt/main pre_test
 xtest --install-ta /mnt/ta
-m5 checkpoint
+roi
 /mnt/main
-m5 checkpoint
+roi
 m5 exit
 fi;

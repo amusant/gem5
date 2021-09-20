@@ -131,8 +131,9 @@ CONFIG_FILE=optee_bm.py
 GEM5_OPTIONS= -v
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
-GEM5_QUIET_FLAGS= --debug-flags=IsaFake
-GEM5_ROI_FLAGS= --debug-flags=IsaFake,TLB,TLBVerbose --stdout=roi2.logs --redirect-stdout 
+GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake
+GEM5_ROI_FLAGS= --debug-flags=$(ROI_DEBUG_FLAGS) --stdout=roi2.logs --redirect-stdout 
+ROI_DEBUG_FLAGS= IsaFake,TLB,TLBVerbose,PMUVerbose,Faults,Arm,Cache
 
 CONFIG_CPUS_OPTIONS= --num-cores 1 --cpu-freq 1GHz --cpu hpi
 CONFIG_MEM_OPTIONS= --mem-type=Ramulator --ramulator-config=$(GEM5_PATH)/ext/ramulator/Ramulator/configs/DDR4-config.cfg --mem-size 2GB #--mem-type DDR3_1600_8x8 
@@ -147,12 +148,12 @@ CONFIG_OPTIONS_GDB= --param 'system.workload.wait_for_remote_gdb = True'  --chec
 ifeq (,$(wildcard m5out/cpt.*))
 	CONFIG_RESTORE_CHECKPOINT=
 else
-	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/cpt.*) --roi-with-cp --roi-stdout=roi.logs
+	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/cpt.*) --roi-with-cp --roi-stdout=roi.log
 endif
-CONFIG_ROI_CHECKPOINT=--restore=m5out/roi_cpt --roi-with-cp --start-in-roi --roi-stdout=roi.logs 
+CONFIG_ROI=--roi-stdout=roi.log  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
+CONFIG_ROI_CHECKPOINT=--restore=m5out/roi_cpt --roi-with-cp --start-in-roi 
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
-CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT)
-
+CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT) $(CONFIG_ROI)
 CONFIG_FILE_PATH=$(CONFIG_FILE)
 CHECKPOINT_DIR=$(wildcard m5out/cpt.*)
 #***************************************************************************
