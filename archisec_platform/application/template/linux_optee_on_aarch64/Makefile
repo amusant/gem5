@@ -133,7 +133,7 @@ GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
 GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake
 GEM5_ROI_FLAGS= --debug-flags=$(ROI_DEBUG_FLAGS) --stdout=roi2.logs --redirect-stdout 
-ROI_DEBUG_FLAGS= IsaFake,TLB,TLBVerbose,PMUVerbose,Faults,Arm,Cache
+ROI_DEBUG_FLAGS= IsaFake,TLB,PMUVerbose,Faults,Cache
 
 CONFIG_CPUS_OPTIONS= --num-cores 1 --cpu-freq 1GHz --cpu hpi
 CONFIG_MEM_OPTIONS= --mem-type=Ramulator --ramulator-config=$(GEM5_PATH)/ext/ramulator/Ramulator/configs/DDR4-config.cfg --mem-size 2GB #--mem-type DDR3_1600_8x8 

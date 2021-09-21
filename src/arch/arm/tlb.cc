@@ -109,12 +109,13 @@ TLB::lookup(Addr va, uint16_t asn, vmid_t vmid, bool hyp, bool secure,
         ++x;
     }
 
-    DPRINTF(TLBVerbose, "Lookup %#x, asn %#x -> %s vmn 0x%x hyp %d secure %d "
-            "ppn %#x size: %#x pa: %#x ap:%d ns:%d nstid:%d g:%d asid: %d "
+    DPRINTF(TLB, "Lookup %#x, asn %#x -> %s vmn 0x%x hyp %d secure %d "
+            "ppn %#x size: %#x pa: %#x ap:%d xn:%d pxn:%d ns:%d nstid:%d g:%d asid: %d "
             "el: %d\n",
             va, asn, retval ? "hit" : "miss", vmid, hyp, secure,
             retval ? retval->pfn       : 0, retval ? retval->size  : 0,
             retval ? retval->pAddr(va) : 0, retval ? retval->ap    : 0,
+            retval ? retval->xn        : 0, retval ? retval->pxn : 0  ,
             retval ? retval->ns        : 0, retval ? retval->nstid : 0,
             retval ? retval->global    : 0, retval ? retval->asid  : 0,
             retval ? retval->el        : 0);
@@ -181,10 +182,10 @@ void
 TLB::insert(TlbEntry &entry)
 {
     DPRINTF(TLB, "Inserting entry into TLB with pfn:%#x size:%#x vpn: %#x"
-            " asid:%d vmid:%d N:%d global:%d valid:%d nc:%d xn:%d"
+            " asid:%d vmid:%d N:%d global:%d valid:%d nc:%d xn:%d pxn:%d"
             " ap:%#x domain:%#x ns:%d nstid:%d isHyp:%d\n", entry.pfn,
             entry.size, entry.vpn, entry.asid, entry.vmid, entry.N,
-            entry.global, entry.valid, entry.nonCacheable, entry.xn,
+            entry.global, entry.valid, entry.nonCacheable, entry.xn, entry.pxn,
             entry.ap, static_cast<uint8_t>(entry.domain), entry.ns, entry.nstid,
             entry.isHyp);
 
