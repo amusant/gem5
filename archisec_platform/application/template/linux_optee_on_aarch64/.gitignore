@@ -4,3 +4,5 @@ bin
 mnt
 lib/libteec.so
 obj/
+*.log
+res/

@@ -1,0 +1,8 @@
+system/semihosting/devtree.dtb
+bin
+*.ext2
+*.log
+mnt
+lib/libteec.so
+obj/
+res/
