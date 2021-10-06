@@ -28,21 +28,24 @@ def from_csv_line(line):
 	print(obj)
 	return obj
 cd=CacheDrawing(64,1024,16)
-with open("roi.csv" ,"w" ) as f:
-	p= open("roi.log","r")
+with open("res/roi.csv" ,"w+" ) as f:
+	p= open("res/roi.log","r")
+	print("open file")
 	while True:
 		line =p.readline()
 		entry=None
 		if(TlbEntry.is_entry(line)):
 			entry=TlbEntry(line)
-			f.write(to_csv_line(entry))
 		if(CacheEntry.is_entry(line)):
 			entry=CacheEntry(line)
-			f.write(to_csv_line(entry))
 		#draw
-
-		if(type(entry)==CacheEntry):
-			handle_cache_entry(cd,entry)
-		elif(type(entry)==TlbEntry):
-			handle_tlb_entry(cd,entry)
-		draw_step(cd,entry)
+		if False:
+			if(type(entry)==CacheEntry):
+				handle_cache_entry(cd,entry)
+			elif(type(entry)==TlbEntry):
+				handle_tlb_entry(cd,entry)
+			draw_step(cd,entry)
+		else:
+			if(type(entry)==CacheEntry or type(entry)==TlbEntry):
+				print(entry)
+				f.write(to_csv_line(entry))

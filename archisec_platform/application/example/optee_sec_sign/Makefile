@@ -1,4 +1,3 @@
-#CROSS_COMPILE_DIR = /usr/local/bin
 #*******************************************************
 #compatibility mode for windows and linux
 #*******************************************************
@@ -60,13 +59,13 @@ COMMON_SYSTEM=$(realpath $(PWD)/../../../common/system/arm/)
 EXAMPLE_SYSTEM=$(realpath $(PWD)/system/)
 
 COMMON_DEFINE = 
-ARM_BASE_DEFINE =			
+CC_DEFINE =			
 
 
 #****************************************************************
 #OPTEE-TF-A
 #****************************************************************
-TFA_DIR=../../lib/optee_tf-a/
+TFA_DIR:= ../../lib/optee_tf-a/
 export M5_PATH = $(TFA_DIR):$(COMMON_SYSTEM):$(EXAMPLE_SYSTEM)
 TEEC_EXPORT=$(TFA_DIR)//out-br/staging/usr
 TA_DEV_KIT_DIR=$(TFA_DIR)/optee_os/out/arm/export-ta_arm64
@@ -78,33 +77,17 @@ TFA_PRODUCTS = $(TFA_DIR)/binaries/fip.bin  $(TFA_DIR)/disks/rootfs.ext2 $(TFA_D
 TA_BINARY=a734eed9-d6a1-4244-aa50-7c99719e7b7b
 TARGET_HOST=bin/main
 TARGET_TA=bin/$(TA_BINARY).ta
+TARGET_ATTACK=bin/attack
 TARGET_DISK=mounted_disk.ext2
 ORIGINAL_TEMPLATE_DIR=../../template/linux_optee_on_aarch64/
 #****************************************************************
 #LIBS & DISKS
 #****************************************************************
-LIBS = teec m5
-ARCHI_LIBS = #no libs(lib from ../../lib)
+HOST_LIBS = teec m5 #handle Manually
+ATTACK_LIBS = #handle Manually
+H_ARCHI_LIBS =  #(lib from ../../lib) : automatically built HOST
+A_ARCHI_LIBS =  #(lib from ../../lib) : automatically built ATTACK
 ROOT_DISK = $(TFA_DIR)/disks/rootfs.ext2
-#****************************************************************
-#src dir & object (HOST)
-#****************************************************************
-HOST_LIB_DIR:=lib/ $(TEEC_EXPORT)/ $(GEM5_PATH)/ $(GEM5_PATH)/util/m5/build/arm64/out/
-HOST_LIB_LIST=$(LIBS) 
-HOST_INCLUDE_DIR=inc include/ host $(addsuffix /include,$(HOST_LIB_DIR)) $(addsuffix /inc,$(HOST_LIB_DIR)) 
-HOST_SRC_DIR=src/host/
-HOST_SRC_LIST_C=$(wildcard src/host/*.c) $(wildcard src/host/*/*.c) $(wildcard src/host/*/*/*.c) $(wildcard src/host/*/*/*/*.c)
-HOST_OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(HOST_SRC_LIST_C)))
-HOST_OBJ_LD_LIST=$(HOST_OBJ_LIST)
-HOST_DEP=$(wildcard $(addsuffix /*,$(HOST_INCLUDE_DIR)))
-COMMON_DEP =Makefile 
-#******************************************************************************************************************
-#src dir & object (TA)
-#******************************************************************************************************************
-TA_SRC_LIST=$(wildcard src/ta/*.c) $(wildcard src/ta/*/*.c) $(wildcard src/ta/*/*/*.c) $(wildcard src/ta/*/*/*/*.c)
-TA_INCLUDE_DIRS=include/ta include/ $(GEM5_PATH)/include
-TA_LIBS=m5
-TA_LIB_DIRS=$(GEM5_PATH)/util/m5/build/arm64/out/
 #******************************************************************************************************************
 #folder structure
 #*********************************************************************
@@ -113,20 +96,11 @@ $(shell $(MKDIR) -p bin)
 #images directory
 #*********************************************************************
 TARGET_DISKS_DIR=mnt
-TARGET_DISKS_MNT=$(TARGET_DISKS_DIR)_mnt
+TARGET_DISK_SIZE=32M
 #*********************************************************************
 #User configuration 
 #*********************************************************************
-ifndef CPU_COUNT
-CPU_COUNT=1
-endif
-
-#***************************************************
-#tunable flags
-#***************************************************
-OPTI=-g -O2
-WARNING = -Wall
-ARCH= -mabi=lp64 -march=armv8.1-a
+CPU_COUNT?=1
 #*****************************************************
 #GEM5
 #*****************************************************
@@ -153,8 +127,8 @@ ifeq (,$(wildcard m5out/cpt.*))
 else
 	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/cpt.*) --roi-with-cp --roi-stdout=roi.log
 endif
-CONFIG_ROI=--roi-stdout=roi.log  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
-CONFIG_ROI_CHECKPOINT= --roi-with-cp --start-in-roi --roi-stdout=roi.log
+CONFIG_ROI=--roi-stdout=res/roi.log  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
+CONFIG_ROI_CHECKPOINT= --roi-with-cp --start-in-roi --roi-stdout=res/roi.log 
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
 CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT) $(CONFIG_ROI)
 CONFIG_FILE_PATH=$(CONFIG_FILE)
@@ -172,18 +146,14 @@ GDB_FLAGS= -ex 'set confirm off'  $(addprefix -ex 'dir ,$(addsuffix ',$(BOOT_SYM
 	$(subst >, ,$(addprefix -ex 'add-symbol-file ,$(addsuffix ',$(BOOT_SYMBOL_FILES)))) \
 	-ex 'add-symbol-file $(TFA_DIR)/u-boot/u-boot 0xfef65000 '\
 	-ex 'set remote Z-packet on'
-	
-#***************************************************************************
-#AUTO FLAGS
-#***************************************************************************
-DEFINE= $(KERNEL_DEFINE) $(COMMON_DEFINE) $(ARM_BASE_DEFINE)
-INCLUDES=$(addprefix -I,$(HOST_INCLUDE_DIR)) 
-CFLAGS       = $(OPTI) $(INCLUDES) $(WARNING) -std=c11 $(ARCH)
-CXXFLAGS     = $(OPTI) $(INCLUDES) $(WARNING) -fno-exceptions $(ARCH)
-ASFLAGS      = -EL $(INCLUDES) $(WARNING)
-INCLUDE_LIB_DIR = $(addprefix -L,$(HOST_LIB_DIR)) $(addprefix -L,$(GCC_LIB_DIR)) 	
-INCLUDE_LIB =    $(addprefix -l,$(notdir $(LIBS))) $(addprefix -l,$(notdir $(ARCHI_LIBS)))
-LD_FLAGS =  $(COMMON_DEFINE) -lc 
+
+#******************************************************************************************************************
+#src dir & object (TA)
+#******************************************************************************************************************
+TA_SRC_LIST=$(wildcard src/ta/*.c) $(wildcard src/ta/*/*.c) $(wildcard src/ta/*/*/*.c) $(wildcard src/ta/*/*/*/*.c)
+TA_INCLUDE_DIRS=include/ta include/ $(GEM5_PATH)/include
+TA_LIBS=m5
+TA_LIB_DIRS=$(GEM5_PATH)/util/m5/build/arm64/out/
 #**************************************************************************
 export TA_SRC_LIST:=$(realpath $(TA_SRC_LIST)) 
 export TA_INCLUDE_DIRS:=$(realpath $(TA_INCLUDE_DIRS))
@@ -193,8 +163,9 @@ export TA_LIB_DIRS:=$(realpath $(TA_LIB_DIRS))
 #***************************************************************************				 
 #rules	
 #***************************************************************************
-.PHONY: lib lib/%.a phony_rule clean update_makefile $(TARGET_TA)
-
+ifeq ($(word 1,$(MAKEFILE_LIST)),Makefile)
+.PHONY: lib lib/%.a phony_rule clean update_makefile $(TARGET_TA) $(TARGET_HOST) $(TARGET_ATTACK)
+endif
 default: $(TARGET_DISK)
 system_semihosting: system/semihosting/devtree.dtb system/semihosting/Image
 required_to_run: system_semihosting $(TFA_PRODUCTS) $(GEM5_CL)
@@ -202,7 +173,7 @@ required_to_run: system_semihosting $(TFA_PRODUCTS) $(GEM5_CL)
 empty:
 ta: $(TARGET_TA)
 host: $(TARGET_HOST)
-all: $(OBJ_LIST) $(TARGET_HOST) $(TARGET_DISK) $(TARGET_TA)
+all: $(OBJ_LIST) $(TARGET_HOST) $(TARGET_DISK) $(TARGET_TA) $(TARGET_ATTACK)
 arm_tfa_optee: $(TFA_PRODUCTS)
 #rule for updating makefile
 update_makefile:
@@ -261,16 +232,14 @@ gdb_gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
 	gdb  -ex 'dir $(GEM5_PATH)' --args $(GEM5_DBG_CL)  $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB)
 tee_gdb: 
 	$(GDB) $(GDB_FLAGS) $(TFA_DIR)/optee_os/out/arm/core/tee.elf -ex 'target remote localhost:7000'
-tee_gdb_cpu1: 
-	$(GDB) $(GDB_FLAGS) $(TFA_DIR)/optee_os/out/arm/core/tee.elf -ex 'target remote localhost:7001'
-#****************************************************************************
-#building target excecutable (the mounted-copy is automatically rename main)
-#****************************************************************************
-$(TARGET_HOST): $(HOST_OBJ_LD_LIST) $(COMMON_DEP) $(LIB_LIST) lib/libteec.so  
-	$(CC) $(LD_FLAGS) -o $@  $(HOST_OBJ_LD_LIST) $(INCLUDE_LIB_DIR) $(INCLUDE_LIB) 
-	$(MKDIR) -p $(TARGET_DISKS_DIR)
-	$(CP) $(TARGET_HOST) $(TARGET_DISKS_DIR)/main
 
+#***************************************************************************************************
+#Targets Disk,Host,TA and attack
+#***************************************************************************************************
+$(TARGET_HOST): 
+	make -f h_make host
+$(TARGET_ATTACK):
+	make -f a_make attack
 $(TARGET_TA): $(TFA_PRODUCTS)
 	make -C ta_mk  CROSS_COMPILE=$(CROSS_COMPILE) O=$(realpath bin/) \
 	TA_BINARY=$(TA_BINARY) TA_DEV_KIT_DIR=$(realpath $(TA_DEV_KIT_DIR)) LDFLAGS="" 
@@ -279,20 +248,17 @@ $(TARGET_TA): $(TFA_PRODUCTS)
 	$(CP) $(TARGET_TA) $(TARGET_DISKS_DIR)/ta/
 
 
-$(TARGET_DISK): $(wildcard $(TARGET_DISKS_DIR)/*) Makefile $(TARGET_TA) $(TARGET_HOST) $(TFA_PRODUCTS)
+$(TARGET_DISK): $(wildcard $(TARGET_DISKS_DIR)/*) Makefile $(TARGET_TA) $(TARGET_HOST) $(TFA_PRODUCTS) $(TARGET_ATTACK)
 	rm -f $(TARGET_DISK)
-	mke2fs -b 1024 -L "OPTEE-archisec" -d $(TARGET_DISKS_DIR) -r 1 -m 5 -t ext2 -N 0 -O ^64bit $(TARGET_DISK) 32M
-	
+	mke2fs -b 1024 -L "OPTEE-archisec" -d $(TARGET_DISKS_DIR) -r 1 -m 5 -t ext2 -N 0 -O ^64bit $(TARGET_DISK) $(TARGET_DISK_SIZE)
+
 $(GEM5_CL):
 	scons -C $(GEM5_PATH) $(GEM5) -j10
 $(TFA_PRODUCTS):
 	make -C $(TFA_DIR)
 
-lib: $(LIB_LIST) $(COMMON_DEP)
-lib/libteec.so: $(TFA_PRODUCTS)
-	rm -f lib/libteec.so
-	$(MKDIR) -p lib
-	ln -s $(realpath $(TEEC_EXPORT)/lib/libteec.so) lib/libteec.so
+lib: $(H_ARCHI_LIBS) $(A_ARCHI_LIBS)  $(COMMON_DEP)
+
 #**********************************************
 #SEMIHOSTING
 #**********************************************
@@ -304,24 +270,9 @@ system/semihosting/Image: $(TFA_PRODUCTS)
 	$(MKDIR) -p system/semihosting
 	rm -f system/semihosting/Image 
 	ln -s ../../$(TFA_DIR)/semihosting/Image system/semihosting/Image 
-
-#**********************************************
-#object files
-#**********************************************
-lib/%.a: phony_rule
-	$(MAKE) -C ../../$(dir $@)
-	
-obj/%.o: src/%.c $(COMMON_DEP)
-	$(MKDIR) -p $(dir $@)
-	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
 #**********************************************
 #cleaning
 #**********************************************
-
-clean_obj/%.o: 
-	$(RM) -f $(subst clean_, ,$@)
-clean_bin/%: 
-	$(RM) -f $(subst clean_, ,$@)
 clean_m5out:
 	$(RM) -fr m5out
 clean:

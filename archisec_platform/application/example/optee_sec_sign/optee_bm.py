@@ -584,7 +584,7 @@ def change_debug_flags(flags,turn_off=False):
 roi_started_once=False
 def enter_roi(args):
     in_roi=True
-    
+    global roi_started_once
     if not args.start_in_roi and not roi_started_once:
         print("Entering ROI checkpoint at tick %d" % m5.curTick()) 
         cpt_dir = os.path.join(m5.options.outdir, "roi_cpt")

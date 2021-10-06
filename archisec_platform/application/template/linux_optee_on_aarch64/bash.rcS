@@ -10,10 +10,10 @@ echo "second script call";
 #*********************************************
 mount /dev/vdb /mnt
 #*********************************************
-/mnt/main pre_test
 xtest --install-ta /mnt/ta
-roi
-/mnt/main
-roi
+/mnt/attack &
+#roi
+/mnt/main 1024 "test message"
+#roi
 m5 exit
 fi;
