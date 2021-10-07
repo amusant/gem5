@@ -183,7 +183,7 @@ class ArmPMU(SimObject):
     def generateDeviceTree(self, state):
         # For simplicity we just support PPIs for DTB autogen otherwise
         # it would be difficult to construct a ordered list of SPIs
-        assert isinstance(self.interrupt, ArmPPI)
+        #assert isinstance(self.interrupt, ArmPPI)
 
         node = FdtNode("pmu")
         node.appendCompatible("arm,armv8-pmuv3")
