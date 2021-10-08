@@ -515,7 +515,7 @@ def create(args):
                            *cpu_types[args.cpu],
                            ),
     ]
-    #system.cpu_cluster[0].addPMUs([i for i in range(92,92+args.num_cores)])
+    system.cpu_cluster[0].addPMUs([i for i in range(92,92+args.num_cores)])
     system.optee=OPTEE_firmware()
     # Create a cache hierarchy for the cluster. We are assuming that
     # clusters have core-private L1 caches and an L2 that's shared

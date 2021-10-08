@@ -26,21 +26,21 @@ JOB_COUNT= 10
 
 
 all: binaries/bl1.bin binaries/fip.bin binaries/u-boot.bin disks/rootfs.ext2 semihosting/Image 
-
+.phony: buildroot_config
 #****************************************************************
 #linux (5.9 => optee 3.13)
 #****************************************************************
 linux:
 	git clone https://github.com/linaro-swg/linux.git -b optee-3.12.0
-	cp linux.config linux/.config
 linux-defconfig: 
 	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux defconfig
 linux-config: linux
-	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux menuconfig
+	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux menuconfig KCONFIG_CONFIG=$(realpath linux.config)
 linux-clean: linux
 	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux distclean	
+linux-build: semihosting/Image
 semihosting/Image: linux
-	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux -j $(JOB_COUNT)
+	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux -j $(JOB_COUNT) KCONFIG_CONFIG=$(realpath linux.config)
 	mkdir -p semihosting
 	cp linux/arch/arm64/boot/Image ./semihosting
 #****************************************************************
@@ -139,9 +139,20 @@ BR2_PACKAGE_OPENSSL ?=y
 BR2_PACKAGE_OPTEE_OS_EXT=y
 BR2_TARGET_ROOTFS_CPIO=y
 BR2_TARGET_ROOTFS_CPIO_GZIP=y
+BR2_LINUX_KERNEL=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE=optee-3.12.0
+BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION=optee-3.12.0 
+BR2_LINUX_KERNEL_CUSTOM_GIT=y
+BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
+BR2_LINUX_KERNEL_CUSTOM_REPO_URL=https://github.com/linaro-swg/linux.git
+BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE=$(CURDIR)/linux.config
+BR2_LINUX_KERNEL_EXT_SITE=$(CURDIR)/linux
+BR2_LINUX_KERNEL_INSTALL_TARGET=y
 BR2_PACKAGE_HOST_E2FSPROGS=y
 BR2_PACKAGE_OPTEE_CLIENT_EXT=y
 BR2_PACKAGE_OPTEE_CLIENT_EXT_SITE=$(CURDIR)/optee_client
+BR2_PACKAGE_OPTEE_BENCHMARK_EXT=y
+BR2_PACKAGE_OPTEE_BENCHMARK_EXT_SITE=$(CURDIR)/optee_benchmark
 BR2_PACKAGE_OPTEE_OS_EXT_SDK=$(CURDIR)/optee_os/out/arm/export-ta_arm64 
 BR2_PACKAGE_OPTEE_OS_EXT_SITE=$(CURDIR)/br-ext/package/optee_os_ext
 BR2_PACKAGE_OPTEE_TEST_EXT=y
@@ -151,7 +162,7 @@ BR2_PACKAGE_OPTEE_TEST_EXT_SITE=$(CURDIR)/optee_test
 BR2_PACKAGE_OPTEE_TEST_EXT_GP_PACKAGE := $(GP_PACKAGE)
 BR2_PACKAGE_OPTEE_TEST_EXT_WITH_TLS_TESTS:=y
 BR2_PACKAGE_OPTEE_TEST_EXT_WITH_CXX_TESTS:=y
-BR2_TARGET_ROOTFS_EXT2_SIZE="120M"
+BR2_TARGET_ROOTFS_EXT2_SIZE="240M"
 
 m5: out-br 
 	$(SCONS) -C $(GEM5_PATH)/util/m5 build/arm64/out/m5 
@@ -164,7 +175,8 @@ buildroot:
 	git clone https://github.com/buildroot/buildroot.git -b 2020.08
 	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C buildroot/ arm_foundationv8_defconfig
 
-out-br: optee_test optee_client buildroot out-br.config makefile
+
+out-br out-br/.config: optee_test optee_client optee_benchmark buildroot out-br.config makefile
 	@mkdir -p out-br/target
 	@rm -f out-br/build/optee_*/.stamp_*
 	@rm -f out-br/extra.conf
@@ -181,6 +193,7 @@ buildroot_out-br_config: out-br
 	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C out-br/ menuconfig 
 buildroot_config out-br.config:	
 	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C buildroot menuconfig BR2_CONFIG=$(realpath out-br.config)
+buildroot_build: disks/rootfs.ext2
 out-br/images/rootfs.ext2: out-br m5
 	$(MAKE) -C out-br  ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE)
 
@@ -189,7 +202,7 @@ buildroot_clean:
 
 disks/rootfs.ext2: out-br/images/rootfs.ext2
 	mkdir -p disks
-	 mv out-br/images/rootfs.ext2 ./disks/
+	mv out-br/images/rootfs.ext2 ./disks/
 	
 
 #***************************************************
@@ -199,6 +212,8 @@ optee_os:
 	git clone https://github.com/OP-TEE/optee_os.git -b 3.12.0
 optee_client:
 	git clone https://github.com/OP-TEE/optee_client -b 3.12.0
+optee_benchmark:
+	git clone https://github.com/linaro-swg/optee_benchmark -b 3.12.0
 optee_test:
 	git clone https://github.com/OP-TEE/optee_test -b 3.12.0
 optee_os/out/arm/export-ta_arm64 optee_os/out/arm/export-ta_arm32  binaries/tee.bin: optee_os
@@ -253,6 +268,7 @@ clean_sources:
 	$(RM) -rf optee_client
 	$(RM) -rf optee_os
 	$(RM) -rf optee_test
+	$(RM) -rf optee_benchmark
 clean_build: 
 	$(RM) -rf binaries
 	$(RM) -rf disks
@@ -268,3 +284,4 @@ clean:clean_build
 	make -C optee_client clean
 	make -C optee_os clean
 	make -C optee_test clean
+	make -C optee_benchmark clean
