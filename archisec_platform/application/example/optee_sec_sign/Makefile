@@ -84,7 +84,7 @@ ORIGINAL_TEMPLATE_DIR=../../template/linux_optee_on_aarch64/
 #LIBS & DISKS
 #****************************************************************
 HOST_LIBS = teec m5 #handle Manually
-ATTACK_LIBS = #handle Manually
+ATTACK_LIBS = m m5#handle Manually
 H_ARCHI_LIBS =  #(lib from ../../lib) : automatically built HOST
 A_ARCHI_LIBS =  #(lib from ../../lib) : automatically built ATTACK
 ROOT_DISK = $(TFA_DIR)/disks/rootfs.ext2
@@ -237,9 +237,9 @@ tee_gdb:
 #Targets Disk,Host,TA and attack
 #***************************************************************************************************
 $(TARGET_HOST): 
-	make -f h_make host
+	make -f host.mk host
 $(TARGET_ATTACK):
-	make -f a_make attack
+	make -f attack.mk attack
 $(TARGET_TA): $(TFA_PRODUCTS)
 	make -C ta_mk  CROSS_COMPILE=$(CROSS_COMPILE) O=$(realpath bin/) \
 	TA_BINARY=$(TA_BINARY) TA_DEV_KIT_DIR=$(realpath $(TA_DEV_KIT_DIR)) LDFLAGS="" 

@@ -139,12 +139,13 @@ class CacheDrawing(MemoryDrawing):
 			def inverse(self,a):
 				return a-color_id+1
 		return my_norm()
-	def draw_secure_sets(self,dir,always_draw=True):
+	def draw_secure_sets(self,dir,always_draw=True,no_save=True):
 		if(self.sec_draw_updated or always_draw):
 			if not hasattr(self,"sec_frame_count"):
 				self.sec_frame_count=0
-				shutil.rmtree(dir)
-				os.mkdir(dir)
+				if not no_save:
+					shutil.rmtree(dir)
+					os.mkdir(dir)
 			if(len(self.secure_set)):
 				self.fig2 = plt.figure()
 				ax=plt.imshow(self.mat[list(self.secure_set)], cmap=self.cmap(),norm=self.norm(), aspect='auto',interpolation="none")
@@ -160,12 +161,15 @@ class CacheDrawing(MemoryDrawing):
 				cbar2.set_ticks([])
 				cbar.ax.set_yticklabels(ticks_l) 
 				plt.tight_layout()
-				self.fig2.savefig(dir+"/"+str(self.sec_frame_count)+".png",dpi = 100)
-				self.terminal_draw("saved:"+dir+"/"+str(self.sec_frame_count)+".png",2)
+				if not no_save:
+					self.fig2.savefig(dir+"/"+str(self.sec_frame_count)+".png",dpi = 100)
+				
 				self.sec_frame_count+=1
 				self.sec_draw_updated=False
 				plt.close(self.fig2)
 				self.mat=abs(self.mat)
+		#self.terminal_draw("saved:"+dir+"/"+str(self.sec_frame_count)+".png",2)
+		self.terminal_draw("",2)
 
 	def terminal_draw(self,msg,line_per_set=1):
 		w,h=shutil.get_terminal_size((1024, 64))

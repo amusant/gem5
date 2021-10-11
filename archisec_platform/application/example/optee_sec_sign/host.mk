@@ -17,7 +17,7 @@ H_SRC_LIST_C=$(wildcard $(H_SRC_DIR)/*.c) $(wildcard $(H_SRC_DIR)/*/*.c) $(wildc
 H_OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(H_SRC_LIST_C)))
 H_OBJ_LD_LIST=$(H_OBJ_LIST)
 H_DEP=$(wildcard $(addsuffix /*,$(H_INCLUDE_DIR)))
-H_COMMON_DEP =h_make
+H_COMMON_DEP =host.mk
 
 #***************************************************************************
 #AUTO FLAGS (HOST)

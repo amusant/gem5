@@ -28,21 +28,23 @@ JOB_COUNT= 10
 all: binaries/bl1.bin binaries/fip.bin binaries/u-boot.bin disks/rootfs.ext2 semihosting/Image 
 .phony: buildroot_config
 #****************************************************************
-#linux (5.9 => optee 3.13)
+#linux (5.9 => optee 3.12)
 #****************************************************************
 linux:
 	git clone https://github.com/linaro-swg/linux.git -b optee-3.12.0
-linux-defconfig: 
+linux-defconfig: linux
 	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux defconfig
 linux-config: linux
 	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux menuconfig KCONFIG_CONFIG=$(realpath linux.config)
 linux-clean: linux
 	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux distclean	
 linux-build: semihosting/Image
-semihosting/Image: linux
+semihosting/Image:
 	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux -j $(JOB_COUNT) KCONFIG_CONFIG=$(realpath linux.config)
 	mkdir -p semihosting
 	cp linux/arch/arm64/boot/Image ./semihosting
+#semihosting/Image: out-br/images/Image
+#	cp out-br/images/Image ./semihosting
 #****************************************************************
 #u-boot (a)
 #****************************************************************
@@ -176,7 +178,7 @@ buildroot:
 	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C buildroot/ arm_foundationv8_defconfig
 
 
-out-br out-br/.config: optee_test optee_client optee_benchmark buildroot out-br.config makefile
+out-br out-br/.config: optee_test optee_client optee_benchmark buildroot out-br.config makefile linux
 	@mkdir -p out-br/target
 	@rm -f out-br/build/optee_*/.stamp_*
 	@rm -f out-br/extra.conf
@@ -189,17 +191,20 @@ out-br out-br/.config: optee_test optee_client optee_benchmark buildroot out-br.
 		--br-defconfig out-br.config \
 		--br-defconfig out-br/extra.conf \
 		--make-cmd $(MAKE))
+	@mkdir -p out-br/build
+	ln -s ../../linux out-br/build/linux-optee-3.12.0
 buildroot_out-br_config: out-br
 	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C out-br/ menuconfig 
 buildroot_config out-br.config:	
 	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C buildroot menuconfig BR2_CONFIG=$(realpath out-br.config)
 buildroot_build: disks/rootfs.ext2
-out-br/images/rootfs.ext2: out-br m5
+out-br/images/rootfs.ext2 out-br/images/Image: out-br m5
 	$(MAKE) -C out-br  ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE)
 
 buildroot_clean:
 	rm -rf out-br
-
+buildroot_softclean:
+	$(MAKE) -C out-br clean ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE)
 disks/rootfs.ext2: out-br/images/rootfs.ext2
 	mkdir -p disks
 	mv out-br/images/rootfs.ext2 ./disks/

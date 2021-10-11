@@ -39,7 +39,7 @@ with open("res/roi.csv" ,"w+" ) as f:
 		if(CacheEntry.is_entry(line)):
 			entry=CacheEntry(line)
 		#draw
-		if False:
+		if True:
 			if(type(entry)==CacheEntry):
 				handle_cache_entry(cd,entry)
 			elif(type(entry)==TlbEntry):
