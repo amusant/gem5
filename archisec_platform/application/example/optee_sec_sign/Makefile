@@ -112,7 +112,7 @@ GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake
 GEM5_ROI_FLAGS= --debug-flags=Fault,IsaFake
 ROI_DEBUG_FLAGS= IsaFake,Faults,TLB,Cache
 
-CONFIG_CPUS_OPTIONS= --num-cores 2 --cpu-freq 1GHz --cpu hpi
+CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu hpi
 CONFIG_MEM_OPTIONS= --mem-type DDR3_1600_8x8  --mem-size 2GB 
 
 CONFIG_OPTIONS= --machine-type=VExpress_GEM5_Foundation \
