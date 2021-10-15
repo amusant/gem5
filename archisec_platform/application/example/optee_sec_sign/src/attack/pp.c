@@ -6,7 +6,7 @@ bsize_t PpSize_to_bsize(size_t s){
     return log2l(s);
 }
 size_t PpBsize_to_size(bsize_t b){
-    return 1<<b;
+    return 1ul<<b;
 };
 
 PpCacheInfo_t PpCacheInfo_ARMinit(size_t size,uint32_t assoc){
@@ -42,13 +42,18 @@ PpResult_t PpTask_allocate_prime(PpTask_t* pp_ta){
     pp_ta->prime_size=pp_ta->info.size;
     size_t size_to_allocate=pp_ta->prime_size;
     size_t pagesize=PpCacheInfo_pagesize(&(pp_ta->info));
-    size_t page_mask=pagesize-1;
+    
     size_t line_size=PpBsize_to_size(pp_ta->info.line_bsize);
-    //considering page alignment
-    size_to_allocate+=pagesize;
-    pp_ta->prime_alloc=malloc(size_to_allocate);
+    size_t set_size=PpBsize_to_size(pp_ta->info.line_bsize+pp_ta->info.index_bsize);
+    size_t bound_size=pagesize>set_size?pagesize:set_size;
+    size_t bound_mask=bound_size-1;
+    //considering bigest boundaries alignment
+    size_to_allocate+=bound_size;
+    pp_ta->prime_alloc=calloc(size_to_allocate,1);
+    printf("alloc_end=%lx\n",pp_ta->prime_alloc+bound_size);
     //realign
-    pp_ta->prime_set=(char*)(((size_t)pp_ta->prime_alloc+(page_mask))&page_mask);
+    pp_ta->prime_set=(char*)(((size_t)pp_ta->prime_alloc+(bound_size))&~bound_mask);
+    printf("set_end=%lx\n",pp_ta->prime_set+pp_ta->prime_size);
     pp_ta->prime_res_len=pp_ta->prime_size/line_size;
     pp_ta->prime_res=malloc(sizeof(PpTime_t)*pp_ta->prime_res_len);
     return PP_RESULT_OK;
@@ -71,10 +76,10 @@ PpTask_t* PpTask_init(PpCacheInfo_t* pp_ci,size_t victim_addr,PpVictimState_t  v
     pp_ta->victim=victim_addr;
     pp_ta->vic_state=vic_st;
     PpTask_allocate_prime(pp_ta);
-    return PP_RESULT_OK;
+    return pp_ta;
 }
 PpResult_t PpTask_prime_all(PpTask_t* pp_ta){
-    return  PpTask_probe(pp_ta,0,1);
+    return  PpTask_prime(pp_ta,0,1);
 }
 
 PpResult_t PpTask_probe_victim(PpTask_t* pp_ta){
@@ -93,7 +98,7 @@ PpResult_t PpTask_probe_victim(PpTask_t* pp_ta){
         case PP_VICTIM_PHYS:
         case PP_VICTIM_TR_SUCC:
             step=index_mask+1;
-            index=pp_ta->victim&index_mask;
+            index=(pp_ta->victim>>pp_ta->info.line_bsize)&index_mask;
         break;
         default:
         case  PP_VICTIM_NONE:
@@ -103,9 +108,38 @@ PpResult_t PpTask_probe_victim(PpTask_t* pp_ta){
     }
     return PpTask_probe(pp_ta,index,step);
 }
+PpResult_t PpTask_prime_victim(PpTask_t* pp_ta){
+    size_t index_mask=index_mask=PpCacheInfo_index_mask(&(pp_ta->info));
+    size_t index_unknown=PpBsize_to_size(
+            pp_ta->info.line_bsize+pp_ta->info.index_bsize- pp_ta->info.pageoffset_bsize
+            );
+    size_t step,index;
+    switch(pp_ta->vic_state){
+        case PP_VICTIM_TR_UKN:
+        case PP_VICTIM_VIRT:
+        case PP_VICTIM_TR_FAIL:
+            step=(index_mask+1)/index_unknown;
+            index=pp_ta->victim&(step-1);
+        break;
+        case PP_VICTIM_PHYS:
+        case PP_VICTIM_TR_SUCC:
+            step=index_mask+1;
+            index=(pp_ta->victim>>pp_ta->info.line_bsize)&index_mask;
+        break;
+        default:
+        case  PP_VICTIM_NONE:
+        step=1;
+        index=0;
+        break;
+    }
+    return PpTask_prime(pp_ta,index,step);
+}
+
 void PpTask_access(size_t addr);
 inline void PpTask_access(size_t addr){
-    __asm("LDR x0,[%0]\n"::"r"(addr));
+    __asm("ISB\n DSB SY\n");
+    __asm("LDR x15,[%0]\n"::"r"(addr):"x15");
+    __asm("ISB\n DSB SY\n");
 }
 
 //probe the prime set starting at index : **start_index** and 
@@ -123,6 +157,13 @@ PpResult_t PpTask_probe(PpTask_t* pp_ta,uint32_t start_index,size_t step){//step
     }
     return PP_RESULT_OK;
 }
+void PpTask_addr_dbg(PpTask_t* pp_ta,size_t addr){
+    size_t line_size=PpCacheInfo_line_size(&pp_ta->info);
+    size_t line_offset=addr&(line_size-1);
+    size_t index_mask=PpCacheInfo_index_mask(&pp_ta->info);
+    size_t index=index_mask&(addr>>pp_ta->info.line_bsize);
+    printf("addr@%lx=> off=%lx,index=%lx\n",addr,line_offset,index);
+}
 
 PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,size_t step){//step is in line
     size_t line_size=PpCacheInfo_line_size(&(pp_ta->info));
@@ -132,6 +173,7 @@ PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,size_t step){//step
     for(int i=start_index;i<pp_ta->prime_res_len;i+=step){
         pp_ta->prime_res[i]=0;
         PpTask_access(addr);
+       // PpTask_addr_dbg(pp_ta,addr);
         addr+=real_step;
     }
     return PP_RESULT_OK;

@@ -10,17 +10,20 @@ int main() {
    // printf() displays the string inside quotation
    printf("hello i'm an attack\n");
    PpCacheInfo_t ci=PpCacheInfo_ARMinit(PP_1MB,16);
-   PpTask_t* ta=PpTask_init(&ci,0x6000000,PP_VICTIM_PHYS);
+   PpTask_t* ta=PpTask_init(&ci,0x6000500,PP_VICTIM_PHYS);
    PpTask_dbg(ta);
+   PpTask_prime_victim(ta);
    m5_roi();
-   PpTask_prime_all(ta);
+   PpTask_probe_victim(ta);
    m5_roi();
    while(1){
        start= arm_v8_get_timing();
-       sleep(1);
+        sleep(1);
        end= arm_v8_get_timing();
        printf("Attack : hi i'm still running %llu\n",end-start);
+       
    }
+
    arm_v8_timing_terminate();
    return 0;
 }

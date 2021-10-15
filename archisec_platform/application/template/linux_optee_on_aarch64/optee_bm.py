@@ -293,7 +293,23 @@ class CpuCluster(SubSystem):
             l1d = None if self._l1d_type is None else self._l1d_type()
             iwc = None if self._wcache_type is None else self._wcache_type()
             dwc = None if self._wcache_type is None else self._wcache_type()
-            cpu.addPrivateSplitL1Caches(l1i, l1d, iwc, dwc)
+            cpu.icache = l1i
+            cpu.dcache = l1d
+            cpu.icache_port = l1i.cpu_side
+            cpu.dcache_port = l1d.cpu_side
+            cpu._cached_ports = ['icache.mem_side', 'dcache.mem_side']
+            if iwc and dwc:
+                cpu.itb_walker_cache = iwc
+                cpu.dtb_walker_cache = dwc
+                cpu.itb_walker_bus = NoncoherentXBar(frontend_latency = 0,forward_latency = 0,response_latency = 0,width=256)
+                cpu.dtb_walker_bus = NoncoherentXBar(frontend_latency = 0,forward_latency = 0,response_latency = 0,width=256)
+                cpu.mmu.connectWalkerPorts(cpu.itb_walker_bus.cpu_side_ports, cpu.dtb_walker_bus.cpu_side_ports)
+                cpu.itb_walker_bus.mem_side_ports=cpu.itb_walker_cache.cpu_side
+                cpu.dtb_walker_bus.mem_side_ports=cpu.dtb_walker_cache.cpu_side
+                cpu._cached_ports += ["itb_walker_cache.mem_side", \
+                                       "dtb_walker_cache.mem_side"]
+            else:
+                cpu._cached_ports += ArchMMU.walkerPorts()
 
     def addL2(self, clk_domain):
         if self._l2_type is None:
@@ -400,12 +416,13 @@ def create(args):
                                   readfile=args.readfile)
     args.num_cpus=args.num_cores
     MemConfig.config_mem(args, system)
-    system.realview.trusted_dram=Ramulator(
-        ramulatorConfigFile=args.ramulator_config,
-        num_cpus=args.num_cores,
-        secure=True,
-        range=AddrRange(0x6000000, size='32MB')
-    )
+    if args.mem_type=="Ramulator":
+        system.realview.trusted_dram=Ramulator(
+            ramulatorConfigFile=args.ramulator_config,
+            num_cpus=args.num_cores,
+            secure=True,
+            range=AddrRange(0x6000000, size='32MB')
+        )
     if args.semi_enable:
         system.semihosting = ArmSemihosting(
             stdin=args.semi_stdin,

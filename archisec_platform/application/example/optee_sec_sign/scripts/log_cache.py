@@ -28,6 +28,13 @@ def from_csv_line(line):
 	print(obj)
 	return obj
 cd=CacheDrawing(64,1024,16)
+cd.add_entry_type(~TlbEntry.TlbModel(2,1,1,0))
+cd.add_entry_type(~TlbEntry.TlbModel(3,0,0,0))
+cd.add_entry_type(~TlbEntry.TlbModel(2,1,1,1))
+cd.add_entry_type(~TlbEntry.TlbModel(3,1,1,1))
+cd.add_entry_type(~TlbEntry.TlbModel(2,0,0,1))
+cd.add_entry_type(~TlbEntry.TlbModel(3,0,0,1))
+cd.terminal_draw("",1)
 with open("res/roi.csv" ,"w+" ) as f:
 	p= open("res/roi.log","r")
 	print("open file")
@@ -41,10 +48,12 @@ with open("res/roi.csv" ,"w+" ) as f:
 		#draw
 		if True:
 			if(type(entry)==CacheEntry):
-				handle_cache_entry(cd,entry)
+				handle_cache_entry(cd,entry,True)
 			elif(type(entry)==TlbEntry):
 				handle_tlb_entry(cd,entry)
-			draw_step(cd,entry)
+			#draw_step(cd,entry)
+			if cd.terminal_draw("",1):
+				cd.clear_recent_access()
 		else:
 			if(type(entry)==CacheEntry or type(entry)==TlbEntry):
 				print(entry)

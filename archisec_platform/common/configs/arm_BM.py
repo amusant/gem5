@@ -411,7 +411,6 @@ def main():
     
     system.iobus = IOXBar()
     system.bridge = Bridge(delay='50ns')
-    system.intrctrl = IntrControl()
     system.terminal = Terminal()
 
     system.clk_domain.clock = '1.4GHz'#raspberry pi 3 b+
@@ -428,7 +427,6 @@ def main():
     system.mem_mode = 'timing'
     mem_size = '1GB'
     mem_range = system.realview._mem_regions[0]
-    assert long(mem_range.size()) >= long(Addr(mem_size))
     system.mem_ranges = [ AddrRange(start=mem_range.start, size=mem_size) ]
     
     #system.mem_ranges = [AddrRange('512MB')]    valid que pour x86
@@ -451,13 +449,13 @@ def main():
     system.bridge.slave = system.membus.master  
 
     
-
-    system.mem_ctrl = DDR3_1600_8x8()
+    system._mem_ctrl=DDR3_1600_8x8()
+    system.mem_ctrl = system._mem_ctrl.controller()
     #system.mem_ctrl =DriveMemClass(system.mem_ranges[0])
-    system.mem_ctrl.range = system.mem_ranges[0]
-    print("DDR range =" +hex(long(system.mem_ctrl.range.start)) +":"+hex(long(system.mem_ctrl.range.end)))
+    system._mem_ctrl.range = system.mem_ranges[0]
+    print("DDR range =" +hex((system._mem_ctrl.range.start)) +":"+hex((system._mem_ctrl.range.end)))
     if not args.ruby:
-        system.mem_ctrl.port = system.membus.master 
+        system.membus.master =system.mem_ctrl.port
         system.system_port = system.membus.slave  
         
     if args.caches:
@@ -478,14 +476,20 @@ def main():
             # Connect the instruction and data caches to the CPU
                 cpu.icache_port=cpu.icache.cpu_side
                 cpu.dcache_port=cpu.dcache.cpu_side
-                cpu.itb.walker.port=cpu.walk_cache_i.cpu_side
-                cpu.dtb.walker.port=cpu.walk_cache_d.cpu_side
+                cpu.mmu._walker_d_xbar=L2XBar()
+                cpu.mmu._walker_i_xbar=L2XBar()
+                cpu.walk_cache_i=cpu.mmu._walker_i_xbar
+                cpu.walk_cache_d=cpu.mmu._walker_d_xbar
+                cpu.mmu._walker_d_xbar=cpu.mmu.itb_walker
+                cpu.mmu._walker_i_xbar=cpu.mmu.dtb_walker
+                cpu.mmu.stage2_dtb_walker=cpu.mmu._walker_d_xbar
+                cpu.mmu.stage2_itb_walker=cpu.mmu._walker_i_xbar
             # Hook the CPU ports up to the l2bus
                 if not args.no_l2:
-                    cpu.icache.mem_side=system.l2bus.slave
-                    cpu.dcache.mem_side=system.l2bus.slave
-                    cpu.walk_cache_i.mem_side=system.l2bus.slave
-                    cpu.walk_cache_d.mem_side=system.l2bus.slave
+                    cpu.icache=system.l2bus
+                    cpu.dcache=system.l2bus
+                    cpu.walk_cache_i=system.l2bus
+                    cpu.walk_cache_d=system.l2bus
                 else:
                     cpu.icache.mem_side=system.membus
                     cpu.dcache.mem_side=system.membus

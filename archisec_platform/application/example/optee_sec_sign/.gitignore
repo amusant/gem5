@@ -6,3 +6,4 @@ mnt
 lib/libteec.so
 obj/
 res/
+core

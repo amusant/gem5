@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "timing.h"
-typedef int32_t bsize_t;//-> sign error if casted to size_t
+typedef uint32_t bsize_t;//-> sign error if casted to size_t
 typedef uint64_t PpTime_t ;
 typedef size_t PpAddr_t;
 typedef enum PpResult_E {

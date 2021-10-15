@@ -17,7 +17,7 @@ A_SRC_LIST_C=$(wildcard $(A_SRC_DIR)/*.c) $(wildcard $(A_SRC_DIR)/*/*.c) $(wildc
 A_OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(A_SRC_LIST_C)))
 A_OBJ_LD_LIST=$(A_OBJ_LIST)
 A_DEP=$(wildcard $(addsuffix /*,$(A_INCLUDE_DIR)))
-A_COMMON_DEP =a_make
+A_COMMON_DEP =attack.mk
 #***************************************************************************
 #AUTO FLAGS (ATTACK)
 #***************************************************************************

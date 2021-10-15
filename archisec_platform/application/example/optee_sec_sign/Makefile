@@ -109,10 +109,10 @@ GEM5_OPTIONS= -v
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
 GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake
-GEM5_ROI_FLAGS= --debug-flags=$(ROI_DEBUG_FLAGS)
+GEM5_ROI_FLAGS= --debug-flags=Fault,IsaFake
 ROI_DEBUG_FLAGS= IsaFake,Faults,TLB,Cache
 
-CONFIG_CPUS_OPTIONS= --num-cores 4 --cpu-freq 1GHz --cpu hpi
+CONFIG_CPUS_OPTIONS= --num-cores 2 --cpu-freq 1GHz --cpu hpi
 CONFIG_MEM_OPTIONS= --mem-type DDR3_1600_8x8  --mem-size 2GB 
 
 CONFIG_OPTIONS= --machine-type=VExpress_GEM5_Foundation \
@@ -121,14 +121,15 @@ CONFIG_OPTIONS= --machine-type=VExpress_GEM5_Foundation \
 				--semi-enable --semi-path system/semihosting/ \
 				--disk-image=$(ROOT_DISK) --secondary-disk=$(TARGET_DISK)
 
-CONFIG_OPTIONS_GDB= --param 'system.workload.wait_for_remote_gdb = True'  --checkpoint
+CONFIG_OPTIONS_GDB= --param 'system.workload.wait_for_remote_gdb = True' 
 ifeq (,$(wildcard m5out/cpt.*))
 	CONFIG_RESTORE_CHECKPOINT=
 else
 	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/cpt.*) --roi-with-cp --roi-stdout=roi.log
 endif
-CONFIG_ROI=--roi-stdout=res/roi.log  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
-CONFIG_ROI_CHECKPOINT= --roi-with-cp --start-in-roi --roi-stdout=res/roi.log 
+ROI_LOG=res/roi2.log
+CONFIG_ROI=--roi-stdout=$(ROI_LOG)  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
+CONFIG_ROI_CHECKPOINT= --roi-with-cp --start-in-roi --roi-stdout=$(ROI_LOG) --roi-debug-flags=$(ROI_DEBUG_FLAGS)
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
 CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT) $(CONFIG_ROI)
 CONFIG_FILE_PATH=$(CONFIG_FILE)

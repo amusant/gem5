@@ -4,13 +4,14 @@ enum bKernel_SecureCode {
 bSecureCode_CALL_RETURN=0,/*RETURN from secure, CALL from unsecure */
 bSecureCode_TEST=0xffff
 } ;
+/*
 bContext_storage_t* bKernel_from_secure_to_nonsecure(bContext_storage_t* ctx,bException_handler_t* handler,uint32_t imm16){
     switch((enum bKernel_SecureCode)imm16){
         case bSecureCode_CALL_RETURN:
         break
     }
     return ctx;
-}
+}*/
 bContext_storage_t* bKernel_from_nonsecure_to_secure(bContext_storage_t* ctx,bException_handler_t* handler,uint32_t imm16){
     switch((enum bKernel_SecureCode)imm16){
         case bSecureCode_CALL_RETURN:
@@ -34,7 +35,7 @@ bContext_storage_t* bKernel_from_secure_to_nonsecure(bContext_storage_t* ctx,bEx
             handler->pending_context.PC+=4;/*skipin the call*/
             handler->pending_context.X[0]=ctx->X[0];
             /*restoring context*/
-            *ctx=pending_context;
+            *ctx=handler->pending_context;
             /*TO NONSECURE*/
             AND_SREG(SCR_EL3,SCR_SecureEL2);
             OR_SREG(SCR_EL3,SCR_NSECURE);

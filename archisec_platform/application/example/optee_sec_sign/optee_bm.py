@@ -370,12 +370,13 @@ class CpuCluster(SubSystem):
             l1d = None if self._l1d_type is None else self._l1d_type()
             iwc = None if self._wcache_type is None else self._wcache_type()
             dwc = None if self._wcache_type is None else self._wcache_type()
-            cpu.addPrivateSplitL1Caches(l1i, l1d, iwc, dwc)
+            #cpu.addPrivateSplitL1Caches(l1i, l1d, iwc, dwc)
+            #cpu.addPrivateSplitL1Caches(None,None,None,None)
 
     def addL2(self, clk_domain):
         if self._l2_type is None:
             return
-        self.toL2Bus = L2XBar(width=64, clk_domain=clk_domain)
+        self.toL2Bus = L2XBar(width=64, clk_domain=clk_domain,point_of_coherency = True)
         self.l2 = self._l2_type()
         for cpu in self._cpus:
             cpu.connectAllPorts(self.toL2Bus)
@@ -583,6 +584,7 @@ def change_debug_flags(flags,turn_off=False):
             m5.debug.flags[flag].enable()
 roi_started_once=False
 def enter_roi(args):
+    global in_roi
     in_roi=True
     global roi_started_once
     if not args.start_in_roi and not roi_started_once:
@@ -600,10 +602,11 @@ def enter_roi(args):
     roi_started_once=True
 
 def leave_roi(args):
+    global in_roi
     in_roi=False
     print("Leaving ROI @ ",m5.curTick())
     
-    os.dup2(0,sys.stdout.fileno())
+    os.dup2(0, sys.stdout.fileno())
     os.dup2(0, sys.stderr.fileno())
     os.close(m5._redir_fd)
     change_debug_flags(args.roi_debug_flags,True)

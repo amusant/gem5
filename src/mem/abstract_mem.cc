@@ -507,9 +507,10 @@ AbstractMemory::functionalAccess(PacketPtr pkt)
         TRACE_PACKET("Read");
         pkt->makeResponse();
     } else if (pkt->isWrite()) {
-        if(read_only) warn("writing to read_only memory => authorized if simulation has not started cylce=%s\n",curCycle());
+        if(read_only)
+            warn_once("writing to read_only memory => authorized only if simulation has not started, current cylce=%s\n",curCycle());
         if(read_only && curCycle () >0){
-            ;;
+            warn("writing to read_only memory => current cylce=%s\n",curCycle());
         }else{
             if (pmemAddr) {
                 pkt->writeData(host_addr);

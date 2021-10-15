@@ -22,8 +22,8 @@ from sty import fg, bg, ef, rs
 class MemoryDrawing:
 	basic_colors=		["white","darkred"	,"blue"		,"green"	,"mediumorchid"	,"grey"		,"goldenrod"	,"saddlebrown","hotpink"]
 	highlight_colors=	["white","red"		,"cyan"		,"lime"		,"Darkviolet"	,"black"	,"gold"			,"chocolate"  ,"deeppink"]
-	terminal_color= [fg.black+bg.black,fg.white+bg.red,fg.white+bg.blue,fg.white+bg.green,
-					fg.white+bg.magenta,fg.white+bg.cyan,fg.white+bg.yellow,fg.black+bg.white,fg.white+bg.black]
+	terminal_color= [ fg.black+bg.black,fg.white+bg.red,fg.white+bg.blue,fg.white+bg.green,
+					fg.white+bg.magenta,fg.white+bg.cyan,fg.black+bg.yellow,fg.black+bg.white,"r"]
 	def update(self,date_src):
 		self.date= date_src.date
 		if(hasattr(date_src,'el')):
@@ -43,9 +43,8 @@ class MemoryDrawing:
 		if(color_id==None):
 			color_id=self.default_color_index
 			self.default_color_index=self.default_color_index+1
-			print(color_id,self.basic_colors[color_id])
+			print(color_id,self.basic_colors[color_id] ,"=>",entry)
 			print(len(self.color_dict.keys()))
-			print(entry)
 		self.color_dict[~entry]=color_id
 	def draw_block_xy(self,x,y,cid):
 		self.mat[x,y]=cid
@@ -61,7 +60,8 @@ class MemoryDrawing:
 		if(~entry not in self.color_dict.keys()):
 			self.add_entry_type(~entry)
 		self.draw_block(entry.phys_pref*(entry.size+1),self.color_dict[~entry])
-	
+	def get_term_color(self,col_id):
+		return self.terminal_color[col_id]
 	def draw_to_term(self):
 		print(self.mat)
 	def draw_image(self,video_dir=None):
@@ -171,49 +171,64 @@ class CacheDrawing(MemoryDrawing):
 		#self.terminal_draw("saved:"+dir+"/"+str(self.sec_frame_count)+".png",2)
 		self.terminal_draw("",2)
 
-	def terminal_draw(self,msg,line_per_set=1):
+	def clear_recent_access(self):
+		self.mat=abs(self.mat)
+	#return out_val,out_sym
+	def td_cache_sym(self,new,old,i,j):
+		sym=""
+		sign_new=new<0
+		mag_new=abs(new)
+		if old!=0:#override
+			sign_old=old<0
+			mag_old=abs(old)
+			mag_out=max(mag_old,mag_new)
+			sign_out=sign_old or sign_new
+			sym=("%"if sign_out else "/")
+		else:
+			mag_out=mag_new
+			sign_out=sign_new
+			sym=("°"if sign_out else "·")
+		out_sym=(((fg.white if mag_out==0 else "") +hex(j)[-1]) if i==0 else sym)
+		return mag_out*(-1 if sign_out else 1),out_sym
+	def terminal_draw(self,msg,line_per_set=1,block_per_char=8):
 		w,h=shutil.get_terminal_size((1024, 64))
 		if hasattr(self,"last_term_time"):
 			if(self.last_term_time>time.clock_gettime(0)-6):
 				print("\033[%d;%dH" % ((16*line_per_set)+5, 0),end="")
-				print(fg.white+bg.black,msg)
-				return
-		os.system('cls||clear')
+				#print(fg.white+bg.black,msg)
+				return False
+		os.system('clear')
+		print("\033[0;0H",end='')
 		if hasattr(self,"last_term_time"):
-			print(self.last_term_time,time.clock_gettime(0),end='')
-		
-		print(w,h,self.mat.shape,len(self.mat.T[0])/((line_per_set)*(w)-1),end='')
-		j=0
+			print(self.last_term_time,time.clock_gettime(0),end=' ')
+		if hasattr(self,"date"):	
+			print ("date:",self.date,end=' ')
+		print(w,h,self.mat.shape,end='')
+		j=0#counter for set in cache (way number)
 		buff="->\n"
 		for s in self.mat.T:
-			i=0
-			it=0
-			ids=np.floor(np.linspace(0,(line_per_set)*(w)-1,len(s)))
-			c=0
-			for id in range(len(s)):
-				e=s[id]
-				override=False
-				if c!=0:
-					override=True
-				c=(-abs(c) if c<0 or e<0 else c) if abs(c)>abs(e) else (-abs(e) if c<0 or e<0 else e) 
-				v= fg.white+hex(j)[-1] if i==0 else (("%"if c<0 else "/") if override else("|"if c<0 else "·")) 
-				if(ids[id]>i):
+			i=0#counter for the block in set
+			while i<len(s):
+				c=0
+				sym=" "
+				for k in range(block_per_char):
+					e=s[i]
+					c,sym=self.td_cache_sym(c,e,i//block_per_char,j)
 					i+=1
-					buff+=self.terminal_color[abs(c)] + v
-					c=0
-					if i%w==0:
-						buff+="\n"
-			buff+=self.terminal_color[abs(c)] + v
+				buff+=self.get_term_color(abs(c)) + sym
+				if i%((w*block_per_char)//line_per_set)==0:
+					buff+="\n"
 			j+=1
-			buff+=fg.white+bg.black+"\n"
+			buff+="\n"
 			if(j==h-2):
 				break
 		print(buff,end="=================================================\n")
 		for k in self.color_dict.keys():
-			print(self.terminal_color[self.color_dict[k]]+str(k)+fg.white+bg.black+"  ",sep="",end="")
+			print(self.get_term_color(self.color_dict[k])+str(k)+fg.white+bg.black+"  ",sep="",end="")
 		print("\n")
 		print(fg.white+bg.black,msg)
 		self.last_term_time=time.clock_gettime(0)
+		return True
 tlb_set=set()
 cache_set=[[None]*16]*1024
 a=0
@@ -229,11 +244,11 @@ def handle_tlb_entry(cd,entry):
 				for c in cache_set[sets]:
 					if(c and c.hit(pa)):
 						cd.draw_cache(c,True)
-def handle_cache_entry(cd,entry):
+def handle_cache_entry(cd,entry,force_update=False):
 	entry.capture_tlbs(tlb_set)
 	new_in_cs=not bool(cache_set[entry.sets][entry.way]) or not bool(cache_set[entry.sets][entry.way].tlb)
 	cache_set[entry.sets][entry.way]=entry
-	cd.draw_cache(entry,new_in_cs)
+	cd.draw_cache(entry,new_in_cs or force_update)
 def draw_step(cd,entry,date_diff=100000):
 	global last_date
 	if not 'last_date' in locals():

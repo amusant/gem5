@@ -33,14 +33,14 @@ all: binaries/bl1.bin binaries/fip.bin binaries/u-boot.bin disks/rootfs.ext2 sem
 linux:
 	git clone https://github.com/linaro-swg/linux.git -b optee-3.12.0
 linux-defconfig: linux
-	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux defconfig
+	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux defconfig
 linux-config: linux
-	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux menuconfig KCONFIG_CONFIG=$(realpath linux.config)
+	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux menuconfig KCONFIG_CONFIG=$(realpath linux.config)
 linux-clean: linux
-	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux distclean	
+	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux distclean	
 linux-build: semihosting/Image
 semihosting/Image:
-	make ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux -j $(JOB_COUNT) KCONFIG_CONFIG=$(realpath linux.config)
+	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux -j $(JOB_COUNT) KCONFIG_CONFIG=$(realpath linux.config)
 	mkdir -p semihosting
 	cp linux/arch/arm64/boot/Image ./semihosting
 #semihosting/Image: out-br/images/Image
@@ -64,20 +64,16 @@ semihosting/Image:
 
 u-boot:
 	git clone https://github.com/u-boot/u-boot.git -b v2020.07-rc3
-	cp u-boot.config u-boot/.config
 u-boot_defconfig: u-boot
-	make CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot vexpress_aemv8a_semi_config
+	$(MAKE) CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot vexpress_aemv8a_semi_config
 u-boot_config: u-boot
-	make CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot menuconfig KCONFIG_CONFIG=$(realpath u-boot.config)
-	cp u-boot.config u-boot/.config
+	$(MAKE) CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot menuconfig KCONFIG_CONFIG=$(realpath u-boot.config)
 u-boot_clean: u-boot
-	make CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot clean
+	$(MAKE) CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot clean
 u-boot_build: u-boot_clean
-	cp u-boot.config u-boot/.config
-	make CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot DEBUG=1 -j $(JOB_COUNT)	
+	$(MAKE) CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot DEBUG=1 -j $(JOB_COUNT)	
 binaries/u-boot.bin: u-boot u-boot.config
-	cp u-boot.config u-boot/.config
-	make CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot DEBUG=1 -j $(JOB_COUNT)
+	$(MAKE) CROSS_COMPILE=$(CROSS_COMPILE) -C u-boot DEBUG=1 -j $(JOB_COUNT) KCONFIG_CONFIG=$(realpath u-boot.config)
 	mkdir -p binaries
 	mv u-boot/u-boot.bin ./binaries
 #****************************************************************
@@ -109,7 +105,7 @@ binaries/bl1.bin binaries/fip.bin: trusted-firmware-a binaries/u-boot.bin binari
 	mv trusted-firmware-a/build/fvp/debug/fip.bin ./binaries	
 #	 EL3_EXCEPTION_HANDLING=1  RESET_TO_BL31=1 SDEI_SUPPORT=1 EL3_EXCEPTION_HANDLING=1 \ 
 trusted-firmware-a_clean:
-	make -C trusted-firmware-a realclean PLAT=fvp
+	$(MAKE) -C trusted-firmware-a realclean PLAT=fvp
 #****************************************************************
 #build-root
 #****************************************************************
@@ -167,7 +163,7 @@ BR2_PACKAGE_OPTEE_TEST_EXT_WITH_CXX_TESTS:=y
 BR2_TARGET_ROOTFS_EXT2_SIZE="240M"
 
 m5: out-br 
-	$(SCONS) -C $(GEM5_PATH)/util/m5 build/arm64/out/m5 
+	$(SCONS) -C $(GEM5_PATH)/util/m5 build/arm64/out/m5 arm64.CROSS_COMPILE=$(CROSS_COMPILE_64)
 	mkdir -p out-br/target/usr/bin
 	cp -rf $(GEM5_PATH)/util/m5/build/arm64/out/m5 out-br/target/usr/bin
 	mkdir -p out-br/target/etc/init.d/
@@ -175,10 +171,11 @@ m5: out-br
 
 buildroot:
 	git clone https://github.com/buildroot/buildroot.git -b 2020.08
-	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C buildroot/ arm_foundationv8_defconfig
+	$(MAKE) ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C buildroot/ arm_foundationv8_defconfig
 
 
 out-br out-br/.config: optee_test optee_client optee_benchmark buildroot out-br.config makefile linux
+	
 	@mkdir -p out-br/target
 	@rm -f out-br/build/optee_*/.stamp_*
 	@rm -f out-br/extra.conf
@@ -192,14 +189,15 @@ out-br out-br/.config: optee_test optee_client optee_benchmark buildroot out-br.
 		--br-defconfig out-br/extra.conf \
 		--make-cmd $(MAKE))
 	@mkdir -p out-br/build
+	@rm -rf out-br/build/linux-optee-3.12.0/linux
 	ln -s ../../linux out-br/build/linux-optee-3.12.0
 buildroot_out-br_config: out-br
-	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C out-br/ menuconfig 
+	$(MAKE) ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C out-br/ menuconfig 
 buildroot_config out-br.config:	
-	make ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C buildroot menuconfig BR2_CONFIG=$(realpath out-br.config)
+	$(MAKE) ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE) -C buildroot menuconfig BR2_CONFIG=$(realpath out-br.config)
 buildroot_build: disks/rootfs.ext2
 out-br/images/rootfs.ext2 out-br/images/Image: out-br m5
-	$(MAKE) -C out-br  ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE)
+	LD_LIBRARY= $(MAKE) -C out-br  ARCH=aarch64 BR2_JLEVEL=$(JOB_COUNT) CROSS_COMPILE=$(CROSS_COMPILE)
 
 buildroot_clean:
 	rm -rf out-br
@@ -222,8 +220,8 @@ optee_benchmark:
 optee_test:
 	git clone https://github.com/OP-TEE/optee_test -b 3.12.0
 optee_os/out/arm/export-ta_arm64 optee_os/out/arm/export-ta_arm32  binaries/tee.bin: optee_os
-	make -C optee_os clean
-	make -C optee_os \
+	$(MAKE) -C optee_os clean
+	$(MAKE) -C optee_os \
     CFG_ARM64_core=y \
     CFG_TEE_BENCHMARK=y \
     CFG_TEE_CORE_LOG_LEVEL=4 \
@@ -246,8 +244,8 @@ optee_client/out/export: optee_client
 	mkdir -p optee_client/build
 	mkdir -p optee_client/install
 	cmake -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc -DCMAKE_INSTALL_PREFIX=optee_client/install/ -Hoptee_client -Boptee_client/build
-	make -C optee_client CROSS_COMPILE=aarch64-linux-gnu-
-	make -C optee_client CROSS_COMPILE=aarch64-linux-gnu- install
+	$(MAKE) -C optee_client CROSS_COMPILE=aarch64-linux-gnu-
+	$(MAKE) -C optee_client CROSS_COMPILE=aarch64-linux-gnu- install
 #sudo apt-get install android-tools-adb android-tools-fastboot autoconf \
 #        automake bc bison build-essential ccache cscope curl device-tree-compiler \
 #        expect flex ftp-upload gdisk  libattr1-dev libcap-dev \
@@ -282,11 +280,11 @@ clean_build:
 	$(RM) -rf out-br
 clean_all:clean_build clean_sources
 clean:clean_build 
-	make -C linux clean
-	make -C buildroot clean
-	make -C trusted-firmware-a clean
-	make -C u-boot clean
-	make -C optee_client clean
-	make -C optee_os clean
-	make -C optee_test clean
-	make -C optee_benchmark clean
+	$(MAKE) -C linux clean
+	$(MAKE) -C buildroot clean
+	$(MAKE) -C trusted-firmware-a clean
+	$(MAKE) -C u-boot clean
+	$(MAKE) -C optee_client clean
+	$(MAKE) -C optee_os clean
+	$(MAKE) -C optee_test clean
+	$(MAKE) -C optee_benchmark clean

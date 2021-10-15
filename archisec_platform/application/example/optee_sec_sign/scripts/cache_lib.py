@@ -96,14 +96,13 @@ class TlbEntry(Datable):
 		def __init__(self,ap,xn,pxn,secure):
 			self.ap = ap
 			self.unpriv=ap%2
-			self.xn = xn
-			self.secure = secure
-			self.pxn = pxn
+			self.xn = xn!=0 if type(xn)==int else xn
+			self.secure = secure!=0 if type(secure)==int else secure
+			self.pxn = pxn!=0 if type(pxn)==int else pxn
 		def __invert__(self): 
 			return TlbEntry.TlbModel(self.ap,self.xn,self.pxn,self.secure)
 		def __eq__(self,other):
-			return (self.secure == other.secure) and (not self.secure
-			 or (self.unpriv == other.unpriv and self.xn_sel() == other.xn_sel() ) )
+			return str(self)==str(other)
 			#return (self.unpriv == other.unpriv and self.xn_sel() == other.xn_sel() 
 			#and self.secure == other.secure)
 		def xn_sel(self):
@@ -113,7 +112,7 @@ class TlbEntry(Datable):
 				return self.pxn
 		def __str__(self):
 			#return ("el0" if self.unpriv else "el1/2/3")+" "+(f"xn:{int(self.xn)}" if self.unpriv else f"pxn:{int(self.pxn)}") +f" s:{int(self.secure)}"
-			return ("el0s" if self.unpriv else "el1/2/3s")+" "+(f"xn:{int(self.xn)}" if self.unpriv else f"pxn:{int(self.pxn)}") if self.secure else "unsecure"
+			return ("el0s" if self.unpriv else "el1/2/3s")+" "+(f"xn:{int(self.xn)}" if self.unpriv else f"pxn:{int(self.pxn)}") if self.secure else ("el0" if self.unpriv else "el1/2/3")
 		def __repr__(self):
 			return str(self)
 		def __hash__(self):
@@ -144,7 +143,7 @@ class CacheEntry(Datable):
 			self.sets_count=1024
 			self.valid=g[3]=='1' and "CleanEvict" not in g[1]
 			self.sets=int(g[4],16)
-			self.way=int(g[5],16)-1
+			self.way=int(g[5],16)
 			self.addr=(self.tag<<16)+(self.sets<<6)
 			self.tlb=None
 		else:	
