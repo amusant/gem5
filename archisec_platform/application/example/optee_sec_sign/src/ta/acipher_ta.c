@@ -8,8 +8,8 @@
 #include <tee_internal_api.h>
 
 #include <acipher_ta.h>
-#include <gem5/m5ops.h>
-
+#include "m5_tools.h"
+#include <mbedtls/pk.h>
 struct acipher {
 	TEE_ObjectHandle key;
 };
@@ -51,6 +51,65 @@ static TEE_Result cmd_gen_key(struct acipher *state, uint32_t pt,
 	return TEE_SUCCESS;
 	
 }
+static TEE_Result cmd_load_key(struct acipher *state, uint32_t pt,
+			      TEE_Param params[TEE_NUM_PARAMS])
+{
+
+	TEE_Result res;
+	uint32_t key_size;
+	TEE_ObjectHandle key;
+	const uint32_t key_type = TEE_TYPE_RSA_KEYPAIR;
+	const uint32_t exp_pt = TEE_PARAM_TYPES(TEE_PARAM_TYPE_MEMREF_INPUT,
+						TEE_PARAM_TYPE_MEMREF_INPUT,
+						TEE_PARAM_TYPE_MEMREF_INPUT,
+						TEE_PARAM_TYPE_NONE);
+
+	if (pt != exp_pt)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	
+
+	res = TEE_AllocateTransientObject(key_type, key_size, &key);
+	if (res) {
+		EMSG("TEE_AllocateTransientObject(%#" PRIx32 ", %" PRId32 "): %#" PRIx32, key_type, key_size, res);
+		return res;
+	}
+	char* pub_buf=params[0].memref.buffer;
+	size_t pub_size=params[0].memref.size;
+	char* priv_buf=params[1].memref.buffer;
+	size_t priv_size=params[1].memref.size;
+	
+	mbedtls_pk_context pk;
+	mbedtls_pk_init(&pk);
+	mbedtls_pk_setup(&pk, mbedtls_pk_info_from_type(MBEDTLS_PK_RSA));
+	mbedtls_rsa_context *pk_pair = mbedtls_pk_rsa(pk);
+
+	mbedtls_pk_parse_key(&pk,(uint8_t*)priv_buf,priv_size,NULL,NULL);
+	mbedtls_pk_parse_public_key(&pk,(uint8_t*)pub_buf,pub_size);
+	TEE_Attribute  rsa_pair_attr[3];
+	TEE_Attribute* modulus=&rsa_pair_attr[0];
+	TEE_Attribute* pub=&rsa_pair_attr[1];
+	TEE_Attribute* priv=&rsa_pair_attr[2];
+	TEE_InitRefAttribute(modulus,TEE_ATTR_RSA_MODULUS,&pk_pair->N,mbedtls_mpi_size(&pk_pair->N));
+	TEE_InitRefAttribute(pub,TEE_ATTR_RSA_PUBLIC_EXPONENT ,&pk_pair->E,mbedtls_mpi_size(&pk_pair->E));
+	TEE_InitRefAttribute(priv,TEE_ATTR_RSA_PRIVATE_EXPONENT ,&pk_pair->D,mbedtls_mpi_size(&pk_pair->D));
+	//populate modulus
+	
+
+	res = TEE_PopulateTransientObject(key, rsa_pair_attr,3);
+	if (res) {
+		EMSG("TEE_PopulateTransientObject(): %#", res);
+		TEE_FreeTransientObject(key);
+		return res;
+	}
+
+	TEE_FreeTransientObject(state->key);
+	state->key = key;
+	return TEE_SUCCESS;
+	
+}
+
+
 
 static TEE_Result cmd_enc(struct acipher *state, uint32_t pt,
 			  TEE_Param params[TEE_NUM_PARAMS])
@@ -110,11 +169,11 @@ static TEE_Result cmd_enc(struct acipher *state, uint32_t pt,
 		EMSG("TEE_SetOperationKey: %#" PRIx32, res);
 		goto out;
 	}
-	m5_fail(0, 3);//ROI IN
+	m5_roi();//ROI IN
 	res = TEE_AsymmetricSignDigest(op, NULL, 0, hash, hash_len, outbuf,
 				    &outbuf_len);
 		EMSG("TEE_AsymmetricSignDigest finished");
-	m5_fail(0, 3);//ROI OUT
+	m5_roi();//ROI OUT
 	if (res) {
 		EMSG("TEE_AsymmetricSignDigest(%" PRId32 ", %" PRId32 "): %#" PRIx32, hash_len, params[1].memref.size, res);
 	}
@@ -175,6 +234,8 @@ TEE_Result TA_InvokeCommandEntryPoint(void *session, uint32_t cmd,
 		return cmd_gen_key(session, param_types, params);
 	case TA_ACIPHER_CMD_ENCRYPT:
 		return cmd_enc(session, param_types, params);
+	case TA_ACIPHER_CMD_LOAD_KEY:
+	return cmd_load_key(session, param_types, params);
 	default:
 		EMSG("Command ID %#" PRIx32 " is not supported", cmd);
 		return TEE_ERROR_NOT_SUPPORTED;

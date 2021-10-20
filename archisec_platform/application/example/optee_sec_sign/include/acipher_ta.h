@@ -16,10 +16,19 @@
  */
 #define TA_ACIPHER_CMD_GEN_KEY		0
 
+
 /*
  * in	params[1].memref  input
  * out	params[2].memref  output
  */
 #define TA_ACIPHER_CMD_ENCRYPT		1
+
+/*
+  
+  * in	params[0].memref  pub
+  * in	params[1].memref  priv
+  * in	params[2].memref  modulus
+ */
+#define TA_ACIPHER_CMD_LOAD_KEY		2
 
 #endif /* __ACIPHER_TA_H */

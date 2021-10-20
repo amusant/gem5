@@ -2,14 +2,16 @@
 /*
  * Copyright (c) 2018, Linaro Limited
  */
-
+#define _POSIX_SOURCE
 #include <err.h>
 #include <inttypes.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/types.h>
+#include <sys/stat.h>
 #include <string.h>
-#include <gem5/m5ops.h>
+#include "m5_tools.h"
 
 /* OP-TEE TEE client API (built by optee_client) */
 #include <tee_client_api.h>
@@ -20,10 +22,9 @@
 static void usage(int argc, char *argv[])
 {
 	const char *pname = "acipher";
-
+	
 	if (argc)
 		pname = argv[0];
-
 	fprintf(stderr, "usage: %s <key_size> <string to encrypt>\n", pname);
 	exit(1);
 }
@@ -59,7 +60,60 @@ static void teec_err(TEEC_Result res, uint32_t eo, const char *str)
 {
 	errx(1, "%s: %#" PRIx32 " (error origin %#" PRIx32 ")", str, res, eo);
 }
-
+char* load_file_tobuff(const char* filename,size_t* size_ptr){
+	FILE* fd=fopen(filename, "rb");
+	if(fd==NULL)return NULL;
+	struct stat stat;
+	fstat(fileno(fd), &stat);
+	size_t size=stat.st_size;
+	char* source=malloc(size);
+	char symbol;
+	while((symbol = getc(fd)) != EOF)
+    {
+        strcat(source, &symbol);
+    }
+	fclose(fd);
+	if(size_ptr!=NULL)
+		*size_ptr=size;
+	return source;
+}
+TEEC_Result gen_keys(TEEC_Session* sess,size_t key_size){
+	TEEC_Operation op;
+	TEEC_Result res;
+	uint32_t eo;
+	memset(&op, 0, sizeof(op));
+	op.paramTypes = TEEC_PARAM_TYPES(TEEC_VALUE_INPUT, TEEC_NONE,
+					 TEEC_NONE, TEEC_NONE);
+	op.params[0].value.a = key_size;
+	res = TEEC_InvokeCommand(sess, TA_ACIPHER_CMD_GEN_KEY, &op, &eo);
+	if (res)
+		teec_err(res, eo, "TEEC_InvokeCommand(TA_ACIPHER_CMD_GEN_KEY)");
+	return res;		
+}
+TEEC_Result open_keys(TEEC_Session* sess){
+	TEEC_Operation op;
+	TEEC_Result res;
+	uint32_t eo;
+	memset(&op, 0, sizeof(op));
+	size_t pub_size,priv_size;
+	printf("Loading Keys from public.pem and private.pem\n");
+	char* public_key=load_file_tobuff("public.pem",&pub_size);
+    char* private_key=load_file_tobuff("private.pem",&priv_size);
+	char* modulus=NULL;
+	
+	op.paramTypes = TEEC_PARAM_TYPES(TEEC_MEMREF_TEMP_INPUT,TEEC_MEMREF_TEMP_INPUT,
+					 TEEC_MEMREF_TEMP_INPUT, TEEC_NONE);
+	op.params[0].tmpref.buffer=public_key;
+	op.params[0].tmpref.size=pub_size;
+	op.params[1].tmpref.buffer=private_key;
+	op.params[1].tmpref.size=priv_size;
+	op.params[2].tmpref.buffer=modulus;
+	op.params[2].tmpref.size=0;
+	res = TEEC_InvokeCommand(sess, TA_ACIPHER_CMD_LOAD_KEY, &op, &eo);
+	if (res)
+		teec_err(res, eo, "TEEC_InvokeCommand(TA_ACIPHER_CMD_LOAD_KEY)");	
+	return res;			 
+}
 int main(int argc, char *argv[])
 {
 	TEEC_Result res;
@@ -72,7 +126,7 @@ int main(int argc, char *argv[])
 	size_t inbuf_len;
 	size_t n;
 	const TEEC_UUID uuid = TA_ACIPHER_UUID;
-
+	
 	get_args(argc, argv, &key_size, &inbuf, &inbuf_len);
 	res = TEEC_InitializeContext(NULL, &ctx);
 	if (res)
@@ -83,15 +137,8 @@ int main(int argc, char *argv[])
 	if (res)
 		teec_err(res, eo, "TEEC_OpenSession(TEEC_LOGIN_PUBLIC)");
 
-	memset(&op, 0, sizeof(op));
-	op.paramTypes = TEEC_PARAM_TYPES(TEEC_VALUE_INPUT, TEEC_NONE,
-					 TEEC_NONE, TEEC_NONE);
-	op.params[0].value.a = key_size;
-
-	res = TEEC_InvokeCommand(&sess, TA_ACIPHER_CMD_GEN_KEY, &op, &eo);
-	if (res)
-		teec_err(res, eo, "TEEC_InvokeCommand(TA_ACIPHER_CMD_GEN_KEY)");
-
+	open_keys(&sess);
+	
 	memset(&op, 0, sizeof(op));
 	op.paramTypes = TEEC_PARAM_TYPES(TEEC_MEMREF_TEMP_INPUT,
 					 TEEC_MEMREF_TEMP_OUTPUT,

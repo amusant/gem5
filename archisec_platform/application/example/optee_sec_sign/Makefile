@@ -83,7 +83,7 @@ ORIGINAL_TEMPLATE_DIR=../../template/linux_optee_on_aarch64/
 #****************************************************************
 #LIBS & DISKS
 #****************************************************************
-HOST_LIBS = teec m5 #handle Manually
+HOST_LIBS = teec m5#handle Manually 
 ATTACK_LIBS = m m5#handle Manually
 H_ARCHI_LIBS =  #(lib from ../../lib) : automatically built HOST
 A_ARCHI_LIBS =  #(lib from ../../lib) : automatically built ATTACK
@@ -101,18 +101,19 @@ TARGET_DISK_SIZE=32M
 #User configuration 
 #*********************************************************************
 CPU_COUNT?=1
+CPU_TYPE=atomic
 #*****************************************************
 #GEM5
 #*****************************************************
 CONFIG_FILE=optee_bm.py
-GEM5_OPTIONS= -v
+GEM5_OPTIONS= -v --outdir=m5out/$(CPU_TYPE)/
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
 GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake
 GEM5_ROI_FLAGS= --debug-flags=Fault,IsaFake
 ROI_DEBUG_FLAGS= IsaFake,Faults,TLB,Cache
 
-CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu hpi
+CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu $(CPU_TYPE)
 CONFIG_MEM_OPTIONS= --mem-type DDR3_1600_8x8  --mem-size 2GB 
 
 CONFIG_OPTIONS= --machine-type=VExpress_GEM5_Foundation \
@@ -122,18 +123,18 @@ CONFIG_OPTIONS= --machine-type=VExpress_GEM5_Foundation \
 				--disk-image=$(ROOT_DISK) --secondary-disk=$(TARGET_DISK)
 
 CONFIG_OPTIONS_GDB= --param 'system.workload.wait_for_remote_gdb = True' 
-ifeq (,$(wildcard m5out/cpt.*))
+ifeq (,$(wildcard m5out/$(CPU_TYPE)/cpt.*))
 	CONFIG_RESTORE_CHECKPOINT=
 else
-	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/cpt.*) --roi-with-cp --roi-stdout=roi.log
+	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/$(CPU_TYPE)/cpt.*) --roi-with-cp --roi-stdout=roi.log
 endif
-ROI_LOG=res/roi2.log
+ROI_LOG=res/roi.log
 CONFIG_ROI=--roi-stdout=$(ROI_LOG)  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
 CONFIG_ROI_CHECKPOINT= --roi-with-cp --start-in-roi --roi-stdout=$(ROI_LOG) --roi-debug-flags=$(ROI_DEBUG_FLAGS)
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
 CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT) $(CONFIG_ROI)
 CONFIG_FILE_PATH=$(CONFIG_FILE)
-CHECKPOINT_DIR=$(wildcard m5out/cpt.*)
+CHECKPOINT_DIR=$(wildcard m5out/$(CPU_TYPE)/cpt.*) 
 #***************************************************************************
 #GDB
 #***************************************************************************

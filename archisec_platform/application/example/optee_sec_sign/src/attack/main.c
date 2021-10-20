@@ -2,7 +2,7 @@
 #include <unistd.h>
 #include "timing.h"
 #include "pp.h"
-#include "roi.h"
+#include "m5_tools.h"
 
 int main() {
     long long unsigned start,end;
@@ -10,12 +10,11 @@ int main() {
    // printf() displays the string inside quotation
    printf("hello i'm an attack\n");
    PpCacheInfo_t ci=PpCacheInfo_ARMinit(PP_1MB,16);
-   PpTask_t* ta=PpTask_init(&ci,0x6000500,PP_VICTIM_PHYS);
+   PpTask_t* ta=PpTask_init(&ci,0x6062478,PP_VICTIM_PHYS);
    PpTask_dbg(ta);
    PpTask_prime_victim(ta);
-   m5_roi();
-   PpTask_probe_victim(ta);
-   m5_roi();
+   while(1)
+        PpTask_probe_victim(ta);
    while(1){
        start= arm_v8_get_timing();
         sleep(1);

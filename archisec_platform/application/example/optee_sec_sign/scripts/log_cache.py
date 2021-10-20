@@ -29,11 +29,11 @@ def from_csv_line(line):
 	return obj
 cd=CacheDrawing(64,1024,16)
 cd.add_entry_type(~TlbEntry.TlbModel(2,1,1,0))
-cd.add_entry_type(~TlbEntry.TlbModel(3,0,0,0))
 cd.add_entry_type(~TlbEntry.TlbModel(2,1,1,1))
 cd.add_entry_type(~TlbEntry.TlbModel(3,1,1,1))
 cd.add_entry_type(~TlbEntry.TlbModel(2,0,0,1))
 cd.add_entry_type(~TlbEntry.TlbModel(3,0,0,1))
+cd.add_entry_type(~TlbEntry.TlbModel(3,0,0,0))
 cd.terminal_draw("",1)
 with open("res/roi.csv" ,"w+" ) as f:
 	p= open("res/roi.log","r")

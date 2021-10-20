@@ -50,10 +50,13 @@ PpResult_t PpTask_allocate_prime(PpTask_t* pp_ta){
     //considering bigest boundaries alignment
     size_to_allocate+=bound_size;
     pp_ta->prime_alloc=calloc(size_to_allocate,1);
-    printf("alloc_end=%lx\n",pp_ta->prime_alloc+bound_size);
+    printf("alloc_end=%lx\n",pp_ta->prime_alloc+size_to_allocate);
+    
     //realign
     pp_ta->prime_set=(char*)(((size_t)pp_ta->prime_alloc+(bound_size))&~bound_mask);
     printf("set_end=%lx\n",pp_ta->prime_set+pp_ta->prime_size);
+    for(size_t* a=pp_ta->prime_set;a!=pp_ta->prime_set+pp_ta->prime_size;a+=sizeof(size_t))
+        *a=0xdeadbeef;
     pp_ta->prime_res_len=pp_ta->prime_size/line_size;
     pp_ta->prime_res=malloc(sizeof(PpTime_t)*pp_ta->prime_res_len);
     return PP_RESULT_OK;
@@ -78,60 +81,44 @@ PpTask_t* PpTask_init(PpCacheInfo_t* pp_ci,size_t victim_addr,PpVictimState_t  v
     PpTask_allocate_prime(pp_ta);
     return pp_ta;
 }
+void PpTask_comp_stepindex(PpTask_t* pp_ta,size_t* step_ptr,size_t* index_ptr){
+    size_t index_mask=index_mask=PpCacheInfo_index_mask(&(pp_ta->info));
+    size_t index_unknown=PpBsize_to_size(
+            pp_ta->info.line_bsize+pp_ta->info.index_bsize- pp_ta->info.pageoffset_bsize
+            );
+    switch(pp_ta->vic_state){
+        case PP_VICTIM_TR_UKN:
+        case PP_VICTIM_VIRT:
+        case PP_VICTIM_TR_FAIL:
+            *step_ptr=(index_mask+1)/index_unknown;
+            *index_ptr=(pp_ta->victim>>pp_ta->info.line_bsize)&(*step_ptr-1);
+        break;
+        case PP_VICTIM_PHYS:
+        case PP_VICTIM_TR_SUCC:
+            *step_ptr=index_mask+1;
+            *index_ptr=(pp_ta->victim>>pp_ta->info.line_bsize)&index_mask;
+        break;
+        default:
+        case  PP_VICTIM_NONE:
+        *step_ptr=1;
+        *index_ptr=0;
+        break;
+    }
+}
+
 PpResult_t PpTask_prime_all(PpTask_t* pp_ta){
     return  PpTask_prime(pp_ta,0,1);
 }
 
 PpResult_t PpTask_probe_victim(PpTask_t* pp_ta){
-    size_t index_mask=index_mask=PpCacheInfo_index_mask(&(pp_ta->info));
-    size_t index_unknown=PpBsize_to_size(
-            pp_ta->info.line_bsize+pp_ta->info.index_bsize- pp_ta->info.pageoffset_bsize
-            );
     size_t step,index;
-    switch(pp_ta->vic_state){
-        case PP_VICTIM_TR_UKN:
-        case PP_VICTIM_VIRT:
-        case PP_VICTIM_TR_FAIL:
-            step=(index_mask+1)/index_unknown;
-            index=pp_ta->victim&(step-1);
-        break;
-        case PP_VICTIM_PHYS:
-        case PP_VICTIM_TR_SUCC:
-            step=index_mask+1;
-            index=(pp_ta->victim>>pp_ta->info.line_bsize)&index_mask;
-        break;
-        default:
-        case  PP_VICTIM_NONE:
-        step=1;
-        index=0;
-        break;
-    }
+    PpTask_comp_stepindex(pp_ta,&step,&index);
     return PpTask_probe(pp_ta,index,step);
 }
 PpResult_t PpTask_prime_victim(PpTask_t* pp_ta){
-    size_t index_mask=index_mask=PpCacheInfo_index_mask(&(pp_ta->info));
-    size_t index_unknown=PpBsize_to_size(
-            pp_ta->info.line_bsize+pp_ta->info.index_bsize- pp_ta->info.pageoffset_bsize
-            );
     size_t step,index;
-    switch(pp_ta->vic_state){
-        case PP_VICTIM_TR_UKN:
-        case PP_VICTIM_VIRT:
-        case PP_VICTIM_TR_FAIL:
-            step=(index_mask+1)/index_unknown;
-            index=pp_ta->victim&(step-1);
-        break;
-        case PP_VICTIM_PHYS:
-        case PP_VICTIM_TR_SUCC:
-            step=index_mask+1;
-            index=(pp_ta->victim>>pp_ta->info.line_bsize)&index_mask;
-        break;
-        default:
-        case  PP_VICTIM_NONE:
-        step=1;
-        index=0;
-        break;
-    }
+    PpTask_comp_stepindex(pp_ta,&step,&index);
+    printf("index=%lx ,step=%lx\n",index,step);
     return PpTask_prime(pp_ta,index,step);
 }
 
@@ -173,7 +160,7 @@ PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,size_t step){//step
     for(int i=start_index;i<pp_ta->prime_res_len;i+=step){
         pp_ta->prime_res[i]=0;
         PpTask_access(addr);
-       // PpTask_addr_dbg(pp_ta,addr);
+        PpTask_addr_dbg(pp_ta,addr);
         addr+=real_step;
     }
     return PP_RESULT_OK;
