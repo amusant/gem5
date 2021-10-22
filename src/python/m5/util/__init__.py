@@ -44,7 +44,6 @@ import sys
 from . import convert
 
 from .attrdict import attrdict, multiattrdict, optiondict
-from .code_formatter import code_formatter
 from .multidict import multidict
 
 # panic() should be called when something happens that should never
@@ -155,15 +154,6 @@ def printList(items, indent=4):
         else:
             line += item
             print(line)
-
-def makeDir(path):
-    """Make a directory if it doesn't exist.  If the path does exist,
-    ensure that it is a directory"""
-    if os.path.exists(path):
-        if not os.path.isdir(path):
-            raise AttributeError("%s exists but is not directory" % path)
-    else:
-        os.mkdir(path)
 
 def isInteractive():
     """Check if the simulator is run interactively or in a batch environment"""

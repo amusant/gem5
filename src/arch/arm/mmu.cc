@@ -72,8 +72,8 @@ MMU::MMU(const ArmMMUParams &p)
     if (FullSystem) {
         ArmSystem *arm_sys = dynamic_cast<ArmSystem *>(p.sys);
         assert(arm_sys);
-        haveLPAE = arm_sys->haveLPAE();
-        haveVirtualization = arm_sys->haveVirtualization();
+        haveLPAE = arm_sys->has(ArmExtension::LPAE);
+        haveVirtualization = arm_sys->has(ArmExtension::VIRTUALIZATION);
         haveLargeAsid64 = arm_sys->haveLargeAsid64();
         physAddrRange = arm_sys->physAddrRange();
     } else {
@@ -149,9 +149,20 @@ MMU::translateFunctional(ThreadContext *tc, Addr va, Addr &pa)
 
     auto tlb = getTlb(BaseMMU::Read, state.directToStage2);
 
-    TlbEntry *e = tlb->lookup(
-        va, state.asid, state.vmid, state.isHyp, state.isSecure, true, false,
-        state.aarch64 ? state.aarch64EL : EL1, false, BaseMMU::Read);
+    TlbEntry::Lookup lookup_data;
+
+    lookup_data.va = va;
+    lookup_data.asn = state.asid;
+    lookup_data.ignoreAsn = false;
+    lookup_data.vmid = state.vmid;
+    lookup_data.hyp = state.isHyp;
+    lookup_data.secure = state.isSecure;
+    lookup_data.functional = true;
+    lookup_data.targetEL = state.aarch64 ? state.aarch64EL : EL1;
+    lookup_data.inHost = false;
+    lookup_data.mode = BaseMMU::Read;
+
+    TlbEntry *e = tlb->multiLookup(lookup_data);
 
     if (!e)
         return false;
@@ -160,7 +171,7 @@ MMU::translateFunctional(ThreadContext *tc, Addr va, Addr &pa)
 }
 
 void
-MMU::invalidateMiscReg(TLBType type)
+MMU::invalidateMiscReg()
 {
     s1State.miscRegValid = false;
 }
@@ -453,7 +464,6 @@ MMU::checkPermissions64(TlbEntry *te, const RequestPtr &req, Mode mode,
     // Cache clean operations require read permissions to the specified VA
     bool is_write = !req->isCacheClean() && mode == Write;
     bool is_atomic = req->isAtomic();
-    [[maybe_unused]] bool is_priv = state.isPriv && !(flags & UserMode);
 
     updateMiscReg(tc, state.curTranType, state.isStage2);
 
@@ -497,161 +507,27 @@ MMU::checkPermissions64(TlbEntry *te, const RequestPtr &req, Mode mode,
         }
     }
 
-    uint8_t ap  = 0x3 & (te->ap);  // 2-bit access protection field
     bool grant = false;
-
-    bool wxn = state.sctlr.wxn;
-    uint8_t xn =  te->xn;
-    uint8_t pxn = te->pxn;
-    bool r = (!is_write && !is_fetch);
-    bool w = is_write;
-    bool x = is_fetch;
-
-    if (ArmSystem::haveEL(tc, EL3) && state.isSecure &&
-        te->ns && state.scr.sif) {
-        xn = true;
-    }
-
     // grant_read is used for faults from an atomic instruction that
     // both reads and writes from a memory location. From a ISS point
     // of view they count as read if a read to that address would have
     // generated the fault; they count as writes otherwise
     bool grant_read = true;
-    DPRINTF(TLBVerbose, "Checking permissions: ap:%d, xn:%d, pxn:%d, r:%d, "
-                        "w:%d, x:%d, is_priv: %d, wxn: %d\n", ap, xn,
-                        pxn, r, w, x, is_priv, wxn);
 
     if (state.isStage2) {
-        assert(ArmSystem::haveVirtualization(tc) && state.aarch64EL != EL2);
-        // In stage 2 we use the hypervisor access permission bits.
-        // The following permissions are described in ARM DDI 0487A.f
-        // D4-1802
-        uint8_t hap = 0x3 & te->hap;
-        grant_read = hap & 0x1;
-        if (is_fetch) {
-            // sctlr.wxn overrides the xn bit
-            grant = !wxn && !xn;
-        } else if (is_atomic) {
-            grant = hap;
-        } else if (is_write) {
-            grant = hap & 0x2;
-        } else { // is_read
-            grant = grant_read;
-        }
+        std::tie(grant, grant_read) = s2PermBits64(te, req, mode, tc, state,
+            (!is_write && !is_fetch), is_write, is_fetch);
     } else {
-        switch (state.aarch64EL) {
-          case EL0:
-            {
-                grant_read = ap & 0x1;
-                uint8_t perm = (ap << 2)  | (xn << 1) | pxn;
-                switch (perm) {
-                  case 0:
-                  case 1:
-                  case 8:
-                  case 9:
-                    grant = x;
-                    break;
-                  case 4:
-                  case 5:
-                    grant = r || w || (x && !wxn);
-                    break;
-                  case 6:
-                  case 7:
-                    grant = r || w;
-                    break;
-                  case 12:
-                  case 13:
-                    grant = r || x;
-                    break;
-                  case 14:
-                  case 15:
-                    grant = r;
-                    break;
-                  default:
-                    grant = false;
-                }
-            }
-            break;
-          case EL1:
-            {
-                if (checkPAN(tc, ap, req, mode, is_priv, state)) {
-                    grant = false;
-                    grant_read = false;
-                    break;
-                }
-
-                uint8_t perm = (ap << 2)  | (xn << 1) | pxn;
-                switch (perm) {
-                  case 0:
-                  case 2:
-                    grant = r || w || (x && !wxn);
-                    break;
-                  case 1:
-                  case 3:
-                  case 4:
-                  case 5:
-                  case 6:
-                  case 7:
-                    // regions that are writeable at EL0 should not be
-                    // executable at EL1
-                    grant = r || w;
-                    break;
-                  case 8:
-                  case 10:
-                  case 12:
-                  case 14:
-                    grant = r || x;
-                    break;
-                  case 9:
-                  case 11:
-                  case 13:
-                  case 15:
-                    grant = r;
-                    break;
-                  default:
-                    grant = false;
-                }
-            }
-            break;
-          case EL2:
-            if (state.hcr.e2h && checkPAN(tc, ap, req, mode, is_priv, state)) {
-                grant = false;
-                grant_read = false;
-                break;
-            }
-            [[fallthrough]];
-          case EL3:
-            {
-                uint8_t perm = (ap & 0x2) | xn;
-                switch (perm) {
-                  case 0:
-                    grant = r || w || (x && !wxn);
-                    break;
-                  case 1:
-                    grant = r || w;
-                    break;
-                  case 2:
-                    grant = r || x;
-                    break;
-                  case 3:
-                    grant = r;
-                    break;
-                  default:
-                    grant = false;
-                }
-            }
-            break;
-        }
+        std::tie(grant, grant_read) = s1PermBits64(te, req, mode, tc, state,
+            (!is_write && !is_fetch), is_write, is_fetch);
     }
 
     if (!grant) {
         if (is_fetch) {
             stats.permsFaults++;
             DPRINTF(TLB, "TLB Fault: Prefetch abort on permission check. "
-                    "AP:%d priv:%d write:%d ns:%d sif:%d "
-                    "sctlr.afe: %d\n",
-                    ap, is_priv, is_write, te->ns,
-                    state.scr.sif, state.sctlr.afe);
+                    "ns:%d scr.sif:%d sctlr.afe: %d\n",
+                    te->ns, state.scr.sif, state.sctlr.afe);
             // Use PC value instead of vaddr because vaddr might be aligned to
             // cache line and should not be the address reported in FAR
             return std::make_shared<PrefetchAbort>(
@@ -660,8 +536,8 @@ MMU::checkPermissions64(TlbEntry *te, const RequestPtr &req, Mode mode,
                 state.isStage2, ArmFault::LpaeTran);
         } else {
             stats.permsFaults++;
-            DPRINTF(TLB, "TLB Fault: Data abort on permission check. AP:%d "
-                    "priv:%d write:%d\n", ap, is_priv, is_write);
+            DPRINTF(TLB, "TLB Fault: Data abort on permission check."
+                    "ns:%d", te->ns);
             return std::make_shared<DataAbort>(
                 vaddr_tainted, te->domain,
                 (is_atomic && !grant_read) ? false : is_write,
@@ -671,6 +547,193 @@ MMU::checkPermissions64(TlbEntry *te, const RequestPtr &req, Mode mode,
     }
 
     return NoFault;
+}
+
+std::pair<bool, bool>
+MMU::s2PermBits64(TlbEntry *te, const RequestPtr &req, Mode mode,
+                  ThreadContext *tc, CachedState &state, bool r, bool w, bool x)
+{
+    assert(ArmSystem::haveEL(tc, EL2) && state.aarch64EL != EL2);
+
+    // In stage 2 we use the hypervisor access permission bits.
+    // The following permissions are described in ARM DDI 0487A.f
+    // D4-1802
+    bool grant = false;
+    bool grant_read = te->hap & 0b01;
+    bool grant_write = te->hap & 0b10;
+
+    uint8_t xn =  te->xn;
+    uint8_t pxn = te->pxn;
+
+    if (ArmSystem::haveEL(tc, EL3) && state.isSecure &&
+        te->ns && state.scr.sif) {
+        xn = true;
+    }
+
+    DPRINTF(TLBVerbose,
+            "Checking S2 permissions: hap:%d, xn:%d, pxn:%d, r:%d, "
+            "w:%d, x:%d\n", te->hap, xn, pxn, r, w, x);
+
+    if (x) {
+        grant = grant_read && !xn;
+    } else if (req->isAtomic()) {
+        grant = grant_read || grant_write;
+    } else if (w) {
+        grant = grant_write;
+    } else if (r) {
+        grant = grant_read;
+    } else {
+        panic("Invalid Operation\n");
+    }
+
+    return std::make_pair(grant, grant_read);
+}
+
+std::pair<bool, bool>
+MMU::s1PermBits64(TlbEntry *te, const RequestPtr &req, Mode mode,
+                  ThreadContext *tc, CachedState &state, bool r, bool w, bool x)
+{
+    bool grant = false, grant_read = true;
+
+    const uint8_t ap  = te->ap & 0b11;  // 2-bit access protection field
+    const bool is_priv = state.isPriv && !(req->getFlags() & UserMode);
+
+    bool wxn = state.sctlr.wxn;
+    uint8_t xn =  te->xn;
+    uint8_t pxn = te->pxn;
+
+    if (ArmSystem::haveEL(tc, EL3) && state.isSecure &&
+        te->ns && state.scr.sif) {
+        xn = true;
+    }
+
+    DPRINTF(TLBVerbose, "Checking S1 permissions: ap:%d, xn:%d, pxn:%d, r:%d, "
+                        "w:%d, x:%d, is_priv: %d, wxn: %d\n", ap, xn,
+                        pxn, r, w, x, is_priv, wxn);
+
+    if (faultPAN(tc, ap, req, mode, is_priv, state)) {
+        return std::make_pair(false, false);
+    }
+
+    ExceptionLevel regime = !is_priv ? EL0 : state.aarch64EL;
+    switch (regime) {
+      case EL0:
+        {
+            grant_read = ap & 0x1;
+            uint8_t perm = (ap << 2)  | (xn << 1) | pxn;
+            switch (perm) {
+              case 0:
+              case 1:
+              case 8:
+              case 9:
+                grant = x;
+                break;
+              case 4:
+              case 5:
+                grant = r || w || (x && !wxn);
+                break;
+              case 6:
+              case 7:
+                grant = r || w;
+                break;
+              case 12:
+              case 13:
+                grant = r || x;
+                break;
+              case 14:
+              case 15:
+                grant = r;
+                break;
+              default:
+                grant = false;
+            }
+        }
+        break;
+      case EL1:
+        {
+            uint8_t perm = (ap << 2)  | (xn << 1) | pxn;
+            switch (perm) {
+              case 0:
+              case 2:
+                grant = r || w || (x && !wxn);
+                break;
+              case 1:
+              case 3:
+              case 4:
+              case 5:
+              case 6:
+              case 7:
+                // regions that are writeable at EL0 should not be
+                // executable at EL1
+                grant = r || w;
+                break;
+              case 8:
+              case 10:
+              case 12:
+              case 14:
+                grant = r || x;
+                break;
+              case 9:
+              case 11:
+              case 13:
+              case 15:
+                grant = r;
+                break;
+              default:
+                grant = false;
+            }
+        }
+        break;
+      case EL2:
+      case EL3:
+        {
+            uint8_t perm = (ap & 0x2) | xn;
+            switch (perm) {
+              case 0:
+                grant = r || w || (x && !wxn);
+                break;
+              case 1:
+                grant = r || w;
+                break;
+              case 2:
+                grant = r || x;
+                break;
+              case 3:
+                grant = r;
+                break;
+              default:
+                grant = false;
+            }
+        }
+        break;
+    }
+
+    return std::make_pair(grant, grant_read);
+}
+
+bool
+MMU::faultPAN(ThreadContext *tc, uint8_t ap, const RequestPtr &req, Mode mode,
+              const bool is_priv, CachedState &state)
+{
+    bool exception = false;
+    switch (state.aarch64EL) {
+      case EL0:
+        break;
+      case EL1:
+        if (checkPAN(tc, ap, req, mode, is_priv, state)) {
+            exception = true;;
+        }
+        break;
+      case EL2:
+        if (state.hcr.e2h && checkPAN(tc, ap, req, mode, is_priv, state)) {
+            exception = true;;
+        }
+        break;
+      case EL3:
+        break;
+    }
+
+    return exception;
 }
 
 bool
@@ -1323,8 +1386,21 @@ MMU::lookup(Addr va, uint16_t asid, vmid_t vmid, bool hyp, bool secure,
             bool in_host, bool stage2, BaseMMU::Mode mode)
 {
     TLB *tlb = getTlb(mode, stage2);
-    return tlb->multiLookup(va, asid, vmid, hyp, secure, functional,
-                            ignore_asn, target_el, in_host, mode);
+
+    TlbEntry::Lookup lookup_data;
+
+    lookup_data.va = va;
+    lookup_data.asn = asid;
+    lookup_data.ignoreAsn = ignore_asn;
+    lookup_data.vmid = vmid;
+    lookup_data.hyp = hyp;
+    lookup_data.secure = secure;
+    lookup_data.functional = functional;
+    lookup_data.targetEL = target_el;
+    lookup_data.inHost = in_host;
+    lookup_data.mode = mode;
+
+    return tlb->multiLookup(lookup_data);
 }
 
 Fault

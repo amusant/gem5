@@ -97,7 +97,6 @@ def build_test_system(np):
             cmdline=cmdline,
             external_memory=args.external_memory_system,
             ruby=args.ruby,
-            security=args.enable_security_extensions,
             vio_9p=args.vio_9p,
             bootloader=args.bootloader,
         )
@@ -131,12 +130,6 @@ def build_test_system(np):
 
     if args.script is not None:
         test_sys.readfile = args.script
-
-    if args.lpae:
-        test_sys.have_lpae = True
-
-    if args.virtualisation:
-        test_sys.have_virtualization = True
 
     test_sys.init_param = args.init_param
 

@@ -62,7 +62,7 @@ TLB::TLB(const ArmTLBParams &p)
     : BaseTLB(p), table(new TlbEntry[p.size]), size(p.size),
       isStage2(p.is_stage2),
       tableWalker(nullptr),
-      stats(this), rangeMRU(1), vmid(0)
+      stats(*this), rangeMRU(1), vmid(0)
 {
 }
 
@@ -79,20 +79,16 @@ TLB::setTableWalker(TableWalker *table_walker)
 }
 
 TlbEntry*
-TLB::lookup(Addr va, uint16_t asn, vmid_t vmid, bool hyp, bool secure,
-            bool functional, bool ignore_asn, ExceptionLevel target_el,
-            bool in_host, BaseMMU::Mode mode)
+TLB::lookup(const Lookup &lookup_data)
 {
-
     TlbEntry *retval = NULL;
+    const auto functional = lookup_data.functional;
+    const auto mode = lookup_data.mode;
 
     // Maintaining LRU array
     int x = 0;
     while (retval == NULL && x < size) {
-        if ((!ignore_asn && table[x].match(va, asn, vmid, hyp, secure, false,
-             target_el, in_host)) ||
-            (ignore_asn && table[x].match(va, vmid, hyp, secure, target_el,
-             in_host))) {
+        if (table[x].match(lookup_data)) {
             // We only move the hit entry ahead when the position is higher
             // than rangeMRU
             if (x > rangeMRU && !functional) {
@@ -112,10 +108,11 @@ TLB::lookup(Addr va, uint16_t asn, vmid_t vmid, bool hyp, bool secure,
     DPRINTF(TLB, "Lookup %#x, asn %#x -> %s vmn 0x%x hyp %d secure %d "
             "ppn %#x size: %#x pa: %#x ap:%d xn:%d pxn:%d ns:%d nstid:%d g:%d asid: %d "
             "el: %d\n",
-            va, asn, retval ? "hit" : "miss", vmid, hyp, secure,
+            lookup_data.va, lookup_data.asn, retval ? "hit" : "miss",
+            lookup_data.vmid, lookup_data.hyp, lookup_data.secure,
             retval ? retval->pfn       : 0, retval ? retval->size  : 0,
-            retval ? retval->pAddr(va) : 0, retval ? retval->ap    : 0,
-            retval ? retval->xn        : 0, retval ? retval->pxn : 0  ,
+            retval ? retval->pAddr(lookup_data.va) : 0,
+            retval ? retval->ap        : 0,
             retval ? retval->ns        : 0, retval ? retval->nstid : 0,
             retval ? retval->global    : 0, retval ? retval->asid  : 0,
             retval ? retval->el        : 0);
@@ -143,20 +140,16 @@ TLB::lookup(Addr va, uint16_t asn, vmid_t vmid, bool hyp, bool secure,
 }
 
 TlbEntry*
-TLB::multiLookup(Addr va, uint16_t asid, vmid_t vmid, bool hyp, bool secure,
-                 bool functional, bool ignore_asn, ExceptionLevel target_el,
-                 bool in_host, BaseMMU::Mode mode)
+TLB::multiLookup(const Lookup &lookup_data)
 {
-    TlbEntry* te = lookup(va, asid, vmid, hyp, secure, functional,
-                          ignore_asn, target_el, in_host, mode);
+    TlbEntry* te = lookup(lookup_data);
 
     if (te) {
-        checkPromotion(te, mode);
+        checkPromotion(te, lookup_data.mode);
     } else {
         if (auto tlb = static_cast<TLB*>(nextLevel())) {
-            te = tlb->multiLookup(va, asid, vmid, hyp, secure, functional,
-                                  ignore_asn, target_el, in_host, mode);
-            if (te && !functional)
+            te = tlb->multiLookup(lookup_data);
+            if (te && !lookup_data.functional)
                 insert(*te);
         }
     }
@@ -357,8 +350,14 @@ TLB::flush(const TLBIVMALL &tlbi_op)
         te = &table[x];
         const bool el_match = te->checkELMatch(
             tlbi_op.targetEL, tlbi_op.inHost);
+
+        const bool vmid_match =
+            te->vmid == vmid ||
+            !tlbi_op.el2Enabled ||
+            (!tlbi_op.stage2Flush() && tlbi_op.inHost);
+
         if (te->valid && tlbi_op.secureLookup == !te->nstid &&
-            (te->vmid == vmid || !tlbi_op.el2Enabled) && el_match) {
+            el_match && vmid_match) {
 
             DPRINTF(TLB, " -  %s\n", te->print());
             te->valid = false;
@@ -439,10 +438,16 @@ TLB::flush(const TLBIASID &tlbi_op)
 
     while (x < size) {
         te = &table[x];
+
+        const bool el_match = te->checkELMatch(
+            tlbi_op.targetEL, tlbi_op.inHost);
+
+        const bool vmid_match =
+            te->vmid == vmid || !tlbi_op.el2Enabled || tlbi_op.inHost;
+
         if (te->valid && te->asid == tlbi_op.asid &&
             tlbi_op.secureLookup == !te->nstid &&
-            (te->vmid == vmid || tlbi_op.el2Enabled) &&
-            te->checkELMatch(tlbi_op.targetEL, tlbi_op.inHost)) {
+            vmid_match && el_match) {
 
             te->valid = false;
             DPRINTF(TLB, " -  %s\n", te->print());
@@ -522,13 +527,20 @@ TLB::_flushMva(Addr mva, uint64_t asn, bool secure_lookup,
                TypeTLB entry_type)
 {
     TlbEntry *te;
-    // D5.7.2: Sign-extend address to 64 bits
-    mva = sext<56>(mva);
+    Lookup lookup_data;
 
-    bool hyp = target_el == EL2;
+    lookup_data.va = sext<56>(mva);
+    lookup_data.asn = asn;
+    lookup_data.ignoreAsn = ignore_asn;
+    lookup_data.vmid = vmid;
+    lookup_data.hyp = target_el == EL2;
+    lookup_data.secure = secure_lookup;
+    lookup_data.functional = true;
+    lookup_data.targetEL = target_el;
+    lookup_data.inHost = in_host;
+    lookup_data.mode = BaseMMU::Read;
 
-    te = lookup(mva, asn, vmid, hyp, secure_lookup, true, ignore_asn,
-                target_el, in_host, BaseMMU::Read);
+    te = lookup(lookup_data);
     while (te != NULL) {
         bool matching_type = (te->type & entry_type);
         if (matching_type && secure_lookup == !te->nstid) {
@@ -536,8 +548,7 @@ TLB::_flushMva(Addr mva, uint64_t asn, bool secure_lookup,
             te->valid = false;
             stats.flushedEntries++;
         }
-        te = lookup(mva, asn, vmid, hyp, secure_lookup, true, ignore_asn,
-                    target_el, in_host, BaseMMU::Read);
+        te = lookup(lookup_data);
     }
 }
 
@@ -546,14 +557,14 @@ TLB::takeOverFrom(BaseTLB *_otlb)
 {
 }
 
-TLB::TlbStats::TlbStats(statistics::Group *parent)
-  : statistics::Group(parent),
-    ADD_STAT(instHits, statistics::units::Count::get(), "ITB inst hits"),
-    ADD_STAT(instMisses, statistics::units::Count::get(), "ITB inst misses"),
-    ADD_STAT(readHits, statistics::units::Count::get(), "DTB read hits"),
-    ADD_STAT(readMisses, statistics::units::Count::get(),  "DTB read misses"),
-    ADD_STAT(writeHits, statistics::units::Count::get(), "DTB write hits"),
-    ADD_STAT(writeMisses, statistics::units::Count::get(), "DTB write misses"),
+TLB::TlbStats::TlbStats(TLB &parent)
+  : statistics::Group(&parent), tlb(parent),
+    ADD_STAT(instHits, statistics::units::Count::get(), "Inst hits"),
+    ADD_STAT(instMisses, statistics::units::Count::get(), "Inst misses"),
+    ADD_STAT(readHits, statistics::units::Count::get(), "Read hits"),
+    ADD_STAT(readMisses, statistics::units::Count::get(),  "Read misses"),
+    ADD_STAT(writeHits, statistics::units::Count::get(), "Write hits"),
+    ADD_STAT(writeMisses, statistics::units::Count::get(), "Write misses"),
     ADD_STAT(inserts, statistics::units::Count::get(),
              "Number of times an entry is inserted into the TLB"),
     ADD_STAT(flushTlb, statistics::units::Count::get(),
@@ -566,11 +577,11 @@ TLB::TlbStats::TlbStats(statistics::Group *parent)
              "Number of times TLB was flushed by ASID"),
     ADD_STAT(flushedEntries, statistics::units::Count::get(),
              "Number of entries that have been flushed from TLB"),
-    ADD_STAT(readAccesses, statistics::units::Count::get(), "DTB read accesses",
+    ADD_STAT(readAccesses, statistics::units::Count::get(), "Read accesses",
              readHits + readMisses),
-    ADD_STAT(writeAccesses, statistics::units::Count::get(), "DTB write accesses",
+    ADD_STAT(writeAccesses, statistics::units::Count::get(), "Write accesses",
              writeHits + writeMisses),
-    ADD_STAT(instAccesses, statistics::units::Count::get(), "ITB inst accesses",
+    ADD_STAT(instAccesses, statistics::units::Count::get(), "Inst accesses",
              instHits + instMisses),
     ADD_STAT(hits, statistics::units::Count::get(),
              "Total TLB (inst and data) hits",
@@ -582,6 +593,28 @@ TLB::TlbStats::TlbStats(statistics::Group *parent)
              "Total TLB (inst and data) accesses",
              readAccesses + writeAccesses + instAccesses)
 {
+    // If this is a pure Data TLB, mark the instruction
+    // stats as nozero, so that they won't make it in
+    // into the final stats file
+    if (tlb.type() == TypeTLB::data) {
+        instHits.flags(statistics::nozero);
+        instMisses.flags(statistics::nozero);
+
+        instAccesses.flags(statistics::nozero);
+    }
+
+    // If this is a pure Instruction TLB, mark the data
+    // stats as nozero, so that they won't make it in
+    // into the final stats file
+    if (tlb.type() & TypeTLB::instruction) {
+        readHits.flags(statistics::nozero);
+        readMisses.flags(statistics::nozero);
+        writeHits.flags(statistics::nozero);
+        writeMisses.flags(statistics::nozero);
+
+        readAccesses.flags(statistics::nozero);
+        writeAccesses.flags(statistics::nozero);
+    }
 }
 
 void

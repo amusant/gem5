@@ -44,6 +44,7 @@
 #include <algorithm>
 
 #include "base/compiler.hh"
+#include "base/cprintf.hh"
 #include "base/loader/object_file.hh"
 #include "base/loader/symtab.hh"
 #include "base/str.hh"
@@ -66,8 +67,8 @@
 #include "params/System.hh"
 #include "sim/byteswap.hh"
 #include "sim/debug.hh"
-#include "sim/full_system.hh"
 #include "sim/redirect_path.hh"
+#include "sim/serialize_handlers.hh"
 
 namespace gem5
 {
@@ -228,21 +229,6 @@ System::System(const Params &p)
     }
 #endif
 
-    if (!FullSystem) {
-        AddrRangeList memories = physmem.getConfAddrRanges();
-        assert(!memories.empty());
-        for (const auto &mem : memories) {
-            assert(!mem.interleaved());
-            memPools.emplace_back(this, mem.start(), mem.end());
-        }
-
-        /*
-         * Set freePage to what it was before Gabe Black's page table changes
-         * so allocations don't trample the page table entries.
-         */
-        memPools[0].setFreePage(memPools[0].freePage() + 70);
-    }
-
     // check if the cache line size is a value known to work
     if (_cacheLineSize != 16 && _cacheLineSize != 32 &&
         _cacheLineSize != 64 && _cacheLineSize != 128) {
@@ -352,24 +338,9 @@ System::validKvmEnvironment() const
 }
 
 Addr
-System::allocPhysPages(int npages, int poolID)
+System::memSize() const
 {
-    assert(!FullSystem);
-    return memPools[poolID].allocate(npages);
-}
-
-Addr
-System::memSize(int poolID) const
-{
-    assert(!FullSystem);
-    return memPools[poolID].totalBytes();
-}
-
-Addr
-System::freeMemSize(int poolID) const
-{
-    assert(!FullSystem);
-    return memPools[poolID].freeBytes();
+    return physmem.totalSize();
 }
 
 bool
@@ -423,17 +394,6 @@ System::serialize(CheckpointOut &cp) const
         paramOut(cp, csprintf("quiesceEndTick_%d", id), when);
     }
 
-    std::vector<Addr> ptrs;
-    std::vector<Addr> limits;
-
-    for (const auto& memPool : memPools) {
-        ptrs.push_back(memPool.freePageAddr());
-        limits.push_back(memPool.totalBytes());
-    }
-
-    SERIALIZE_CONTAINER(ptrs);
-    SERIALIZE_CONTAINER(limits);
-
     // also serialize the memories in the system
     physmem.serializeSection(cp, "physmem");
 }
@@ -453,16 +413,6 @@ System::unserialize(CheckpointIn &cp)
         t.context->getCpuPtr()->schedule(t.resumeEvent, when);
 #       endif
     }
-
-    std::vector<Addr> ptrs;
-    std::vector<Addr> limits;
-
-    UNSERIALIZE_CONTAINER(ptrs);
-    UNSERIALIZE_CONTAINER(limits);
-
-    assert(ptrs.size() == limits.size());
-    for (size_t i = 0; i < ptrs.size(); i++)
-        memPools.emplace_back(this, ptrs[i], limits[i]);
 
     // also unserialize the memories in the system
     physmem.unserializeSection(cp, "physmem");

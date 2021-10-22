@@ -117,13 +117,6 @@ class MMU : public BaseMMU
         S12E1Tran = 0x100
     };
 
-    enum TLBType
-    {
-        I_TLBS = 0x01,
-        D_TLBS = 0x10,
-        ALL_TLBS = 0x11
-    };
-
     struct CachedState {
         explicit CachedState(MMU *_mmu, bool stage2)
           : mmu(_mmu), isStage2(stage2)
@@ -250,7 +243,7 @@ class MMU : public BaseMMU
 
     void takeOverFrom(BaseMMU *old_mmu) override;
 
-    void invalidateMiscReg(TLBType type = ALL_TLBS);
+    void invalidateMiscReg();
 
     template <typename OP>
     void
@@ -385,8 +378,20 @@ class MMU : public BaseMMU
                              ThreadContext *tc, bool stage2);
     Fault checkPermissions64(TlbEntry *te, const RequestPtr &req, Mode mode,
                              ThreadContext *tc, CachedState &state);
+  protected:
     bool checkPAN(ThreadContext *tc, uint8_t ap, const RequestPtr &req,
                   Mode mode, const bool is_priv, CachedState &state);
+
+    bool faultPAN(ThreadContext *tc, uint8_t ap, const RequestPtr &req,
+                  Mode mode, const bool is_priv, CachedState &state);
+
+    std::pair<bool, bool> s1PermBits64(
+        TlbEntry *te, const RequestPtr &req, Mode mode,
+        ThreadContext *tc, CachedState &state, bool r, bool w, bool x);
+
+    std::pair<bool, bool> s2PermBits64(
+        TlbEntry *te, const RequestPtr &req, Mode mode,
+        ThreadContext *tc, CachedState &state, bool r, bool w, bool x);
 
   public: /* Testing */
     TlbTestInterface *test;

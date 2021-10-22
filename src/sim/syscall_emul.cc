@@ -336,26 +336,6 @@ _llseekFunc(SyscallDesc *desc, ThreadContext *tc,
 }
 
 
-SyscallReturn
-munmapFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> start, size_t length)
-{
-    // Even if the system is currently not capable of recycling physical
-    // pages, there is no reason we can't unmap them so that we trigger
-    // appropriate seg faults when the application mistakenly tries to
-    // access them again.
-    auto p = tc->getProcessPtr();
-
-    if (p->pTable->pageOffset(start))
-        return -EINVAL;
-
-    length = roundUp(length, p->pTable->pageSize());
-
-    p->memState->unmapRegion(start, length);
-
-    return 0;
-}
-
-
 const char *hostname = "m5.eecs.umich.edu";
 
 SyscallReturn
@@ -399,72 +379,19 @@ getcwdFunc(SyscallDesc *desc, ThreadContext *tc,
 }
 
 SyscallReturn
-readlinkFunc(SyscallDesc *desc, ThreadContext *tc,
-             VPtr<> pathname, VPtr<> buf_ptr, size_t bufsiz)
-{
-    std::string path;
-    auto p = tc->getProcessPtr();
-
-    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
-        return -EFAULT;
-
-    // Adjust path for cwd and redirection
-    path = p->checkPathRedirect(path);
-
-    BufferArg buf(buf_ptr, bufsiz);
-
-    int result = -1;
-    if (path != "/proc/self/exe") {
-        result = readlink(path.c_str(), (char *)buf.bufferPtr(), bufsiz);
-    } else {
-        // Emulate readlink() called on '/proc/self/exe' should return the
-        // absolute path of the binary running in the simulated system (the
-        // Process' executable). It is possible that using this path in
-        // the simulated system will result in unexpected behavior if:
-        //  1) One binary runs another (e.g., -c time -o "my_binary"), and
-        //     called binary calls readlink().
-        //  2) The host's full path to the running benchmark changes from one
-        //     simulation to another. This can result in different simulated
-        //     performance since the simulated system will process the binary
-        //     path differently, even if the binary itself does not change.
-
-        // Get the absolute canonical path to the running application
-        char real_path[PATH_MAX];
-        char *check_real_path = realpath(p->progName(), real_path);
-        if (!check_real_path) {
-            fatal("readlink('/proc/self/exe') unable to resolve path to "
-                  "executable: %s", p->progName());
-        }
-        strncpy((char*)buf.bufferPtr(), real_path, bufsiz);
-        size_t real_path_len = strlen(real_path);
-        if (real_path_len > bufsiz) {
-            // readlink will truncate the contents of the
-            // path to ensure it is no more than bufsiz
-            result = bufsiz;
-        } else {
-            result = real_path_len;
-        }
-
-        // Issue a warning about potential unexpected results
-        warn_once("readlink() called on '/proc/self/exe' may yield unexpected "
-                  "results in various settings.\n      Returning '%s'\n",
-                  (char*)buf.bufferPtr());
-    }
-
-    buf.copyOut(SETranslatingPortProxy(tc));
-
-    return (result == -1) ? -errno : result;
-}
-
-SyscallReturn
 unlinkFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> pathname)
 {
     std::string path;
-    auto p = tc->getProcessPtr();
-
     if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
+    return unlinkImpl(desc, tc, path);
+}
+
+SyscallReturn
+unlinkImpl(SyscallDesc *desc, ThreadContext *tc, std::string path)
+{
+    auto p = tc->getProcessPtr();
     path = p->checkPathRedirect(path);
 
     int result = unlink(path.c_str());
@@ -516,11 +443,17 @@ symlinkFunc(SyscallDesc *desc, ThreadContext *tc,
 SyscallReturn
 mkdirFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> pathname, mode_t mode)
 {
-    auto p = tc->getProcessPtr();
     std::string path;
     if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
+    return mkdirImpl(desc, tc, path, mode);
+}
+
+SyscallReturn
+mkdirImpl(SyscallDesc *desc, ThreadContext *tc, std::string path, mode_t mode)
+{
+    auto p = tc->getProcessPtr();
     path = p->checkPathRedirect(path);
 
     auto result = mkdir(path.c_str(), mode);
@@ -531,8 +464,6 @@ SyscallReturn
 renameFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> oldpath,
            VPtr<> newpath)
 {
-    auto p = tc->getProcessPtr();
-
     SETranslatingPortProxy proxy(tc);
     std::string old_name;
     if (!proxy.tryReadString(old_name, oldpath))
@@ -542,6 +473,15 @@ renameFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> oldpath,
     if (!proxy.tryReadString(new_name, newpath))
         return -EFAULT;
 
+    return renameImpl(desc, tc, old_name, new_name);
+}
+
+SyscallReturn
+renameImpl(SyscallDesc *desc, ThreadContext *tc,
+           std::string old_name, std::string new_name)
+{
+    auto p = tc->getProcessPtr();
+
     // Adjust path for cwd and redirection
     old_name = p->checkPathRedirect(old_name);
     new_name = p->checkPathRedirect(new_name);
@@ -550,36 +490,6 @@ renameFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> oldpath,
     return (result == -1) ? -errno : result;
 }
 
-SyscallReturn
-truncateFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> pathname,
-        off_t length)
-{
-    std::string path;
-    auto p = tc->getProcessPtr();
-
-    if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
-        return -EFAULT;
-
-    // Adjust path for cwd and redirection
-    path = p->checkPathRedirect(path);
-
-    int result = truncate(path.c_str(), length);
-    return (result == -1) ? -errno : result;
-}
-
-SyscallReturn
-ftruncateFunc(SyscallDesc *desc, ThreadContext *tc, int tgt_fd, off_t length)
-{
-    auto p = tc->getProcessPtr();
-
-    auto ffdp = std::dynamic_pointer_cast<FileFDEntry>((*p->fds)[tgt_fd]);
-    if (!ffdp)
-        return -EBADF;
-    int sim_fd = ffdp->getSimFD();
-
-    int result = ftruncate(sim_fd, length);
-    return (result == -1) ? -errno : result;
-}
 
 SyscallReturn
 truncate64Func(SyscallDesc *desc, ThreadContext *tc,
@@ -637,10 +547,17 @@ chownFunc(SyscallDesc *desc, ThreadContext *tc,
           VPtr<> pathname, uint32_t owner, uint32_t group)
 {
     std::string path;
-    auto p = tc->getProcessPtr();
-
     if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
+
+    return chownImpl(desc, tc, path, owner, group);
+}
+
+SyscallReturn
+chownImpl(SyscallDesc *desc, ThreadContext *tc,
+          std::string path, uint32_t owner, uint32_t group)
+{
+    auto p = tc->getProcessPtr();
 
     /* XXX endianess */
     uid_t hostOwner = owner;
@@ -985,36 +902,21 @@ getegidFunc(SyscallDesc *desc, ThreadContext *tc)
 }
 
 SyscallReturn
-fallocateFunc(SyscallDesc *desc, ThreadContext *tc,
-              int tgt_fd, int mode, off_t offset, off_t len)
-{
-#if defined(__linux__)
-    auto p = tc->getProcessPtr();
-
-    auto ffdp = std::dynamic_pointer_cast<FileFDEntry>((*p->fds)[tgt_fd]);
-    if (!ffdp)
-        return -EBADF;
-    int sim_fd = ffdp->getSimFD();
-
-    int result = fallocate(sim_fd, mode, offset, len);
-    if (result < 0)
-        return -errno;
-    return 0;
-#else
-    warnUnsupportedOS("fallocate");
-    return -1;
-#endif
-}
-
-SyscallReturn
 accessFunc(SyscallDesc *desc, ThreadContext *tc,
            VPtr<> pathname, mode_t mode)
 {
     std::string path;
-    auto p = tc->getProcessPtr();
     if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
+    return accessImpl(desc, tc, path, mode);
+}
+
+SyscallReturn
+accessImpl(SyscallDesc *desc, ThreadContext *tc,
+           std::string path, mode_t mode)
+{
+    auto p = tc->getProcessPtr();
     // Adjust path for cwd and redirection
     path = p->checkPathRedirect(path);
 
@@ -1026,11 +928,18 @@ SyscallReturn
 mknodFunc(SyscallDesc *desc, ThreadContext *tc,
           VPtr<> pathname, mode_t mode, dev_t dev)
 {
-    auto p = tc->getProcessPtr();
     std::string path;
     if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
+    return mknodImpl(desc, tc, path, mode, dev);
+}
+
+SyscallReturn
+mknodImpl(SyscallDesc *desc, ThreadContext *tc,
+          std::string path, mode_t mode, dev_t dev)
+{
+    auto p = tc->getProcessPtr();
     path = p->checkPathRedirect(path);
 
     auto result = mknod(path.c_str(), mode, dev);
@@ -1067,11 +976,17 @@ chdirFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> pathname)
 SyscallReturn
 rmdirFunc(SyscallDesc *desc, ThreadContext *tc, VPtr<> pathname)
 {
-    auto p = tc->getProcessPtr();
     std::string path;
     if (!SETranslatingPortProxy(tc).tryReadString(path, pathname))
         return -EFAULT;
 
+    return rmdirImpl(desc, tc, path);
+}
+
+SyscallReturn
+rmdirImpl(SyscallDesc *desc, ThreadContext *tc, std::string path)
+{
+    auto p = tc->getProcessPtr();
     path = p->checkPathRedirect(path);
 
     auto result = rmdir(path.c_str());
@@ -1229,99 +1144,6 @@ connectFunc(SyscallDesc *desc, ThreadContext *tc,
     return (status == -1) ? -errno : status;
 }
 
-SyscallReturn
-recvfromFunc(SyscallDesc *desc, ThreadContext *tc,
-             int tgt_fd, VPtr<> bufrPtr, size_t bufrLen, int flags,
-             VPtr<> addrPtr, VPtr<> addrlenPtr)
-{
-    auto p = tc->getProcessPtr();
-
-    auto sfdp = std::dynamic_pointer_cast<SocketFDEntry>((*p->fds)[tgt_fd]);
-    if (!sfdp)
-        return -EBADF;
-    int sim_fd = sfdp->getSimFD();
-
-    // Reserve buffer space.
-    BufferArg bufrBuf(bufrPtr, bufrLen);
-
-    SETranslatingPortProxy proxy(tc);
-
-    // Get address length.
-    socklen_t addrLen = 0;
-    if (addrlenPtr != 0) {
-        // Read address length parameter.
-        BufferArg addrlenBuf(addrlenPtr, sizeof(socklen_t));
-        addrlenBuf.copyIn(proxy);
-        addrLen = *((socklen_t *)addrlenBuf.bufferPtr());
-    }
-
-    struct sockaddr sa, *sap = NULL;
-    if (addrLen != 0) {
-        BufferArg addrBuf(addrPtr, addrLen);
-        addrBuf.copyIn(proxy);
-        memcpy(&sa, (struct sockaddr *)addrBuf.bufferPtr(),
-               sizeof(struct sockaddr));
-        sap = &sa;
-    }
-
-    ssize_t recvd_size = recvfrom(sim_fd,
-                                  (void *)bufrBuf.bufferPtr(),
-                                  bufrLen, flags, sap, (socklen_t *)&addrLen);
-
-    if (recvd_size == -1)
-        return -errno;
-
-    // Pass the received data out.
-    bufrBuf.copyOut(proxy);
-
-    // Copy address to addrPtr and pass it on.
-    if (sap != NULL) {
-        BufferArg addrBuf(addrPtr, addrLen);
-        memcpy(addrBuf.bufferPtr(), sap, sizeof(sa));
-        addrBuf.copyOut(proxy);
-    }
-
-    // Copy len to addrlenPtr and pass it on.
-    if (addrLen != 0) {
-        BufferArg addrlenBuf(addrlenPtr, sizeof(socklen_t));
-        *(socklen_t *)addrlenBuf.bufferPtr() = addrLen;
-        addrlenBuf.copyOut(proxy);
-    }
-
-    return recvd_size;
-}
-
-SyscallReturn
-sendtoFunc(SyscallDesc *desc, ThreadContext *tc,
-           int tgt_fd, VPtr<> bufrPtr, size_t bufrLen, int flags,
-           VPtr<> addrPtr, socklen_t addrLen)
-{
-    auto p = tc->getProcessPtr();
-
-    auto sfdp = std::dynamic_pointer_cast<SocketFDEntry>((*p->fds)[tgt_fd]);
-    if (!sfdp)
-        return -EBADF;
-    int sim_fd = sfdp->getSimFD();
-
-    // Reserve buffer space.
-    BufferArg bufrBuf(bufrPtr, bufrLen);
-    bufrBuf.copyIn(SETranslatingPortProxy(tc));
-
-    struct sockaddr sa, *sap = nullptr;
-    memset(&sa, 0, sizeof(sockaddr));
-    if (addrLen != 0) {
-        BufferArg addrBuf(addrPtr, addrLen);
-        addrBuf.copyIn(SETranslatingPortProxy(tc));
-        memcpy(&sa, (sockaddr*)addrBuf.bufferPtr(), addrLen);
-        sap = &sa;
-    }
-
-    ssize_t sent_size = sendto(sim_fd,
-                               (void *)bufrBuf.bufferPtr(),
-                               bufrLen, flags, sap, (socklen_t)addrLen);
-
-    return (sent_size == -1) ? -errno : sent_size;
-}
 
 SyscallReturn
 recvmsgFunc(SyscallDesc *desc, ThreadContext *tc,

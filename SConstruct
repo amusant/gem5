@@ -123,6 +123,11 @@ AddOption('--with-asan', action='store_true',
           help='Build with Address Sanitizer if available')
 AddOption('--with-systemc-tests', action='store_true',
           help='Build systemc tests')
+AddOption('--install-hooks', action='store_true',
+          help='Install revision control hooks non-interactively')
+
+# Inject the built_tools directory into the python path.
+sys.path[1:1] = [ Dir('#build_tools').abspath ]
 
 # Imports of gem5_scons happen here since it depends on some options which are
 # declared above.
@@ -130,6 +135,8 @@ from gem5_scons import error, warning, summarize_warnings, parse_build_path
 from gem5_scons import TempFileSpawn, EnvDefaults, MakeAction, MakeActionTool
 import gem5_scons
 from gem5_scons.builders import ConfigFile, AddLocalRPATH, SwitchingHeaders
+from gem5_scons.builders import Blob
+from gem5_scons.sources import TagImpliesTool
 from gem5_scons.util import compareVersions, readCommand
 
 # Disable warnings when targets can be built with multiple environments but
@@ -149,7 +156,7 @@ Export('MakeAction')
 
 main = Environment(tools=[
         'default', 'git', TempFileSpawn, EnvDefaults, MakeActionTool,
-        ConfigFile, AddLocalRPATH, SwitchingHeaders
+        ConfigFile, AddLocalRPATH, SwitchingHeaders, TagImpliesTool, Blob
     ])
 
 main.Tool(SCons.Tool.FindTool(['gcc', 'clang'], main))
@@ -240,9 +247,9 @@ global_vars.AddVariables(
     ('CC', 'C compiler', environ.get('CC', main['CC'])),
     ('CXX', 'C++ compiler', environ.get('CXX', main['CXX'])),
     ('CCFLAGS_EXTRA', 'Extra C and C++ compiler flags', ''),
+    ('GEM5PY_CCFLAGS_EXTRA', 'Extra C and C++ gem5py compiler flags', ''),
+    ('GEM5PY_LDFLAGS_EXTRA', 'Extra marshal gem5py flags', ''),
     ('LDFLAGS_EXTRA', 'Extra linker flags', ''),
-    ('MARSHAL_CCFLAGS_EXTRA', 'Extra C and C++ marshal compiler flags', ''),
-    ('MARSHAL_LDFLAGS_EXTRA', 'Extra marshal linker flags', ''),
     ('PYTHON_CONFIG', 'Python config binary to use',
      [ 'python3-config', 'python-config']
     ),
@@ -516,12 +523,6 @@ if main['USE_PYTHON']:
         if not py_version:
             error("Can't find a working Python installation")
 
-    marshal_env = main.Clone()
-
-    # Bare minimum environment that only includes python
-    marshal_env.Append(CCFLAGS='$MARSHAL_CCFLAGS_EXTRA')
-    marshal_env.Append(LINKFLAGS='$MARSHAL_LDFLAGS_EXTRA')
-
     # Found a working Python installation. Check if it meets minimum
     # requirements.
     ver_string = '.'.join(map(str, py_version))
@@ -531,6 +532,12 @@ if main['USE_PYTHON']:
     elif py_version[0] > 3:
         warning('Embedded python library too new. '
                 'Python 3 expected, found %s.' % ver_string)
+
+gem5py_env = main.Clone()
+
+# Bare minimum environment that only includes python
+gem5py_env.Append(CCFLAGS=['${GEM5PY_CCFLAGS_EXTRA}'])
+gem5py_env.Append(LINKFLAGS=['${GEM5PY_LDFLAGS_EXTRA}'])
 
 main['HAVE_PKG_CONFIG'] = main.Detect('pkg-config')
 
@@ -619,9 +626,6 @@ for root, dirs, files in os.walk(ext_dir):
         main.SConscript(os.path.join(root, 'SConscript'),
                         variant_dir=os.path.join(build_root, build_dir))
 
-gdb_xml_dir = os.path.join(ext_dir, 'gdb-xml')
-Export('gdb_xml_dir')
-
 
 ########################################################################
 #
@@ -707,9 +711,7 @@ Build variables for {dir}:
     env.Append(CCFLAGS='$CCFLAGS_EXTRA')
     env.Append(LINKFLAGS='$LDFLAGS_EXTRA')
 
-    exports=['env']
-    if main['USE_PYTHON']:
-        exports.append('marshal_env')
+    exports=['env', 'gem5py_env']
 
     # The src/SConscript file sets up the build rules in 'env' according
     # to the configured variables.  It returns a list of environments,

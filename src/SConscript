@@ -37,20 +37,24 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-import array
 import bisect
+import collections
 import distutils.spawn
-import functools
-import imp
+import importlib
+import importlib.abc
+import importlib.machinery
+import importlib.util
 import os
 import os.path
 import re
 import sys
-import zlib
 
 import SCons
 
-from gem5_scons import Transform, warning, error
+from gem5_scons import Transform, warning, error, ToValue, FromValue
+from gem5_scons.sources import *
+
+Export(SourceFilter.factories)
 
 # This file defines how to build a particular configuration of gem5
 # based on variable settings in the 'env' build environment.
@@ -62,306 +66,31 @@ Export('env')
 
 build_env = [(opt, env[opt]) for opt in export_vars]
 
-from m5.util import code_formatter
+from code_formatter import code_formatter
 
-########################################################################
-# Code for adding source files of various types
-#
-# When specifying a source file of some type, a set of tags can be
-# specified for that file.
-
-def tag_implies(env, tag, tag_list):
-    '''
-    Associates a tag X to a list of tags which are implied by X.
-
-    For example, assume:
-    - Each file <X>.cc is tagged with the tag "Tag <X>".
-    - B.cc refers to symbols from A.cc
-    - C.cc refers to symbols from B.cc
-    - D.cc refers to symbols from A.cc and C.cc
-
-    Then:
-    - "Tag A" is implied by "Tag B"
-    - "Tag B" is implied by "Tag C"
-    - "Tag A" is transitively implied by "Tag C" (from "Tag B")
-    - "Tag A" and "Tag C" are implied by "Tag D"
-    - "Tag B" is transitively implied by "Tag D" (from "Tag C")
-    - "Tag A" is transitively implied by "Tag D" (from transitive "Tag B")
-
-    All of these implications are simply declared as:
-        env.TagImplies("Tag B", "Tag A")
-        env.TagImplies("Tag C", "Tag B")
-        env.TagImplies("Tag D", ["Tag A", "Tag C"])
-
-    So that any use of a tag will automatically include its transitive tags
-    after being resolved.
-    '''
-
-    env.SetDefault(_tag_implies={})
-    implications = env['_tag_implies']
-
-    if isinstance(tag_list, str):
-        tag_list = frozenset([tag_list])
-    if not isinstance(tag_list, frozenset):
-        tag_list = frozenset(tag_list)
-    if tag in implications:
-        implications[tag] |= tag_list
-    else:
-        implications[tag] = tag_list
-
-    # Check if any of the tags on which the new tag depends on already
-    # has a list of implications. If so, add the list to the new tag's
-    # implications
-    for t in tag_list:
-        if t in implications:
-            implications[tag] |= implications[t]
-
-    # Check if another tag depends on this tag. If so, add this tag's
-    # implications to that tag.
-    for t,implied in implications.items():
-        if tag in implied:
-            implications[t] |= implications[tag]
-
-env.AddMethod(tag_implies, 'TagImplies')
-
-def resolve_tags(env, tags):
-    '''
-    Returns the complete set of tags implied (dependencies) by the
-    supplied tags.
-    '''
-
-    implications = env.SetDefault(_tag_implies={})
-    implications = env['_tag_implies']
-
-    if isinstance(tags, str):
-        tags = frozenset([tags])
-    if not isinstance(tags, frozenset):
-        tags = frozenset(tags)
-
-    tags = tags.copy()
-    for tag in tags:
-        if tag in implications:
-            tags |= implications[tag]
-    return tags
-
-class SourceFilter(object):
-    def __init__(self, predicate):
-        self.predicate = predicate
-
-    def __or__(self, other):
-        return SourceFilter(lambda env, tags: self.predicate(env, tags) or
-                                              other.predicate(env, tags))
-
-    def __and__(self, other):
-        return SourceFilter(lambda env, tags: self.predicate(env, tags) and
-                                              other.predicate(env, tags))
-
-def with_tags_that(predicate):
-    '''Return a list of sources with tags that satisfy a predicate.'''
-    return SourceFilter(predicate)
-
-def with_any_tags(*tags):
-    '''Return a list of sources with any of the supplied tags.'''
-    return SourceFilter(lambda env, stags: \
-        len(resolve_tags(env, tags) & stags) > 0)
-
-def with_all_tags(*tags):
-    '''Return a list of sources with all of the supplied tags.'''
-    return SourceFilter(lambda env, stags: resolve_tags(env, tags) <= stags)
-
-def with_tag(tag):
-    '''Return a list of sources with the supplied tag.'''
-    return with_any_tags(*[tag])
-
-def without_tags(*tags):
-    '''Return a list of sources without any of the supplied tags.'''
-    return SourceFilter(lambda env, stags: \
-        len(resolve_tags(env, tags) & stags) == 0)
-
-def without_tag(tag):
-    '''Return a list of sources without the supplied tag.'''
-    return without_tags(*[tag])
-
-source_filter_factories = {
-    'with_tags_that': with_tags_that,
-    'with_any_tags': with_any_tags,
-    'with_all_tags': with_all_tags,
-    'with_tag': with_tag,
-    'without_tags': without_tags,
-    'without_tag': without_tag,
-}
-
-Export(source_filter_factories)
-
-class SourceList(list):
-    def apply_filter(self, env, f):
-        def match(source):
-            return f.predicate(env, source.tags)
-        return SourceList(filter(match, self))
-
-    def __getattr__(self, name):
-        func = source_filter_factories.get(name, None)
-        if not func:
-            raise AttributeError
-
-        @functools.wraps(func)
-        def wrapper(env, *args, **kwargs):
-            return self.apply_filter(env, func(*args, **kwargs))
-        return wrapper
-
-class SourceMeta(type):
-    '''Meta class for source files that keeps track of all files of a
-    particular type.'''
-    def __init__(cls, name, bases, dict):
-        super(SourceMeta, cls).__init__(name, bases, dict)
-        cls.all = SourceList()
-
-class SourceFile(object, metaclass=SourceMeta):
-    '''Base object that encapsulates the notion of a source file.
-    This includes, the source node, target node, various manipulations
-    of those.  A source file also specifies a set of tags which
-    describing arbitrary properties of the source file.'''
-
-    static_objs = {}
-    shared_objs = {}
-
-    def __init__(self, source, tags=None, add_tags=None, append=None):
-        if tags is None:
-            tags='gem5 lib'
-        if isinstance(tags, str):
-            tags = set([tags])
-        if not isinstance(tags, set):
-            tags = set(tags)
-        self.tags = tags
-
-        if add_tags:
-            if isinstance(add_tags, str):
-                add_tags = set([add_tags])
-            if not isinstance(add_tags, set):
-                add_tags = set(add_tags)
-            self.tags |= add_tags
-
-        self.append = append
-
-        tnode = source
-        if not isinstance(source, SCons.Node.FS.File):
-            tnode = File(source)
-
-        self.tnode = tnode
-        self.filename = str(self.tnode)
-        self.snode = tnode.srcnode()
-
-        for base in type(self).__mro__:
-            if issubclass(base, SourceFile):
-                base.all.append(self)
-
-    def static(self, env):
-        key = (self.tnode, env['OBJSUFFIX'])
-        if self.append:
-            env = env.Clone()
-            env.Append(**self.append)
-        if not key in self.static_objs:
-            self.static_objs[key] = env.StaticObject(self.tnode)
-        return self.static_objs[key]
-
-    def shared(self, env):
-        key = (self.tnode, env['OBJSUFFIX'])
-        if self.append:
-            env = env.Clone()
-            env.Append(**self.append)
-        if not key in self.shared_objs:
-            self.shared_objs[key] = env.SharedObject(self.tnode)
-        return self.shared_objs[key]
-
-def bytesToCppArray(code, symbol, data):
-    '''
-    Output an array of bytes to a code formatter as a c++ array declaration.
-    '''
-    code('const std::uint8_t ${symbol}[] = {')
-    code.indent()
-    step = 16
-    for i in range(0, len(data), step):
-        x = array.array('B', data[i:i + step])
-        strs = map(lambda i: f'{i},', x)
-        code(functools.reduce(lambda x, y: x + y, strs))
-    code.dedent()
-    code('};')
-
-def blobToCpp(data, symbol, cpp_code, hpp_code, namespace):
-    '''
-    Convert bytes data into C++ .cpp and .hh uint8_t byte array
-    code containing that binary data.
-
-    :param data: binary data to be converted to C++
-    :param symbol: name of the symbol
-    :param cpp_code: append the generated cpp_code to this object
-    :param hpp_code: append the generated hpp_code to this object
-                     Also include it in the .cpp file.
-    :param namespace: namespace to put the symbol into.
-    '''
-    hpp_code('''\
-#include <cstddef>
-#include <cstdint>
-
-namespace ${namespace}
-{
-
-extern const std::size_t ${symbol}_len;
-extern const std::uint8_t ${symbol}[];
-
-}
-''')
-
-    cpp_code('''\
-#include "blobs/${symbol}.hh"
-
-namespace ${namespace}
-{
-
-const std::size_t ${symbol}_len = ${{len(data)}};
-''')
-    bytesToCppArray(cpp_code, symbol, data)
-    cpp_code('} // namespace ${namespace}')
-
-def Blob(blob_path, symbol):
-    '''
-    Embed an arbitrary blob into the gem5 executable,
-    and make it accessible to C++ as a byte array.
-    '''
-    blob_path = os.path.abspath(blob_path)
-    blob_out_dir = os.path.join(env['BUILDDIR'], 'blobs')
-    path_noext = os.path.join(blob_out_dir, symbol)
-    cpp_path = path_noext + '.cc'
-    hpp_path = path_noext + '.hh'
-    def embedBlob(target, source, env):
-        with open(str(source[0]), 'rb') as f:
-            data = f.read()
-        cpp_code = code_formatter()
-        hpp_code = code_formatter()
-        blobToCpp(data, symbol, cpp_code, hpp_code, namespace='Blobs')
-        cpp_path = str(target[0])
-        hpp_path = str(target[1])
-        cpp_dir = os.path.split(cpp_path)[0]
-        if not os.path.exists(cpp_dir):
-            os.makedirs(cpp_dir)
-        cpp_code.write(cpp_path)
-        hpp_code.write(hpp_path)
-    env.Command([cpp_path, hpp_path], blob_path,
-                MakeAction(embedBlob, Transform("EMBED BLOB")))
-    Source(cpp_path)
-
-def GdbXml(xml_id, symbol):
-    Blob(os.path.join(gdb_xml_dir, xml_id), symbol)
+def GdbXml(xml_id, symbol, tags=None, add_tags=None):
+    cc, hh = env.Blob(symbol, xml_id)
+    Source(cc, tags=tags, add_tags=add_tags)
 
 class Source(SourceFile):
     pass
 
+build_tools = Dir('#build_tools')
+
+# Build a small helper that runs Python code using the same version of Python
+# as gem5. This is in an unorthodox location to avoid building it for every
+# variant.
+gem5py_env = gem5py_env.Clone()
+gem5py = gem5py_env.Program('gem5py', 'python/gem5py.cc')[0]
+gem5py_env['GEM5PY'] = gem5py
+# Inject build_tools into PYTHONPATH for when we run gem5py.
+pythonpath = gem5py_env['ENV'].get('PYTHONPATH', '').split(':')
+pythonpath.append(build_tools.abspath)
+gem5py_env['ENV']['PYTHONPATH'] = ':'.join(pythonpath)
+
 class PySource(SourceFile):
     '''Add a python source file to the named package'''
-    invalid_sym_char = re.compile('[^A-z0-9_]')
     modules = {}
-    tnodes = {}
-    symnames = {}
 
     def __init__(self, package, source, tags=None, add_tags=None):
         '''specify the python package, the source file, and any tags'''
@@ -372,39 +101,46 @@ class PySource(SourceFile):
         assert ext == '.py'
 
         if package:
-            path = package.split('.')
+            modpath = package.split('.')
         else:
-            path = []
+            modpath = []
 
-        modpath = path[:]
         if modname != '__init__':
             modpath += [ modname ]
         modpath = '.'.join(modpath)
 
-        arcpath = path + [ basename ]
         abspath = self.snode.abspath
         if not os.path.exists(abspath):
             abspath = self.tnode.abspath
 
-        self.package = package
         self.modname = modname
         self.modpath = modpath
-        self.arcname = os.path.join(*arcpath)
         self.abspath = abspath
-        self.compiled = File(self.filename + 'c')
-        self.cpp = File(self.filename + '.cc')
-        self.symname = PySource.invalid_sym_char.sub('_', modpath)
 
         PySource.modules[modpath] = self
-        PySource.tnodes[self.tnode] = self
-        PySource.symnames[self.symname] = self
+
+        cpp = File(self.filename + '.cc')
+
+        overrides = {
+            'PYSOURCE_MODPATH': modpath,
+            'PYSOURCE_ABSPATH': abspath,
+            'PYSOURCE': File(source),
+            'MARSHAL_PY': build_tools.File('marshal.py')
+        }
+        gem5py_env.Command(cpp,
+            [ '${PYSOURCE}', '${GEM5PY}', '${MARSHAL_PY}' ],
+            MakeAction('"${GEM5PY}" "${MARSHAL_PY}" "${TARGET}" ' \
+                       '"${PYSOURCE}" "${PYSOURCE_MODPATH}" ' \
+                       '"${PYSOURCE_ABSPATH}"',
+                       Transform("EMBED PY", max_sources=1)),
+            **overrides)
+        Source(cpp, tags=self.tags, add_tags='python')
 
 class SimObject(PySource):
     '''Add a SimObject python file as a python source object and add
     it to a list of sim object modules'''
 
     fixed = False
-    modnames = []
 
     def __init__(self, source, tags=None, add_tags=None):
         '''Specify the source file and any tags (automatically in
@@ -412,8 +148,6 @@ class SimObject(PySource):
         super(SimObject, self).__init__('m5.objects', source, tags, add_tags)
         if self.fixed:
             raise AttributeError("Too late to call SimObject now.")
-
-        bisect.insort_right(SimObject.modnames, self.modname)
 
 
 # This regular expression is simplistic and assumes that the import takes up
@@ -483,23 +217,25 @@ def GrpcProtoBuf(source, tags=None, add_tags=None):
     Source(env.ProtoBufCC(source=source)[0], tags=tags, add_tags=add_tags)
 
 
-exectuable_classes = []
-class ExecutableMeta(type):
-    '''Meta class for Executables.'''
+
+date_source = File('base/date.cc')
+
+class TopLevelMeta(type):
+    '''Meta class for top level build products, ie binaries and libraries.'''
     all = []
 
     def __init__(cls, name, bases, d):
-        ExecutableMeta.all.append(cls)
-        super(ExecutableMeta, cls).__init__(name, bases, d)
+        TopLevelMeta.all.append(cls)
+        super(TopLevelMeta, cls).__init__(name, bases, d)
         cls.all = []
 
-class Executable(object, metaclass=ExecutableMeta):
-    '''Base class for creating an executable from sources.'''
+class TopLevelBase(object, metaclass=TopLevelMeta):
+    '''Base class for linked build products.'''
 
     def __init__(self, target, *srcs_and_filts):
         '''Specify the target name and any sources. Sources that are
         not SourceFiles are evalued with Source().'''
-        super(Executable, self).__init__()
+        super(TopLevelBase, self).__init__()
         self.all.append(self)
         self.target = target
 
@@ -512,12 +248,15 @@ class Executable(object, metaclass=ExecutableMeta):
             if not isinstance(src, SourceFile):
                 src = Source(src, tags=[])
             srcs.append(src)
+        self.srcs = srcs
 
-        self.sources = srcs
         self.dir = Dir('.')
 
-    def path(self, env):
-        return self.dir.File(self.target + '.${EXE_SUFFIX}')
+    def sources(self, env):
+        srcs = self.srcs
+        for f in self.filters:
+            srcs += Source.all.apply_filter(env, f)
+        return srcs
 
     def srcs_to_objs(self, env, sources):
         return list([ s.static(env) for s in sources ])
@@ -526,9 +265,40 @@ class Executable(object, metaclass=ExecutableMeta):
     def declare_all(cls, env):
         return list([ instance.declare(env) for instance in cls.all ])
 
+class StaticLib(TopLevelBase):
+    '''Base class for creating a static library from sources.'''
+
+    def declare(self, env):
+        objs = self.srcs_to_objs(env, self.sources(env))
+
+        date_obj = env.StaticObject(date_source)
+        env.Depends(date_obj, objs)
+
+        return env.StaticLibrary(self.target, [date_obj, objs])[0]
+
+class SharedLib(TopLevelBase):
+    '''Base class for creating a shared library from sources.'''
+
+    def srcs_to_objs(self, env, sources):
+        return list([ s.shared(env) for s in sources ])
+
+    def declare(self, env):
+        objs = self.srcs_to_objs(env, self.sources(env))
+
+        date_obj = env.SharedObject(date_source)
+        env.Depends(date_obj, objs)
+
+        return env.SharedLibrary(self.target, [date_obj, objs])[0]
+
+class Executable(TopLevelBase):
+    '''Base class for creating an executable from sources.'''
+
+    def path(self, env):
+        return self.dir.File(self.target + '.${ENV_LABEL}')
+
     def declare(self, env, objs=None):
         if objs is None:
-            objs = self.srcs_to_objs(env, self.sources)
+            objs = self.srcs_to_objs(env, self.sources(env))
 
         env = env.Clone()
         env['BIN_RPATH_PREFIX'] = os.path.relpath(
@@ -545,35 +315,40 @@ class Executable(object, metaclass=ExecutableMeta):
 
         return [executable, stripped]
 
+class Gem5(Executable):
+    '''Base class for the main gem5 executable.'''
+
+    def declare(self, env):
+        objs = self.srcs_to_objs(env, self.sources(env))
+
+        date_obj = env.StaticObject(date_source)
+        env.Depends(date_obj, objs)
+        objs.append(date_obj)
+
+        return super(Gem5, self).declare(env, objs)
+
+
 class GTest(Executable):
     '''Create a unit test based on the google test framework.'''
     all = []
     def __init__(self, *srcs_and_filts, **kwargs):
+        if not kwargs.pop('skip_lib', False):
+            srcs_and_filts = srcs_and_filts + (with_tag('gtest lib'),)
         super(GTest, self).__init__(*srcs_and_filts)
-
-        self.skip_lib = kwargs.pop('skip_lib', False)
 
     @classmethod
     def declare_all(cls, env):
         env = env.Clone()
-        env['OBJSUFFIX'] = 't' + env['OBJSUFFIX']
-        env['SHOBJSUFFIX'] = 't' + env['SHOBJSUFFIX']
+        env['OBJSUFFIX'] = '.t' + env['OBJSUFFIX'][1:]
+        env['SHOBJSUFFIX'] = '.t' + env['SHOBJSUFFIX'][1:]
         env.Append(LIBS=env['GTEST_LIBS'])
         env.Append(CPPFLAGS=env['GTEST_CPPFLAGS'])
-        env['GTEST_LIB_SOURCES'] = Source.all.with_tag(env, 'gtest lib')
         env['GTEST_OUT_DIR'] = \
-            Dir(env['BUILDDIR']).Dir('unittests.${EXE_SUFFIX}')
+            Dir(env['BUILDDIR']).Dir('unittests.${ENV_LABEL}')
         return super(GTest, cls).declare_all(env)
 
     def declare(self, env):
-        sources = list(self.sources)
-        if not self.skip_lib:
-            sources += env['GTEST_LIB_SOURCES']
-        for f in self.filters:
-            sources += Source.all.apply_filter(env, f)
-        objs = self.srcs_to_objs(env, sources)
-
-        binary = super(GTest, self).declare(env, objs)
+        binary, stripped = super(GTest, self).declare(env)
 
         out_dir = env['GTEST_OUT_DIR']
         xml_file = out_dir.Dir(str(self.dir)).File(self.target + '.xml')
@@ -582,19 +357,8 @@ class GTest(Executable):
 
         return binary
 
-class Gem5(Executable):
-    '''Create a gem5 executable.'''
-
-    def __init__(self, target):
-        super(Gem5, self).__init__(target)
-
-    def declare(self, env):
-        objs = env['MAIN_OBJS'] + env['STATIC_OBJS']
-        return super(Gem5, self).declare(env, objs)
-
 
 # Children should have access
-Export('Blob')
 Export('GdbXml')
 Export('Source')
 Export('PySource')
@@ -608,34 +372,46 @@ Export('GTest')
 #
 # Debug Flags
 #
-debug_flags = {}
-def DebugFlag(name, desc=None, fmt=False):
+
+debug_flags = set()
+def DebugFlagCommon(name, flags, desc, fmt, tags, add_tags):
+    if name == "All":
+        raise AttributeError('The "All" flag name is reserved')
     if name in debug_flags:
-        raise AttributeError("Flag {} already specified".format(name))
-    debug_flags[name] = (name, (), desc, fmt)
+        raise AttributeError(f'Flag {name} already specified')
 
-def CompoundFlag(name, flags, desc=None):
-    if name in debug_flags:
-        raise AttributeError("Flag {} already specified".format(name))
+    debug_flags.add(name)
 
-    compound = tuple(flags)
-    debug_flags[name] = (name, compound, desc, False)
+    hh_file = Dir(env['BUILDDIR']).Dir('debug').File(f'{name}.hh')
+    gem5py_env.Command(hh_file,
+        [ '${GEM5PY}', '${DEBUGFLAGHH_PY}' ],
+        MakeAction('"${GEM5PY}" "${DEBUGFLAGHH_PY}" "${TARGET}" "${NAME}" ' \
+                   '"${DESC}" "${FMT}" "${COMPONENTS}"',
+        Transform("TRACING", 0)),
+        DEBUGFLAGHH_PY=build_tools.File('debugflaghh.py'),
+        NAME=name, DESC=desc, FMT=('True' if fmt else 'False'),
+        COMPONENTS=':'.join(flags))
+    cc_file = Dir(env['BUILDDIR']).Dir('debug').File('%s.cc' % name)
+    gem5py_env.Command(cc_file,
+            [ "${GEM5PY}", "${DEBUGFLAGCC_PY}" ],
+            MakeAction('"${GEM5PY}" "${DEBUGFLAGCC_PY}" "${TARGET}" "${NAME}"',
+                Transform("TRACING", 0)),
+            DEBUGFLAGCC_PY=build_tools.File('debugflagcc.py'), NAME=name)
+    if not add_tags:
+        add_tags = set()
+    if isinstance(add_tags, str):
+        add_tags = { add_tags }
+    if not isinstance(add_tags, set):
+        add_tags = set(add_tags)
+    add_tags.add('gem5 trace')
+    Source(cc_file, tags=tags, add_tags=add_tags)
 
-def DebugFormatFlag(name, desc=None):
-    DebugFlag(name, desc, True)
-
-# Create a compound debug flag that encapsulates all flags: "All". This
-# flag should not be used within C++ code - it is a compound meta flag
-def _createAllDebugFlag():
-    simple_flags = []
-    for name,flag in sorted(debug_flags.items()):
-        n, compound, desc, fmt = flag
-        assert n == name
-        if not compound and not fmt:
-            simple_flags.append(n)
-
-    CompoundFlag("All", simple_flags,
-        "Controls all debug flags. It should not be used within C++ code.")
+def DebugFlag(name, desc=None, fmt=False, tags=None, add_tags=None):
+    DebugFlagCommon(name, (), desc, fmt, tags=tags, add_tags=add_tags)
+def CompoundFlag(name, flags, desc=None, tags=None, add_tags=None):
+    DebugFlagCommon(name, flags, desc, False, tags=tags, add_tags=add_tags)
+def DebugFormatFlag(name, desc=None, tags=None, add_tags=None):
+    DebugFlag(name, desc, True, tags=tags, add_tags=add_tags)
 
 Export('DebugFlag')
 Export('CompoundFlag')
@@ -708,17 +484,6 @@ def makeTheISA(source, target, env):
 #ifndef __CONFIG_THE_ISA_HH__
 #define __CONFIG_THE_ISA_HH__
 
-''')
-
-    # create an enum for any run-time determination of the ISA, we
-    # reuse the same name as the namespaces
-    code('enum class Arch {')
-    for isa in isas:
-        code('  $0,', namespace(isa))
-    code('};')
-
-    code('''
-
 #define IS_NULL_ISA ${{is_null_isa}}
 #define TheISA ${{namespace(target_isa)}}
 
@@ -752,10 +517,20 @@ env.Command('config/the_gpu_isa.hh', [],
 #
 SimObject.fixed = True
 
-class DictImporter(object):
-    '''This importer takes a dictionary of arbitrary module names that
-    map to arbitrary filenames.'''
+class SimpleModuleLoader(importlib.abc.Loader):
+    '''A simple wrapper which delegates setting up a module to a function.'''
+    def __init__(self, executor):
+        super(SimpleModuleLoader, self).__init__()
+        self.executor = executor
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module):
+        self.executor(module)
+
+class M5MetaPathFinder(importlib.abc.MetaPathFinder):
     def __init__(self, modules):
+        super(M5MetaPathFinder, self).__init__()
         self.modules = modules
         self.installed = set()
 
@@ -765,45 +540,46 @@ class DictImporter(object):
             del sys.modules[module]
         self.installed = set()
 
-    def find_module(self, fullname, path):
-        if fullname == 'm5.defines':
-            return self
+    def find_spec(self, fullname, path, target=None):
+        spec = None
 
-        if fullname == 'm5.objects':
-            return self
+        # If this isn't even in the m5 package, ignore it.
+        if fullname.startswith('m5.'):
+            if fullname.startswith('m5.objects'):
+                # When imported in this context, return a spec for a dummy
+                # package which just serves to house the modules within it.
+                # This is subtley different from "import * from m5.objects"
+                # which relies on the __init__.py in m5.objects. That in turn
+                # indirectly relies on the c++ based _m5 package which doesn't
+                # exist yet.
+                if fullname == 'm5.objects':
+                    dummy_loader = SimpleModuleLoader(lambda x: None)
+                    spec = importlib.machinery.ModuleSpec(
+                            name=fullname, loader=dummy_loader,
+                            is_package=True)
+                    spec.loader_state = self.modules.keys()
 
-        if fullname.startswith('_m5'):
-            return None
+                # If this is a module within the m5.objects package, return a
+                # spec that maps to its source file.
+                elif fullname in self.modules:
+                    source = self.modules[fullname]
+                    spec = importlib.util.spec_from_file_location(
+                            name=fullname, location=source.abspath)
 
-        source = self.modules.get(fullname, None)
-        if source is not None and fullname.startswith('m5.objects'):
-            return self
+            # The artificial m5.defines subpackage.
+            elif fullname == 'm5.defines':
+                def build_m5_defines(module):
+                    module.__dict__['buildEnv'] = dict(build_env)
 
-        return None
+                spec = importlib.util.spec_from_loader(name=fullname,
+                        loader=SimpleModuleLoader(build_m5_defines))
 
-    def load_module(self, fullname):
-        mod = imp.new_module(fullname)
-        sys.modules[fullname] = mod
-        self.installed.add(fullname)
+        # If we're handling this module, write it down so we can unload it
+        # later.
+        if spec is not None:
+            self.installed.add(fullname)
 
-        mod.__loader__ = self
-        if fullname == 'm5.objects':
-            mod.__path__ = fullname.split('.')
-            return mod
-
-        if fullname == 'm5.defines':
-            mod.__dict__['buildEnv'] = dict(build_env)
-            return mod
-
-        source = self.modules[fullname]
-        if source.modname == '__init__':
-            mod.__path__ = source.modpath
-        mod.__file__ = source.abspath
-
-        compiled = compile(open(source.abspath).read(), source.abspath, 'exec')
-        exec(compiled, mod.__dict__)
-
-        return mod
+        return spec
 
 import m5.SimObject
 import m5.params
@@ -814,12 +590,14 @@ m5.params.clear()
 # install the python importer so we can grab stuff from the source
 # tree itself.  We can't have SimObjects added after this point or
 # else we won't know about them for the rest of the stuff.
-importer = DictImporter(PySource.modules)
+importer = M5MetaPathFinder(PySource.modules)
 sys.meta_path[0:0] = [ importer ]
 
 # import all sim objects so we can populate the all_objects list
 # make sure that we're working with a list, then let's sort it
-for modname in SimObject.modnames:
+gem5_lib_simobjects = SimObject.all.with_tag(env, 'gem5 lib')
+gem5_lib_modnames = sorted(map(lambda so: so.modname, gem5_lib_simobjects))
+for modname in gem5_lib_modnames:
     exec('from m5.objects import %s' % modname)
 
 # we need to unload all of the currently imported modules so that they
@@ -829,14 +607,6 @@ sys.meta_path.remove(importer)
 
 sim_objects = m5.SimObject.allClasses
 all_enums = m5.params.allEnums
-
-for name,obj in sorted(sim_objects.items()):
-    for param in obj._params.local.values():
-        # load the ptype attribute now because it depends on the
-        # current version of SimObject.allClasses, but when scons
-        # actually uses the value, all versions of
-        # SimObject.allClasses will have been loaded
-        param.ptype
 
 ########################################################################
 #
@@ -854,29 +624,12 @@ depends.sort(key = lambda x: x.name)
 # Generate Python file containing a dict specifying the current
 # buildEnv flags.
 def makeDefinesPyFile(target, source, env):
-    build_env = source[0].get_contents().decode('utf-8')
-
     code = code_formatter()
-    code("""
-import _m5.core
-import m5.util
-
-buildEnv = dict($build_env)
-
-compileDate = _m5.core.compileDate
-gem5Version = _m5.core.gem5Version
-_globals = globals()
-for key,val in _m5.core.__dict__.items():
-    if key.startswith('flag_'):
-        flag = key[5:]
-        _globals[flag] = val
-del _globals
-""")
+    code("buildEnv = $0", FromValue(source[0]))
     code.write(target[0].abspath)
 
-defines_info = Value(build_env)
 # Generate a file with all of the compile options in it
-env.Command('python/m5/defines.py', defines_info,
+env.Command('python/m5/defines.py', ToValue(dict(build_env)),
             MakeAction(makeDefinesPyFile, Transform("DEFINES", 0)))
 PySource('m5', 'python/m5/defines.py')
 
@@ -900,6 +653,8 @@ PySource('m5', 'python/m5/info.py')
 # Create all of the SimObject param headers and enum headers
 #
 
+# Generate all of the SimObject param C++ struct header files
+
 def createSimObjectParamStruct(target, source, env):
     assert len(target) == 1 and len(source) == 1
 
@@ -910,54 +665,6 @@ def createSimObjectParamStruct(target, source, env):
     obj.cxx_param_decl(code)
     code.write(target[0].abspath)
 
-def createSimObjectCxxConfig(is_header):
-    def body(target, source, env):
-        assert len(target) == 1 and len(source) == 1
-
-        name = source[0].get_contents().decode('utf-8')
-        obj = sim_objects[name]
-
-        code = code_formatter()
-        obj.cxx_config_param_file(code, is_header)
-        code.write(target[0].abspath)
-    return body
-
-def createEnumStrings(target, source, env):
-    assert len(target) == 1 and len(source) == 2
-
-    name = source[0].get_text_contents()
-    use_python = source[1].read()
-    obj = all_enums[name]
-
-    code = code_formatter()
-    obj.cxx_def(code)
-    if use_python:
-        obj.pybind_def(code)
-    code.write(target[0].abspath)
-
-def createEnumDecls(target, source, env):
-    assert len(target) == 1 and len(source) == 1
-
-    name = source[0].get_text_contents()
-    obj = all_enums[name]
-
-    code = code_formatter()
-    obj.cxx_decl(code)
-    code.write(target[0].abspath)
-
-def createSimObjectWrappers(target, source, env):
-    name = source[0].get_text_contents()
-    obj = sim_objects[name]
-
-    code = code_formatter()
-    # We want to generate a single .cc file which contains most of the
-    # SimObject autogenerated code to reduce the number of files to compile and
-    # link. We need to pass in whether python is enabled so that the pybind
-    # wrappers are only generated when python is enabled
-    obj.params_create_decl(code, env['USE_PYTHON'])
-    code.write(target[0].abspath)
-
-# Generate all of the SimObject param C++ struct header files
 params_hh_files = []
 for name,simobj in sorted(sim_objects.items()):
     # If this simobject's source changes, we need to regenerate the header.
@@ -979,6 +686,18 @@ for name,simobj in sorted(sim_objects.items()):
 
 # C++ parameter description files
 if GetOption('with_cxx_config'):
+    def createSimObjectCxxConfig(is_header):
+        def body(target, source, env):
+            assert len(target) == 1 and len(source) == 1
+
+            name = source[0].get_contents().decode('utf-8')
+            obj = sim_objects[name]
+
+            code = code_formatter()
+            obj.cxx_config_param_file(code, is_header)
+            code.write(target[0].abspath)
+        return body
+
     for name,simobj in sorted(sim_objects.items()):
         py_source = PySource.modules[simobj.__module__]
         extra_deps = [ py_source.tnode ]
@@ -991,16 +710,14 @@ if GetOption('with_cxx_config'):
         env.Command(cxx_config_cc_file, Value(name),
                     MakeAction(createSimObjectCxxConfig(False),
                     Transform("CXXCPRCC")))
-        env.Depends(cxx_config_hh_file, depends + extra_deps +
-                    [File('params/%s.hh' % name), File('sim/cxx_config.hh')])
-        env.Depends(cxx_config_cc_file, depends + extra_deps +
-                    [cxx_config_hh_file])
+        env.Depends(cxx_config_hh_file, depends + extra_deps)
+        env.Depends(cxx_config_cc_file, depends + extra_deps)
         Source(cxx_config_cc_file)
 
     cxx_config_init_cc_file = File('cxx_config/init.cc')
 
     def createCxxConfigInitCC(target, source, env):
-        assert len(target) == 1 and len(source) == 1
+        assert len(target) == 1
 
         code = code_formatter()
 
@@ -1026,18 +743,34 @@ if GetOption('with_cxx_config'):
         code('} // namespace gem5')
         code.write(target[0].abspath)
 
-    py_source = PySource.modules[simobj.__module__]
-    extra_deps = [ py_source.tnode ]
-    env.Command(cxx_config_init_cc_file, Value(name),
+    env.Command(cxx_config_init_cc_file, [],
         MakeAction(createCxxConfigInitCC, Transform("CXXCINIT")))
-    cxx_param_hh_files = ["cxx_config/%s.hh" % simobj
-        for name,simobj in sorted(sim_objects.items())
-        if not hasattr(simobj, 'abstract') or not simobj.abstract]
-    Depends(cxx_config_init_cc_file, cxx_param_hh_files +
-            [File('sim/cxx_config.hh')])
     Source(cxx_config_init_cc_file)
 
 # Generate all enum header files
+def createEnumStrings(target, source, env):
+    assert len(target) == 1 and len(source) == 2
+
+    name = source[0].get_text_contents()
+    use_python = source[1].read()
+    obj = all_enums[name]
+
+    code = code_formatter()
+    obj.cxx_def(code)
+    if use_python:
+        obj.pybind_def(code)
+    code.write(target[0].abspath)
+
+def createEnumDecls(target, source, env):
+    assert len(target) == 1 and len(source) == 1
+
+    name = source[0].get_text_contents()
+    obj = all_enums[name]
+
+    code = code_formatter()
+    obj.cxx_decl(code)
+    code.write(target[0].abspath)
+
 for name,enum in sorted(all_enums.items()):
     py_source = PySource.modules[enum.__module__]
     extra_deps = [ py_source.tnode ]
@@ -1054,6 +787,18 @@ for name,enum in sorted(all_enums.items()):
     env.Depends(hh_file, depends + extra_deps)
 
 # Generate SimObject Python bindings and create method wrapper files
+def createSimObjectWrappers(target, source, env):
+    name = source[0].get_text_contents()
+    obj = sim_objects[name]
+
+    code = code_formatter()
+    # We want to generate a single .cc file which contains most of the
+    # SimObject autogenerated code to reduce the number of files to compile and
+    # link. We need to pass in whether python is enabled so that the pybind
+    # wrappers are only generated when python is enabled
+    obj.params_create_decl(code, env['USE_PYTHON'])
+    code.write(target[0].abspath)
+
 for name,simobj in sorted(sim_objects.items()):
     py_source = PySource.modules[simobj.__module__]
     extra_deps = [ py_source.tnode ]
@@ -1062,128 +807,7 @@ for name,simobj in sorted(sim_objects.items()):
                 MakeAction(createSimObjectWrappers,
                             Transform("SO PyB/C")))
     env.Depends(cc_file, depends + extra_deps)
-    Source(cc_file)
-
-#
-# Handle debug flags
-#
-def makeDebugFlagCC(target, source, env):
-    assert(len(target) == 1 and len(source) == 1)
-
-    code = code_formatter()
-
-    # delay definition of CompoundFlags until after all the definition
-    # of all constituent SimpleFlags
-    comp_code = code_formatter()
-
-    # file header
-    code('''
-#include "base/compiler.hh" // For namespace deprecation
-#include "base/debug.hh"
-
-namespace gem5
-{
-
-GEM5_DEPRECATED_NAMESPACE(Debug, debug);
-namespace debug
-{
-
-''')
-
-    for name, flag in sorted(source[0].read().items()):
-        n, compound, desc, fmt = flag
-        assert n == name
-
-        # We intentionally make flag a reference to a heap allocated object so
-        # (1) It has a similar interface to a global object like before
-        # (2) It does not get destructed at the end of simulation
-        # The second property is desirable as global objects from different
-        # translation units do not have a defined destruction order, so it'll
-        # be unsafe to access debug flags in their destructor in such cases.
-        if not compound:
-            code('SimpleFlag& $name = *(')
-            code.indent()
-            if fmt:
-                code('new SimpleFlag("$name", "$desc", true)')
-            else:
-                code('new SimpleFlag("$name", "$desc", false)')
-            code.dedent()
-            code(');')
-        else:
-            comp_code('CompoundFlag& $name = *(')
-            comp_code.indent()
-            comp_code('new CompoundFlag("$name", "$desc", {')
-            comp_code.indent()
-            for flag in compound:
-                comp_code('&$flag,')
-            comp_code.dedent()
-            comp_code('})')
-            comp_code.dedent()
-            comp_code(');')
-
-    code.append(comp_code)
-    code()
-    code('} // namespace debug')
-    code('} // namespace gem5')
-
-    code.write(str(target[0]))
-
-def makeDebugFlagHH(target, source, env):
-    assert(len(target) == 1 and len(source) == 1)
-
-    val = eval(source[0].get_contents())
-    name, compound, desc, fmt = val
-
-    code = code_formatter()
-
-    # file header boilerplate
-    code('''\
-#ifndef __DEBUG_${name}_HH__
-#define __DEBUG_${name}_HH__
-
-#include "base/compiler.hh" // For namespace deprecation
-
-namespace gem5
-{
-
-GEM5_DEPRECATED_NAMESPACE(Debug, debug);
-namespace debug
-{
-''')
-
-    if compound:
-        code('class CompoundFlag;')
-    code('class SimpleFlag;')
-
-    if compound:
-        code('extern CompoundFlag& $name;')
-        for flag in compound:
-            code('extern SimpleFlag& $flag;')
-    else:
-        code('extern SimpleFlag& $name;')
-
-    code('''
-} // namespace debug
-} // namespace gem5
-
-#endif // __DEBUG_${name}_HH__
-''')
-
-    code.write(str(target[0]))
-
-# Generate the files for the debug and debug-format flags
-_createAllDebugFlag()
-for name,flag in sorted(debug_flags.items()):
-    n, compound, desc, fmt = flag
-    assert n == name
-
-    hh_file = 'debug/%s.hh' % name
-    env.Command(hh_file, Value(flag),
-                MakeAction(makeDebugFlagHH, Transform("TRACING", 0)))
-
-env.Command('debug/flags.cc', Value(debug_flags),
-            MakeAction(makeDebugFlagCC, Transform("TRACING", 0)))
-Source('debug/flags.cc', add_tags='gem5 trace')
+    Source(cc_file, add_tags='python')
 
 # version tags
 tags = \
@@ -1192,82 +816,11 @@ env.Command('sim/tags.cc', None,
                        Transform("VER TAGS")))
 env.AlwaysBuild(tags)
 
-# Embed python files.  All .py files that have been indicated by a
-# PySource() call in a SConscript need to be embedded into the M5
-# library.  To do that, we compile the file to byte code, marshal the
-# byte code, compress it, and then generate a c++ file that
-# inserts the result into an array.
-def embedPyFile(target, source, env):
-    def c_str(string):
-        if string is None:
-            return "0"
-        return '"%s"' % string
-
-    '''Action function to compile a .py into a code object, marshal it,
-    compress it, and stick it into an asm file so the code appears as
-    just bytes with a label in the data section. The action takes two
-    sources:
-
-    source[0]: Binary used to marshal Python sources
-    source[1]: Python script to marshal
-    '''
-
-    import subprocess
-
-    marshalled = subprocess.check_output(
-            [source[0].abspath, str(source[1])], env=env['ENV'])
-
-    compressed = zlib.compress(marshalled)
-    data = compressed
-    pysource = PySource.tnodes[source[1]]
-    sym = pysource.symname
-
-    code = code_formatter()
-    code('''\
-#include "sim/init.hh"
-
-namespace gem5
-{
-namespace
-{
-
-''')
-    bytesToCppArray(code, 'data_{}'.format(sym), data)
-    code('''
-EmbeddedPython embedded_${sym}(
-    ${{c_str(pysource.arcname)}},
-    ${{c_str(pysource.abspath)}},
-    ${{c_str(pysource.modpath)}},
-    data_${sym},
-    ${{len(data)}},
-    ${{len(marshalled)}});
-
-} // anonymous namespace
-} // namespace gem5
-''')
-    code.write(str(target[0]))
-
-if main['USE_PYTHON']:
-    # Build a small helper that marshals the Python code using the same
-    # version of Python as gem5. This is in an unorthodox location to
-    # avoid building it for every variant.
-    py_marshal = marshal_env.Program('marshal', 'python/marshal.cc')[0]
-
-    for source in PySource.all:
-        marshal_env.Command(source.cpp, [ py_marshal, source.tnode ],
-                        MakeAction(embedPyFile, Transform("EMBED PY")))
-        Source(source.cpp, tags=source.tags, add_tags='python')
-
 ########################################################################
 #
 # Define binaries.  Each different build type (debug, opt, etc.) gets
 # a slightly different build environment.
 #
-
-# List of constructed environments to pass back to SConstruct
-date_source = Source('base/date.cc', tags=[])
-
-Gem5('gem5')
 
 env['SHOBJSUFFIX'] = '${OBJSUFFIX}s'
 
@@ -1330,50 +883,26 @@ for ext in target_exts:
         break
 
 
+# SCons doesn't know to append a library suffix when there is a '.' in the
+# name. Use '_' instead.
+lib_name = 'gem5_${ENV_LABEL}'
+
+lib_filter = with_tag('gem5 lib')
+
+# Without Python, leave out all Python content from the library builds. The
+# option doesn't affect gem5 built as a program.
+if GetOption('without_python'):
+    lib_filter = lib_filter & without_tag('python')
+
+StaticLib(lib_name, lib_filter)
+SharedLib(lib_name, lib_filter)
+
+Gem5('gem5', with_any_tags('gem5 lib', 'main'))
+
+
 # Function to create a new build environment as clone of current
 # environment 'env' with modified object suffix and optional stripped
 # binary.
 for env in (envs[e] for e in needed_envs):
-    # SCons doesn't know to append a library suffix when there is a '.' in the
-    # name.  Use '_' instead.
-    libname = 'gem5_${ENV_LABEL}'
-
-    lib_sources = Source.all.with_tag(env, 'gem5 lib')
-
-    # Without Python, leave out all Python content from the library
-    # builds.  The option doesn't affect gem5 built as a program
-    if GetOption('without_python'):
-        lib_sources = lib_sources.without_tag(env, 'python')
-
-    static_objs = list([ s.static(env) for s in lib_sources ])
-    shared_objs = list([ s.shared(env) for s in lib_sources ])
-
-    static_date = date_source.static(env)
-    env.Depends(static_date, static_objs)
-    static_objs.extend(static_date)
-
-    shared_date = date_source.shared(env)
-    env.Depends(shared_date, shared_objs)
-    shared_objs.extend(shared_date)
-
-    main_objs = [ s.static(env) for s in Source.all.with_tag(env, 'main') ]
-
-    # First make a library of everything but main() so other programs can
-    # link against m5.
-    static_lib = env.StaticLibrary(libname, static_objs)
-    shared_lib = env.SharedLibrary(libname, shared_objs)
-
-    # Keep track of the object files generated so far so Executables can
-    # include them.
-    env['STATIC_OBJS'] = static_objs
-    env['SHARED_OBJS'] = shared_objs
-    env['MAIN_OBJS'] = main_objs
-
-    env['STATIC_LIB'] = static_lib
-    env['SHARED_LIB'] = shared_lib
-
-    # Record some settings for building Executables.
-    env['EXE_SUFFIX'] = '${ENV_LABEL}'
-
-    for cls in ExecutableMeta.all:
+    for cls in TopLevelMeta.all:
         cls.declare_all(env)
