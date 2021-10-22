@@ -50,12 +50,12 @@ PpResult_t PpTask_allocate_prime(PpTask_t* pp_ta){
     //considering bigest boundaries alignment
     size_to_allocate+=bound_size;
     pp_ta->prime_alloc=calloc(size_to_allocate,1);
-    printf("alloc_end=%lx\n",pp_ta->prime_alloc+size_to_allocate);
+    printf("alloc_end=%lx\n",(size_t)(pp_ta->prime_alloc+size_to_allocate));
     
     //realign
     pp_ta->prime_set=(char*)(((size_t)pp_ta->prime_alloc+(bound_size))&~bound_mask);
-    printf("set_end=%lx\n",pp_ta->prime_set+pp_ta->prime_size);
-    for(size_t* a=pp_ta->prime_set;a!=pp_ta->prime_set+pp_ta->prime_size;a+=sizeof(size_t))
+    printf("set_end=%lx\n",(size_t)(pp_ta->prime_set+pp_ta->prime_size));
+    for(size_t* a=(size_t*)pp_ta->prime_set;a!=(size_t*)(pp_ta->prime_set+pp_ta->prime_size);a+=sizeof(size_t))
         *a=0xdeadbeef;
     pp_ta->prime_res_len=pp_ta->prime_size/line_size;
     pp_ta->prime_res=malloc(sizeof(PpTime_t)*pp_ta->prime_res_len);
@@ -115,6 +115,9 @@ PpResult_t PpTask_probe_victim(PpTask_t* pp_ta){
     PpTask_comp_stepindex(pp_ta,&step,&index);
     return PpTask_probe(pp_ta,index,step);
 }
+PpResult_t PpTask_probe_all(PpTask_t* pp_ta){
+    return PpTask_probe(pp_ta,0,1);
+}
 PpResult_t PpTask_prime_victim(PpTask_t* pp_ta){
     size_t step,index;
     PpTask_comp_stepindex(pp_ta,&step,&index);
@@ -144,6 +147,7 @@ PpResult_t PpTask_probe(PpTask_t* pp_ta,uint32_t start_index,size_t step){//step
     }
     return PP_RESULT_OK;
 }
+
 void PpTask_addr_dbg(PpTask_t* pp_ta,size_t addr){
     size_t line_size=PpCacheInfo_line_size(&pp_ta->info);
     size_t line_offset=addr&(line_size-1);
@@ -166,7 +170,44 @@ PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,size_t step){//step
     return PP_RESULT_OK;
 }
 
+PpResult_t PpTask_victim_result(PpTask_t* pp_ta,PpTime_t** res_tab,size_t* tab_size){
+    size_t step,index,ltab_size;
+    PpTask_comp_stepindex(pp_ta,&step,&index);
+    ltab_size=pp_ta->prime_res_len/step;
+    if(tab_size==NULL) //no size information
+        return PP_RESULT_FAIL;
 
+    if(res_tab!=NULL && *tab_size>=ltab_size){
+        int j=0;
+        for(int i=index;i<pp_ta->prime_res_len;i+=step){
+            *res_tab[j++]=pp_ta->prime_res[i];
+        }
+        return PP_RESULT_OK;
+    }
+    *tab_size=ltab_size;
+    return PP_RESULT_BUFFER_OVERFLOW;
+}
+PpResult_t PpTask_victim_result_dbg(PpTask_t* pp_ta){
+    size_t step,index;
+    PpTask_comp_stepindex(pp_ta,&step,&index);
+    int j=0;
+    for(int i=index;i<pp_ta->prime_res_len;i+=step){
+            printf("res_tab[%i]=%li\n",j++,pp_ta->prime_res[i]);
+    }
+    return PP_RESULT_OK;
+}
+PpResult_t PpTask_victim_result_max_dbg(PpTask_t* pp_ta){
+    size_t step,index;
+    PpTask_comp_stepindex(pp_ta,&step,&index);
+    int i=index;
+    PpTime_t max=pp_ta->prime_res[i]; 
+    for(i+=step;i<pp_ta->prime_res_len;i+=step){
+        if(pp_ta->prime_res[i]>max)
+            max=pp_ta->prime_res[i];
+    }
+    printf("max=%lu\n",max);
+    return PP_RESULT_OK;
+}
 
 void PpTask_dbg(PpTask_t* pp_ta){
     printf("PpTask@%lx:\n",(uint64_t)pp_ta);

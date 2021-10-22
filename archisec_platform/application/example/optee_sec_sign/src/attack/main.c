@@ -4,7 +4,7 @@
 #include "pp.h"
 #include "m5_tools.h"
 
-int main() {
+int main(int argc, char* argv[]) {
     long long unsigned start,end;
    arm_v8_timing_init();
    // printf() displays the string inside quotation
@@ -13,8 +13,12 @@ int main() {
    PpTask_t* ta=PpTask_init(&ci,0x6062478,PP_VICTIM_PHYS);
    PpTask_dbg(ta);
    PpTask_prime_victim(ta);
-   while(1)
-        PpTask_probe_victim(ta);
+   //m5_roi();
+   while(1){
+        PpTask_probe_all(ta);
+        //PpTask_victim_result_max_dbg(ta);
+   }
+   //m5_roi();
    while(1){
        start= arm_v8_get_timing();
         sleep(1);

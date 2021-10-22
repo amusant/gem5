@@ -83,7 +83,7 @@ ORIGINAL_TEMPLATE_DIR=../../template/linux_optee_on_aarch64/
 #****************************************************************
 #LIBS & DISKS
 #****************************************************************
-HOST_LIBS = teec m5#handle Manually 
+HOST_LIBS = teec m5 ssl crypto#handle Manually 
 ATTACK_LIBS = m m5#handle Manually
 H_ARCHI_LIBS =  #(lib from ../../lib) : automatically built HOST
 A_ARCHI_LIBS =  #(lib from ../../lib) : automatically built ATTACK
@@ -100,8 +100,8 @@ TARGET_DISK_SIZE=32M
 #*********************************************************************
 #User configuration 
 #*********************************************************************
-CPU_COUNT?=1
-CPU_TYPE=atomic
+CPU_COUNT?=2
+CPU_TYPE=hpi
 #*****************************************************
 #GEM5
 #*****************************************************
@@ -276,7 +276,7 @@ system/semihosting/Image: $(TFA_PRODUCTS)
 #cleaning
 #**********************************************
 clean_m5out:
-	$(RM) -fr m5out
+	$(RM) -fr m5out/$(CPU_TYPE)
 clean:
 	$(RM) -fr bin
 	$(RM) -fr obj

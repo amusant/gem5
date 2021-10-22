@@ -58,7 +58,8 @@ PpResult_t PpTask_prime_all(PpTask_t* pp_ta);
 PpResult_t PpTask_prime_victim(PpTask_t* pp_ta);
 PpResult_t PpTask_victim_result(PpTask_t* pp_ta,PpTime_t** res_tab,size_t* tab_size);
 PpResult_t PpTask_all_result(PpTask_t* pp_ta,PpTime_t** res_tab,size_t* tab_size);
-
+PpResult_t PpTask_victim_result_dbg(PpTask_t* pp_ta);
+PpResult_t PpTask_victim_result_max_dbg(PpTask_t* pp_ta);
 void Pptask_close(PpTask_t* pp_ta);
 
 void PpTask_dbg(PpTask_t* pp_ta);

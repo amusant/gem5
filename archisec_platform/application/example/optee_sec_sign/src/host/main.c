@@ -12,6 +12,9 @@
 #include <sys/stat.h>
 #include <string.h>
 #include "m5_tools.h"
+#include <openssl/bn.h>
+#include <openssl/rsa.h>
+#include <openssl/pem.h>
 
 /* OP-TEE TEE client API (built by optee_client) */
 #include <tee_client_api.h>
@@ -66,12 +69,10 @@ char* load_file_tobuff(const char* filename,size_t* size_ptr){
 	struct stat stat;
 	fstat(fileno(fd), &stat);
 	size_t size=stat.st_size;
+	printf("size=%lx\n",size);
 	char* source=malloc(size);
-	char symbol;
-	while((symbol = getc(fd)) != EOF)
-    {
-        strcat(source, &symbol);
-    }
+	//char symbol;
+	fread(source, size,1,fd);
 	fclose(fd);
 	if(size_ptr!=NULL)
 		*size_ptr=size;
@@ -102,24 +103,47 @@ TEEC_Result open_keys(TEEC_Session* sess){
 	memset(&op, 0, sizeof(op));
 	size_t pub_size,priv_size;
 	printf("Loading Keys from public.pem and private.pem\n");
-	char* public_key=load_file_tobuff("public.pem",&pub_size);
-    char* private_key=load_file_tobuff("private.pem",&priv_size);
-	char* modulus=NULL;
+	//char* public_key=load_file_tobuff("public.pem",&pub_size);
+    //char* private_key=load_file_tobuff("private.pem",&priv_size);
+	FILE* priv_file=fopen("private.pem","r");
+	FILE* pub_file=fopen("public.pem","r");
+	RSA* rsa = RSA_new();
+	PEM_read_RSAPrivateKey(priv_file, &rsa, NULL, NULL);
+	//PEM_read_RSAPublicKey(pub_file, &rsa, NULL, NULL);
+	printf("file_read\n");
+	fclose(priv_file);
+	fclose(pub_file);
+	const BIGNUM* mod_bn,*priv_bn,*pub_bn;
+	RSA_get0_key(rsa, &mod_bn, &priv_bn, &pub_bn);
 	
+	size_t modulus_size=BN_num_bytes(mod_bn);
+	size_t public_size=BN_num_bytes(pub_bn);
+	size_t private_size=BN_num_bytes(priv_bn);
+	printf("keys_extracted, key_size=%li\n",modulus_size);
+	char* modulus= malloc(modulus_size+1);
+	char* public_key=malloc(public_size+1);
+	char* private_key= malloc(private_size+1);
+	BN_bn2bin(mod_bn, (unsigned char *)modulus);
+	BN_bn2bin(pub_bn, (unsigned char *)public_key);
+	BN_bn2bin(priv_bn, (unsigned char *)private_key);
+	modulus[modulus_size]=0;
+	public_key[public_size]=0;
+	private_key[private_size]=0;
+	printf("Passing keys to the TA\n");
 	op.paramTypes = TEEC_PARAM_TYPES(TEEC_MEMREF_TEMP_INPUT,TEEC_MEMREF_TEMP_INPUT,
 					 TEEC_MEMREF_TEMP_INPUT, TEEC_NONE);
 	op.params[0].tmpref.buffer=public_key;
-	op.params[0].tmpref.size=pub_size;
+	op.params[0].tmpref.size=public_size;
 	op.params[1].tmpref.buffer=private_key;
-	op.params[1].tmpref.size=priv_size;
+	op.params[1].tmpref.size=private_size;
 	op.params[2].tmpref.buffer=modulus;
-	op.params[2].tmpref.size=0;
+	op.params[2].tmpref.size=modulus_size;
 	res = TEEC_InvokeCommand(sess, TA_ACIPHER_CMD_LOAD_KEY, &op, &eo);
 	if (res){
 		teec_err(res, eo, "TEEC_InvokeCommand(TA_ACIPHER_CMD_LOAD_KEY)");
 		return res;
 	}
-	printf("keys loaded\n");	
+	printf("keys loaded\n");
 	return res;	
 		 
 }
@@ -137,10 +161,11 @@ int main(int argc, char *argv[])
 	const TEEC_UUID uuid = TA_ACIPHER_UUID;
 	
 	get_args(argc, argv, &key_size, &inbuf, &inbuf_len);
+	printf("launching the Host application\n");
 	res = TEEC_InitializeContext(NULL, &ctx);
 	if (res)
 		errx(1, "TEEC_InitializeContext(NULL, x): %#" PRIx32, res);
-
+	printf("Opening session\n");
 	res = TEEC_OpenSession(&ctx, &sess, &uuid, TEEC_LOGIN_PUBLIC, NULL,
 			       NULL, &eo);
 	if (res)
@@ -154,6 +179,7 @@ int main(int argc, char *argv[])
 					 TEEC_NONE, TEEC_NONE);
 	op.params[0].tmpref.buffer = inbuf;
 	op.params[0].tmpref.size = inbuf_len;
+	op.params[1].tmpref.size=0;
 
 	res = TEEC_InvokeCommand(&sess, TA_ACIPHER_CMD_ENCRYPT, &op, &eo);
 	if (eo != TEEC_ORIGIN_TRUSTED_APP || res != TEEC_ERROR_SHORT_BUFFER)

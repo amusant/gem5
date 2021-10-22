@@ -9,7 +9,8 @@ ARCH= -mabi=lp64 -march=armv8.1-a
 #****************************************************************
 #src dir & object (HOST)
 #****************************************************************
-H_LIB_DIR:=lib/ $(TEEC_EXPORT)/ $(GEM5_PATH)/ $(GEM5_PATH)/util/m5/build/arm64/out/ $(TFA_DIR)/out-br/target/usr/lib
+H_LIB_DIR:=lib/ $(TEEC_EXPORT)/ $(GEM5_PATH)/ $(GEM5_PATH)/util/m5/build/arm64/out/ \
+$(TFA_DIR)/out-br/target/usr/lib $(TFA_DIR)/out-br/target/usr/lib64
 H_LIB_LIST=$(HOST_LIBS) $(H_ARCHI_LIBS)
 H_INCLUDE_DIR+=inc include/ host $(addsuffix /include,$(H_LIB_DIR)) $(addsuffix /inc,$(H_LIB_DIR)) 
 H_SRC_DIR=src/host/

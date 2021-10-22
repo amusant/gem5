@@ -62,7 +62,7 @@ Most of the configuration has to be done in ``Makefile`` they are however other 
 - ``ta_mk/user_ta_header_defines.h`` contains information that are stored inside the application header and describe how the TA is loaded.
 - The ``TA_BINARY`` From the ``Makefile`` have to agree with the ``TA_UUID`` define from ``ta_mk/user_ta_header_defines.h`` 
 # Attacking
-    0x6062478 => 0x478 => 0x440 => [(0x440+i)//64 for i in range(0,0xf000,0x1000)]
+   0x6062498 => 0x478 => 0x440 => [(0x440+i)//64 for i in range(0,0xf000,0x1000)]
 
 # Contact
 > Quentin Forciol : <quentin.forcioli@telecom-paris.fr>

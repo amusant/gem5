@@ -11,10 +11,11 @@ echo "second script call";
 mount /dev/vdb /mnt
 #*********************************************
 xtest --install-ta /mnt/ta
-#/mnt/attack &
+/mnt/attack > /dev/ttyAMA2 &
+#/mnt/attack > /dev/ttyAMA2 #&
 #roi
 cd /mnt/
 /mnt/main 1024 "test message"
 #roi
-#m5 exit
+m5 exit
 fi;

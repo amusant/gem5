@@ -69,33 +69,32 @@ static TEE_Result cmd_load_key(struct acipher *state, uint32_t pt,
 
 	
 
+	
+	char* pub_buf=params[0].memref.buffer;
+	size_t pub_size=params[0].memref.size;
+	char* priv_buf=params[1].memref.buffer;
+	size_t priv_size=params[1].memref.size;
+	char* mod_buf=params[2].memref.buffer;
+	size_t mod_size=params[2].memref.size;
+	key_size=mod_size*8;
+
+
+	TEE_Attribute  rsa_pair_attr[3];
+	TEE_Attribute* modulus=&rsa_pair_attr[0];
+	TEE_Attribute* pub=&rsa_pair_attr[1];
+	TEE_Attribute* priv=&rsa_pair_attr[2];
+	//key_size=mbedtls_mpi_bitlen(&pk_pair->E);
 	res = TEE_AllocateTransientObject(key_type, key_size, &key);
 	if (res) {
 		EMSG("TEE_AllocateTransientObject(%#" PRIx32 ", %" PRId32 "): %#" PRIx32, key_type, key_size, res);
 		return res;
 	}
-	char* pub_buf=params[0].memref.buffer;
-	size_t pub_size=params[0].memref.size;
-	char* priv_buf=params[1].memref.buffer;
-	size_t priv_size=params[1].memref.size;
 	
-	mbedtls_pk_context pk;
-	mbedtls_pk_init(&pk);
-	mbedtls_pk_setup(&pk, mbedtls_pk_info_from_type(MBEDTLS_PK_RSA));
-	mbedtls_rsa_context *pk_pair = mbedtls_pk_rsa(pk);
-
-	mbedtls_pk_parse_key(&pk,(uint8_t*)priv_buf,priv_size,NULL,NULL);
-	mbedtls_pk_parse_public_key(&pk,(uint8_t*)pub_buf,pub_size);
-	TEE_Attribute  rsa_pair_attr[3];
-	TEE_Attribute* modulus=&rsa_pair_attr[0];
-	TEE_Attribute* pub=&rsa_pair_attr[1];
-	TEE_Attribute* priv=&rsa_pair_attr[2];
-	TEE_InitRefAttribute(modulus,TEE_ATTR_RSA_MODULUS,&pk_pair->N,mbedtls_mpi_size(&pk_pair->N));
-	TEE_InitRefAttribute(pub,TEE_ATTR_RSA_PUBLIC_EXPONENT ,&pk_pair->E,mbedtls_mpi_size(&pk_pair->E));
-	TEE_InitRefAttribute(priv,TEE_ATTR_RSA_PRIVATE_EXPONENT ,&pk_pair->D,mbedtls_mpi_size(&pk_pair->D));
+	TEE_InitRefAttribute(modulus,TEE_ATTR_RSA_MODULUS,mod_buf,mod_size);
+	TEE_InitRefAttribute(pub,TEE_ATTR_RSA_PUBLIC_EXPONENT ,pub_buf,pub_size);
+	TEE_InitRefAttribute(priv,TEE_ATTR_RSA_PRIVATE_EXPONENT ,priv_buf,priv_size);
 	//populate modulus
 	
-
 	res = TEE_PopulateTransientObject(key, rsa_pair_attr,3);
 	if (res) {
 		EMSG("TEE_PopulateTransientObject(): %#", res);
@@ -144,7 +143,7 @@ static TEE_Result cmd_enc(struct acipher *state, uint32_t pt,
 	inbuf_len = params[0].memref.size;
 	outbuf = params[1].memref.buffer;
 	outbuf_len = params[1].memref.size;
-
+	EMSG("Signing outbuf_len:0x%x",outbuf_len);
 
 	res = TEE_AllocateOperation(&op, alg, TEE_MODE_SIGN,
 				    key_info.maxObjectSize);
@@ -169,11 +168,16 @@ static TEE_Result cmd_enc(struct acipher *state, uint32_t pt,
 		EMSG("TEE_SetOperationKey: %#" PRIx32, res);
 		goto out;
 	}
+	if(outbuf_len>0){
 	m5_roi();//ROI IN
 	res = TEE_AsymmetricSignDigest(op, NULL, 0, hash, hash_len, outbuf,
 				    &outbuf_len);
-		EMSG("TEE_AsymmetricSignDigest finished");
 	m5_roi();//ROI OUT
+	}else{
+		res = TEE_AsymmetricSignDigest(op, NULL, 0, hash, hash_len, outbuf,
+				    &outbuf_len);
+	}
+	EMSG("TEE_AsymmetricSignDigest finished");
 	if (res) {
 		EMSG("TEE_AsymmetricSignDigest(%" PRId32 ", %" PRId32 "): %#" PRIx32, hash_len, params[1].memref.size, res);
 	}

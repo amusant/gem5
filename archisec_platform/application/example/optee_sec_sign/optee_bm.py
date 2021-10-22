@@ -721,7 +721,8 @@ def main():
     root.system = create(args)
     root.apply_config(args.param)
     if args.start_in_roi:
-        m5.instantiate("m5out/roi_cpt")
+        cpt_dir = os.path.join(m5.options.outdir, "roi_cpt")
+        m5.instantiate(cpt_dir)
     elif args.restore is not None:
         m5.instantiate(args.restore)
     else:
