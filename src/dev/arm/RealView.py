@@ -1451,10 +1451,7 @@ class VExpress_GEM5_Foundation(VExpress_GEM5_Base):
                 self.clcd,
                 self.sp810_fake,
         ]
-    def _on_chip_memory(self):
-        return super(VExpress_GEM5_Foundation, self)._on_chip_memory() + [
-                self.trusted_dram
-        ]
+
     def setupBootLoader(self, cur_sys, loc, boot_loader=None):
         if boot_loader is None:
             boot_loader = [ loc('boot_v2.arm64') ]

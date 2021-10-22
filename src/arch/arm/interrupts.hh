@@ -128,10 +128,6 @@ class Interrupts : public BaseInterrupts
     };
 
     bool takeInt(InterruptTypes int_type) const;
-    //this function check for FIQ or IRQ that changed nature of interrupt
-    //because of EL change
-    //(G1NS et G1S IRQ are FIQ if not in the right security setting)
-    void checkForFiqIrqMutation() const;
 
     bool
     checkInterrupts() const override
@@ -168,15 +164,9 @@ class Interrupts : public BaseInterrupts
         bool take_irq = takeInt(INT_IRQ);
         bool take_fiq = takeInt(INT_FIQ);
         bool take_ea =  takeInt(INT_ABT);
-        bool is_irq =(interrupts[INT_IRQ] && take_irq);
-        bool is_fiq =(interrupts[INT_FIQ] && take_fiq);
-        if (is_irq || is_fiq) {
-            checkForFiqIrqMutation();
-            is_irq =(interrupts[INT_IRQ] && take_irq);
-            is_fiq =(interrupts[INT_FIQ] && take_fiq);
-        }
-        return (    is_irq                                          ||
-                    is_fiq                                          ||
+
+        return ((interrupts[INT_IRQ] && take_irq)                   ||
+                (interrupts[INT_FIQ] && take_fiq)                   ||
                 (interrupts[INT_ABT] && take_ea)                    ||
                 ((interrupts[INT_VIRT_IRQ] || hcr.vi) && allowVIrq) ||
                 ((interrupts[INT_VIRT_FIQ] || hcr.vf) && allowVFiq) ||
