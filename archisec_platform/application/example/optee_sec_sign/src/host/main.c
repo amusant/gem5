@@ -63,21 +63,6 @@ static void teec_err(TEEC_Result res, uint32_t eo, const char *str)
 {
 	errx(1, "%s: %#" PRIx32 " (error origin %#" PRIx32 ")", str, res, eo);
 }
-char* load_file_tobuff(const char* filename,size_t* size_ptr){
-	FILE* fd=fopen(filename, "rb");
-	if(fd==NULL)return NULL;
-	struct stat stat;
-	fstat(fileno(fd), &stat);
-	size_t size=stat.st_size;
-	printf("size=%lx\n",size);
-	char* source=malloc(size);
-	//char symbol;
-	fread(source, size,1,fd);
-	fclose(fd);
-	if(size_ptr!=NULL)
-		*size_ptr=size;
-	return source;
-}
 TEEC_Result gen_keys(TEEC_Session* sess,size_t key_size){
 	TEEC_Operation op;
 	TEEC_Result res;
@@ -101,18 +86,12 @@ TEEC_Result open_keys(TEEC_Session* sess){
 	TEEC_Result res;
 	uint32_t eo;
 	memset(&op, 0, sizeof(op));
-	size_t pub_size,priv_size;
 	printf("Loading Keys from public.pem and private.pem\n");
-	//char* public_key=load_file_tobuff("public.pem",&pub_size);
-    //char* private_key=load_file_tobuff("private.pem",&priv_size);
 	FILE* priv_file=fopen("private.pem","r");
-	FILE* pub_file=fopen("public.pem","r");
 	RSA* rsa = RSA_new();
 	PEM_read_RSAPrivateKey(priv_file, &rsa, NULL, NULL);
-	//PEM_read_RSAPublicKey(pub_file, &rsa, NULL, NULL);
 	printf("file_read\n");
 	fclose(priv_file);
-	fclose(pub_file);
 	const BIGNUM* mod_bn,*priv_bn,*pub_bn;
 	RSA_get0_key(rsa, &mod_bn, &priv_bn, &pub_bn);
 	
@@ -180,7 +159,7 @@ int main(int argc, char *argv[])
 	op.params[0].tmpref.buffer = inbuf;
 	op.params[0].tmpref.size = inbuf_len;
 	op.params[1].tmpref.size=0;
-
+	printf("Calling to Prepare out buffer\n");
 	res = TEEC_InvokeCommand(&sess, TA_ACIPHER_CMD_ENCRYPT, &op, &eo);
 	if (eo != TEEC_ORIGIN_TRUSTED_APP || res != TEEC_ERROR_SHORT_BUFFER)
 		teec_err(res, eo, "TEEC_InvokeCommand(TA_ACIPHER_CMD_ENCRYPT)");
@@ -189,7 +168,7 @@ int main(int argc, char *argv[])
 	if (!op.params[1].tmpref.buffer)
 		err(1, "Cannot allocate out buffer of size %zu",
 		    op.params[1].tmpref.size);
-	
+	printf("Launching hash and sign process\n");
 	res = TEEC_InvokeCommand(&sess, TA_ACIPHER_CMD_ENCRYPT, &op, &eo);
 	if (res)
 		teec_err(res, eo, "TEEC_InvokeCommand(TA_ACIPHER_CMD_ENCRYPT)");

@@ -531,8 +531,8 @@ def create(args):
     system.realview.gic.gicv4 = False
 
     system.highest_el_is_64 = True
-    system.have_virtualization = True
-    system.have_security = True
+    system.release.add(ArmExtension('SECURITY'))
+    system.release.add(ArmExtension('VIRTUALIZATION'))
     
     workload_class = workloads.workload_list.get(args.workload)
     system.workload = workload_class(
@@ -584,6 +584,9 @@ def change_debug_flags(flags,turn_off=False):
             m5.debug.flags[flag].enable()
 roi_started_once=False
 def enter_roi(args):
+    if args.ignore_roi:
+        print("ROI signal ignored")
+        return
     global in_roi
     in_roi=True
     global roi_started_once
@@ -696,9 +699,8 @@ def main():
 
     parser.add_argument("--start-in-roi", action="store_true", default=False,
                         help="Start in the Region of Interest")                  
-    parser.add_argument("--roi-with-cp", action="store_true",
-                        help="Deploy a roi between 2 checkpoint")
-                
+    parser.add_argument("--ignore_roi", action="store_true",
+                        help="ignore m5 fail 3 roi signifying roi entering")
     parser.add_argument("--roi-stdout", default=None,  type=str,
                         help="stdout overide for roi")
     parser.add_argument("--roi-debug-flags", metavar="FLAG[,FLAG]", type=str,

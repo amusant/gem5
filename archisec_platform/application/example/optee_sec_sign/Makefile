@@ -126,11 +126,11 @@ CONFIG_OPTIONS_GDB= --param 'system.workload.wait_for_remote_gdb = True'
 ifeq (,$(wildcard m5out/$(CPU_TYPE)/cpt.*))
 	CONFIG_RESTORE_CHECKPOINT=
 else
-	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/$(CPU_TYPE)/cpt.*) --roi-with-cp --roi-stdout=roi.log
+	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/$(CPU_TYPE)/cpt.*) --roi-stdout=roi.log
 endif
 ROI_LOG=res/roi.log
 CONFIG_ROI=--roi-stdout=$(ROI_LOG)  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
-CONFIG_ROI_CHECKPOINT= --roi-with-cp --start-in-roi --roi-stdout=$(ROI_LOG) --roi-debug-flags=$(ROI_DEBUG_FLAGS)
+CONFIG_ROI_CHECKPOINT= --start-in-roi --roi-stdout=$(ROI_LOG) --roi-debug-flags=$(ROI_DEBUG_FLAGS)
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
 CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT) $(CONFIG_ROI)
 CONFIG_FILE_PATH=$(CONFIG_FILE)
@@ -212,9 +212,10 @@ gem5_q:  $(TARGET_DISK) required_to_run
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
 gem5_roi:  $(TARGET_DISK) required_to_run
 	$(GEM5_CL) $(GEM5_ROI_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_ROI_CHECKPOINT) $(CONFIG_AUTO_SHELL)
-	
 gem5_qr: $(TARGET_DISK) required_to_run
-	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_SHELL) 
+	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_SHELL)
+gem5_q_noroi: $(TARGET_DISK) required_to_run
+	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS) --ignore_roi
 gem5_dd:  $(TARGET_DISK)  required_to_run
 	$(GEM5_DBG_CL) $(GEM5_DEBUG_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
 gem5_i: $(TARGET_DISK) required_to_run
@@ -248,9 +249,10 @@ $(TARGET_TA): $(TFA_PRODUCTS)
 	$(MKDIR) -p $(TARGET_DISKS_DIR) 
 	$(MKDIR) -p $(TARGET_DISKS_DIR)/ta
 	$(CP) $(TARGET_TA) $(TARGET_DISKS_DIR)/ta/
+$(TARGET_DISKS_DIR)/private.pem:
+	openssl genrsa -out $@ 1024
 
-
-$(TARGET_DISK): $(wildcard $(TARGET_DISKS_DIR)/*) Makefile $(TARGET_TA) $(TARGET_HOST) $(TFA_PRODUCTS) $(TARGET_ATTACK)
+$(TARGET_DISK): $(wildcard $(TARGET_DISKS_DIR)/*) Makefile $(TARGET_TA) $(TARGET_HOST) $(TARGET_ATTACK) $(TARGET_DISKS_DIR)/private.pem
 	rm -f $(TARGET_DISK)
 	mke2fs -b 1024 -L "OPTEE-archisec" -d $(TARGET_DISKS_DIR) -r 1 -m 5 -t ext2 -N 0 -O ^64bit $(TARGET_DISK) $(TARGET_DISK_SIZE)
 
