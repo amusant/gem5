@@ -31,7 +31,41 @@ all: binaries/bl1.bin binaries/fip.bin binaries/u-boot.bin disks/rootfs.ext2 sem
 #linux (5.9 => optee 3.12)
 #****************************************************************
 linux:
+	#clone repos
 	git clone https://github.com/linaro-swg/linux.git -b optee-3.12.0
+	#git -C linux checkout optee-3.12.0
+	git clone https://gem5.googlesource.com/arm/linux linux-gem5
+	git clone https://github.com/CarlosAndresLARA/patches
+
+	#patch cpufreq
+	rm -r linux/drivers/cpufreq; cp -r linux-gem5/drivers/cpufreq linux/drivers/
+	rm linux/include/linux/cpufreq.h; cp linux-gem5/include/linux/cpufreq.h linux/include/linux/
+	rm linux/include/linux/sched/cpufreq.h; cp linux-gem5/include/linux/sched/cpufreq.h linux/include/linux/sched/
+	cp linux-gem5/include/linux/gem5_energy_ctrl.h linux/include/linux/
+
+	#patch Kconfig.x86 
+	patch linux/drivers/cpufreq/Kconfig.x86 < patches/Kconfig.x86.patch
+
+	#patch cpufreq.h, sched/cpufreq.h, cpufreq.c, cpufreq_governor.c, cpufreq-dt.c, qoriq-cpufreq.c, arm_big_little.c
+	patch linux/include/linux/cpufreq.h < patches/cpufreq.h.patch
+	patch linux/include/linux/sched/cpufreq.h < patches/sched_cpufreq.h.patch
+	patch linux/drivers/cpufreq/cpufreq.c < patches/cpufreq.c.patch
+	patch linux/drivers/cpufreq/cpufreq_governor.c < patches/cpufreq_governor.c.patch
+	patch linux/drivers/cpufreq/cpufreq-dt.c < patches/cpufreq-dt.c.patch
+	patch linux/drivers/cpufreq/qoriq-cpufreq.c < patches/qoriq-cpufreq.c.patch
+	patch linux/drivers/cpufreq/arm_big_little.c < patches/arm_big_little.c.patch
+
+	#patch clk
+	cp -r linux-gem5/drivers/clk/gem5/ linux/drivers/clk/
+
+	#patch Kconfig, Makefile
+	patch linux/drivers/clk/Kconfig < patches/Kconfig.patch
+	patch linux/drivers/clk/Makefile < patches/Makefile.patch
+
+	#patch kernel
+	cp linux-gem5/kernel/m5struct.c linux/kernel/
+	patch linux/kernel/Makefile < patches/Kernel_Makefile.patch
+
 linux-defconfig: linux
 	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux defconfig
 linux-config: linux
@@ -137,12 +171,12 @@ BR2_PACKAGE_OPENSSL ?=y
 BR2_PACKAGE_OPTEE_OS_EXT=y
 BR2_TARGET_ROOTFS_CPIO=y
 BR2_TARGET_ROOTFS_CPIO_GZIP=y
-BR2_LINUX_KERNEL=y
+BR2_LINUX_KERNEL=n
 BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE=optee-3.12.0
 BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION=optee-3.12.0 
 BR2_LINUX_KERNEL_CUSTOM_GIT=y
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
-BR2_LINUX_KERNEL_CUSTOM_REPO_URL=https://github.com/linaro-swg/linux.git
+BR2_LINUX_KERNEL_CUSTOM_REPO_URL=https://github.com/none
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE=$(CURDIR)/linux.config
 BR2_LINUX_KERNEL_EXT_SITE=$(CURDIR)/linux
 BR2_LINUX_KERNEL_INSTALL_TARGET=y
