@@ -1,5 +1,6 @@
 from cache_lib import *
 from cache_visu import *
+from cache_terminal import *
 import cache_lib
 
 def to_csv_line(obj):
@@ -27,7 +28,8 @@ def from_csv_line(line):
 		i+=1
 	print(obj)
 	return obj
-cd=CacheDrawing(64,1024,16)
+cd=CacheTerminalDisp(64,1024,16)
+
 cd.add_entry_type(~TlbEntry.TlbModel(2,1,1,0))#el1/2/3
 cd.add_entry_type(~TlbEntry.TlbModel(3,0,0,0))#el0
 cd.add_entry_type(~TlbEntry.TlbModel(2,1,1,1))#el1/2/3s pxn=1

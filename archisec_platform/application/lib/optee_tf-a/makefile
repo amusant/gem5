@@ -69,12 +69,12 @@ linux:
 linux-defconfig: linux
 	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux defconfig
 linux-config: linux
-	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux menuconfig KCONFIG_CONFIG=$(realpath linux.config)
+	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux menuconfig KCONFIG_CONFIG=$(realpath linux.config) 
 linux-clean: linux
 	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux distclean	
 linux-build: semihosting/Image
-semihosting/Image:
-	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux -j $(JOB_COUNT) KCONFIG_CONFIG=$(realpath linux.config)
+semihosting/Image:linux.config linux
+	$(MAKE) ARCH=arm64 CROSS_COMPILE=$(CROSS_COMPILE) -C linux -j $(JOB_COUNT) KCONFIG_CONFIG=$(realpath linux.config) 
 	mkdir -p semihosting
 	cp linux/arch/arm64/boot/Image ./semihosting
 #semihosting/Image: out-br/images/Image
@@ -173,10 +173,10 @@ BR2_TARGET_ROOTFS_CPIO=y
 BR2_TARGET_ROOTFS_CPIO_GZIP=y
 BR2_LINUX_KERNEL=n
 BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE=optee-3.12.0
-BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION=optee-3.12.0 
+BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION=optee-3.12.0
 BR2_LINUX_KERNEL_CUSTOM_GIT=y
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
-BR2_LINUX_KERNEL_CUSTOM_REPO_URL=https://github.com/none
+BR2_LINUX_KERNEL_CUSTOM_REPO_URL=no://DontCloneAnything
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE=$(CURDIR)/linux.config
 BR2_LINUX_KERNEL_EXT_SITE=$(CURDIR)/linux
 BR2_LINUX_KERNEL_INSTALL_TARGET=y
