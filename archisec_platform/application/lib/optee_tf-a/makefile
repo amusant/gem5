@@ -34,8 +34,8 @@ linux:
 	#clone repos
 	git clone https://github.com/linaro-swg/linux.git -b optee-3.12.0
 	#git -C linux checkout optee-3.12.0
-	git clone https://gem5.googlesource.com/arm/linux linux-gem5
-	git clone https://github.com/CarlosAndresLARA/patches
+	#git clone https://gem5.googlesource.com/arm/linux linux-gem5
+	#git clone https://github.com/CarlosAndresLARA/patches
 
 	#patch cpufreq
 	rm -r linux/drivers/cpufreq; cp -r linux-gem5/drivers/cpufreq linux/drivers/
