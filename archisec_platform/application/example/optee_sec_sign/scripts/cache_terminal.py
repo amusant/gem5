@@ -121,6 +121,9 @@ class CacheTerminalDisp(CacheDrawing):
 		print("\033[%d;%dH" % ((16*self.line_per_set), 0),end="")
 		print(fg.white+bg.black+(self.range_start//self.block_per_char)*" "+"^"+self.range_size//self.block_per_char*" "+'^')
 		print(fg.white+bg.black+(self.mat.shape[0]//self.block_per_char)*"=")
+	def draw_xy(self,x,y,c):
+		print("\033[%d;%dH" % (y*(self.line_per_set), x*self.block_per_char),end=c)
+		pass
 	def terminal_draw_call(self):
 		#going at the start of terminal
 		os.system('clear')
