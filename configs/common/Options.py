@@ -133,10 +133,10 @@ def addNoISAOptions(parser):
                         help="Memory channels interleave")
 
     parser.add_argument("--memchecker", action="store_true")
-    parser.add_option("--ramulator-config", type="string",
+    parser.add_argument("--ramulator-config", type=str,
                       dest="ramulator_config",
                       help="Specify the Ramulator configuration file")
-    parser.add_option("--membus-lat", type="int", default=4)
+    parser.add_argument("--membus-lat", type=int, default=4)
 
     # Cache Options
     parser.add_argument("--external-memory-system", type=str,
