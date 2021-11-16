@@ -12,8 +12,6 @@
 int _write( int file, char * ptr, int len)
 {
 	//r = r;
-	file = file;
-	ptr = ptr;
 	bKernel_t* ker = KERNEL_TPIDR();
 	//dbg_printf("write at %i\n",file);
 	bKernel_uart_write(ker,file,ptr,len);

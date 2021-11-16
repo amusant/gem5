@@ -138,7 +138,7 @@ bUART_t* bKernel_get_uart(bKernel_t * ker,int i){
 	 
 }
 
-void bKernel_uart_write(bKernel_t * ker,int i,char* s,int len){
+void bKernel_uart_write(bKernel_t * ker,int i,const char* s,int len){
 	bUART_t* uart;
 	
 	if(i<ker->uart_list->length){

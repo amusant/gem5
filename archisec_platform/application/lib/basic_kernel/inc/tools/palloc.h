@@ -52,11 +52,11 @@ struct bPalloc_elem_S{
 
 struct bPalloc_S{
     
-    size_t master_size;//the master size is always one page (in take into account the first page of base elem)
+    size_t master_size;//the master size is always one page ( take into account the first page of base elem)
     size_t granule_s;//minimum page size (supposed similar to master_size)
 
 
-    //those describe where the space handled by the bPalloc (master structure and the included page are excluded from)
+    //those describe where the space handled by the bPalloc (master structure and the included page are excluded from it)
     //ptr_t start_addr;//physical space
     size_t total_size;
     

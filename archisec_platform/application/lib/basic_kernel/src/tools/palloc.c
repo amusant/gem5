@@ -22,6 +22,7 @@ struct bPalloc_base_U{
         bPalloc_elem_t elem;
     } content;
 };
+//a foreign page is a page that is not allocated in the handle space
 //be carefull when filling completely a bPalloc_page with type 0 => the last item must be another master;
 
 //page 0 CAN't be foreign so there is no problem with the following macros

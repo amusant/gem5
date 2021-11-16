@@ -11,7 +11,7 @@
 event_t victim_event = INIT_EVENT;
 event_t attack_event = INIT_EVENT;
 #ifndef SYNC_ATTACK 
-#define SYNC_ATTACK 1
+#define SYNC_ATTACK 0
 #endif
 
 #define NO_NOISY_CPU
@@ -78,18 +78,19 @@ void decompress_password(uint64_t p, int * dest){
 
 int main(int argc,char* argv[]) {
 	uint64_t cw_passw=COMPRESS_PASSW;
-	for(int i=0;i<argc;i++){
-		if(strcmp(argv[i],"-date")==0){
-			printf("date=%s\n",argv[i+1]);
-		}
-		
-		if(strcmp(argv[i],"-password")==0){
-			cw_passw=strtol(argv[i+1],NULL,0);
-			printf("password=%s=%lx\n",argv[i+1],cw_passw);
-			
-		}
-	}
+
 	if(get_cpuid() == 0){
+		for(int i=0;i<argc;i++){
+			if(strcmp(argv[i],"-date")==0){
+				printf("date=%s\n",argv[i+1]);
+			}
+
+			if(strcmp(argv[i],"-password")==0){
+				cw_passw=strtol(argv[i+1],NULL,0);
+				printf("password=%s=%lx\n",argv[i+1],cw_passw);
+
+			}
+		}
 		#if SYNC_ATTACK
 			fl_rl_victim_sync(cw_passw);
 		#else

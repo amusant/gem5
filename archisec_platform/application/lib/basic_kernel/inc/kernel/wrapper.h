@@ -42,7 +42,7 @@ void* bKernel_low_pfree(bKernel_t* ker, void* ptr);
 //DTB/DEVICE WRAPPER
 char* bKernel_get_boot_args(bKernel_t* ker);
 void bKernel_dtb_extract(bKernel_t* ker);
-void bKernel_uart_write(bKernel_t * ker,int idx,char* s,int len);
+void bKernel_uart_write(bKernel_t * ker,int idx,const char* s,int len);
 void bKernel_uart_putchar(bKernel_t * ker,int idx,char c);
 bUART_t* bKernel_get_uart(bKernel_t * ker,int idx);
 void bKernel_extract_args(bKernel_t * ker);

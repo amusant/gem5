@@ -31,6 +31,27 @@ int printf(const char * format, ...){
 	return len;
 }
 
+int puts(const char * format){
+
+	
+	//bKernel_printf(ker,"cpu%i:printf:%s\n",get_cpuid(),format);
+	bKernel_t* ker = KERNEL_TPIDR();
+
+	bKernel_lock_terminal(ker);
+
+    if(PHY_(ker,terminal_dyn_alloc)==BAD_ADDR){
+        ker->terminal_dyn_alloc.v=bKernel_alloc(ker,512);
+        if(PHY_(ker,terminal_dyn_alloc)!=BAD_ADDR){
+            ker->terminal_dyn_alloc_s=512;
+        }
+    }
+    //dbg_printf("=%llx\n",ker->terminal_dyn_alloc);
+	size_t len=strlen(format);
+    bKernel_uart_write(ker,0,format,len);
+	
+	bKernel_unlock_terminal(ker);
+	return len;
+}
 /*
 int printf(const char * format, ...){
 	bKernel_t* ker = KERNEL_TPIDR();
