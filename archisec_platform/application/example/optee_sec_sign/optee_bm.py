@@ -504,7 +504,7 @@ def create(args):
             image=create_cow_image(args.disk_image))
     if args.secondary_disk:
         system.realview.vio[1].vio = VirtIOBlock(
-            image=create_cow_image(args.secondary_disk))
+            image=args.secondary_disk)
     # Wire up the system's memory system
     system.connect()
 
