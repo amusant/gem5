@@ -1,6 +1,7 @@
 system/semihosting/devtree.dtb
 bin
 *.ext2
+*.img
 *.log
 mnt
 lib/libteec.so

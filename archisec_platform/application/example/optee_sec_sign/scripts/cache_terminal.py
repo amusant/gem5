@@ -24,10 +24,26 @@ class CacheTerminalDisp(CacheDrawing):
 
 	terminal_color= [ fg.black+bg.black,fg.white+bg.red,fg.white+bg.blue,fg.white+bg.green,
 					fg.white+bg.magenta,fg.white+bg.cyan,fg.black+bg.yellow,fg.black+bg.white,"r"]
-	
-	def __init__(self, *args, **kwargs):
-		self.block_per_char=8
+	mode_list=["full","zoom"]
+	def __init__(self,*args,mode="full", **kwargs):
 		super().__init__(*args, **kwargs)
+		self.terminal_mode=mode if mode in self.mode_list else "full"
+		self.block_per_char=1 if self.terminal_mode=="zoom" else 8
+		self.line_per_set=1
+		self.range_start=0 
+		self.range_size=len(self.mat)//self.block_per_char
+		
+	#try displaying 2 value in 1 character : return a tuple with the new_value and its associated symbole
+	def td_mono_sym(self,new_value,i,j):
+		sym=""
+		sign_new=new<0
+		mag_new=abs(new)
+		mag_out=mag_new
+		sign_out=sign_new
+		sym=("°"if sign_out else "·")
+		out_sym=(((fg.white if mag_out==0 else "") +hex(j)[-1]) if i==0 else sym)
+		return out_sym
+	
 	def td_cache_sym(self,new,old,i,j):
 		sym=""
 		sign_new=new<0
@@ -44,7 +60,17 @@ class CacheTerminalDisp(CacheDrawing):
 			sym=("°"if sign_out else "·")
 		out_sym=(((fg.white if mag_out==0 else "") +hex(j)[-1]) if i==0 else sym)
 		return mag_out*(-1 if sign_out else 1),out_sym
-	
+	def terminal_pos(self,x,y):
+		w=(x-self.range_start)//self.block_per_char
+		h=y*self.line_per_set
+		return w,h
+	def update_xy_term(self,x,y):
+		if self.terminal_mode=="zoom":
+			w,h=self.terminal_pos(x,y)
+			color=self.get_term_color(self.mat[x,y])
+			print("\033[%d;%dH" % (w,h),end=color)
+		else:
+			pass
 	def generate_terminal_str(self,set_range=None,line_per_set=1,block_per_char=8):
 		w,h=shutil.get_terminal_size((1024, 64))
 		buff=""
@@ -70,7 +96,6 @@ class CacheTerminalDisp(CacheDrawing):
 				break
 		return buff
 	def get_key(self):
-		print()
 		if len(select.select([sys.stdin.fileno()],[],[],0)[0])>0:
 			try:
 				while True:
@@ -91,18 +116,23 @@ class CacheTerminalDisp(CacheDrawing):
 				self.update_range(-self.block_per_char)
 			elif(self.last_key==67):#right
 				self.update_range(self.block_per_char)
+			elif(self.last_key==65):#up
+				self.terminal_mode="zoom"
+				self.terminal_draw("",stall=False,force=True)
+			elif(self.last_key==66):#down
+				self.terminal_mode="full"
+				self.terminal_draw("",stall=False,force=True)
 			else:
 				print("      \rkey:", self.last_key)
-				pass
+				return False
+		else:
+			return False
+		return True
 		
 	def update_range(self,offset):
-		if not hasattr(self,"pending_range"):
-			self.range_start=0 if offset<0 else offset
-			self.range_size=len(self.mat)//self.block_per_char
-		else:
-			#udating range
-			self.range_start+=offset
-			self.range_start=0 if self.range_start<0 else self.range_start
+		#udating range
+		self.range_start+=offset
+		self.range_start=0 if self.range_start<0 else self.range_start
 		self.pending_range=range(self.range_start,self.range_size)
 	def configure_terminal(self):
 		tty.setcbreak(sys.stdin.fileno())
@@ -112,59 +142,71 @@ class CacheTerminalDisp(CacheDrawing):
 			self.terminal_mode="full"
 		pass
 	def print_terminal_state(self):
+		print("\033[2K",end='')
 		if hasattr(self,"last_term_time"):
-			print(self.last_term_time,time.clock_gettime(0),end=' ')
+			print(self.last_term_time,time.clock_gettime(0),sep='',end=' ')
 		if hasattr(self,"date"):	
 			print ("date:",self.date,end=' ')
-		print(self.term_w,self.term_h,self.mat.shape,end='')
-	def draw_interactive(self):
-		print("\033[%d;%dH" % ((16*self.line_per_set), 0),end="")
+		print(self.term_w,self.term_h,self.mat.shape,self.terminal_mode,end='')
+	def draw_interactive(self,only_update=False):
+		print("\033[%d;%dH" % ((16*self.line_per_set)+2, 0),end="\033[2K")#
 		print(fg.white+bg.black+(self.range_start//self.block_per_char)*" "+"^"+self.range_size//self.block_per_char*" "+'^')
-		print(fg.white+bg.black+(self.mat.shape[0]//self.block_per_char)*"=")
-	def draw_xy(self,x,y,c):
-		print("\033[%d;%dH" % (y*(self.line_per_set), x*self.block_per_char),end=c)
-		pass
+		if not only_update:
+			print(fg.white+bg.black+(self.mat.shape[0]//self.block_per_char)*"=")
+	def draw_xy_color(self,x,y,c):
+		print("\033[%d;%dH" % (y*(self.line_per_set)+1, x*self.block_per_char),end=c)
+	def terminal_clear(self):
+		os.system('clear')
+		print("\033[0;0H",end=''+fg.white+bg.black)
+	def terminal_reset(self):
+		print("\033[0;0H",end=''+fg.white+bg.black)
+	def terminal_draw_zoom(self):
+		buff=self.generate_terminal_str(self.pending_range,self.line_per_set,1)
+		print("\033[2;0H",buff,end='',sep='')
+	def terminal_draw_full(self):
+		buff=self.generate_terminal_str(None,self.line_per_set,self.block_per_char)
+		print("\033[2;0H",buff,end='',sep='')
 	def terminal_draw_call(self):
 		#going at the start of terminal
-		os.system('clear')
-		print("\033[0;0H",end='')
+		self.terminal_reset()
 		self.print_terminal_state()
 		if self.terminal_mode=="zoom":
-					buff="->\n" + self.generate_terminal_str(self.pending_range,self.line_per_set,1)
-					print(buff,end='')
+				self.terminal_draw_zoom()	
 		else:
-					buff="->\n" + self.generate_terminal_str(None,self.line_per_set,self.block_per_char)
-					print(buff,end='')
+				self.terminal_draw_full()	
 		print("\n")
 		#drawing the legend
 		for k in self.color_dict.keys():
 			print(self.get_term_color(self.color_dict[k])+str(k)+fg.white+bg.black+"  ",sep="",end="")
 	def print_msg(self,msg):
-		print("\033[%d;%dH" % ((16*self.line_per_set)+3, 0),end="")
+		if not hasattr(self,"msg_roll_i"):
+			self.msg_roll_i=0
+		print("\033[2K\033[%d;%dH" % ((16*self.line_per_set)+5+self.msg_roll_i, 0),end="")
+		self.msg_roll_i=self.msg_roll_i+1 if self.msg_roll_i<6 else 0
 		print(fg.white+bg.black,msg)
-
-	def terminal_draw(self,msg,line_per_set=1,block_per_char=8):
+	def terminal_settings(self,line_per_set=1,block_per_char=8):
+		self.line_per_set=line_per_set
+		self.block_per_char=block_per_char
+	def terminal_draw(self,msg,stall=False,force=False):
 		if hasattr(self,"last_term_time"):
-			if(self.last_term_time>time.clock_gettime(0)-6):
-				self.print_msg(msg)
-				self.keyboard_interact()
-				self.draw_interactive()
-				return False
-			else:
-				self.line_per_set=line_per_set
-				self.block_per_char=block_per_char
-				self.terminal_draw_call()
-				self.print_msg(msg)
-				self.keyboard_interact()
-				self.draw_interactive()
+			while(self.last_term_time>time.clock_gettime(0)-6 and not force):
+				#self.print_msg(msg)
+				if self.keyboard_interact():
+					self.draw_interactive(True)
+				if(not stall):
+					return False
+
+			self.terminal_draw_call()
+			self.print_msg(msg)
+			self.keyboard_interact()
+			self.draw_interactive(False)
 		else:
-			self.line_per_set=line_per_set
-			self.block_per_char=block_per_char
 			self.configure_terminal()
+			self.terminal_clear()
 			self.update_range(0)
 			self.terminal_draw_call()
 			self.print_msg(msg)
 			self.keyboard_interact()
-			self.draw_interactive()
+			self.draw_interactive(False)
 		self.last_term_time=time.clock_gettime(0)
 		return True
