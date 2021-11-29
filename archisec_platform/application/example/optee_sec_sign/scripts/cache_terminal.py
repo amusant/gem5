@@ -128,7 +128,8 @@ class CacheTerminalDisp(CacheDrawing):
 		else:
 			return False
 		return True
-		
+	def print_from(self,w,h,msg):
+		print("\033[%d;%dH" % (h, w),end=msg)	
 	def update_range(self,offset):
 		#udating range
 		self.range_start+=offset
@@ -152,7 +153,7 @@ class CacheTerminalDisp(CacheDrawing):
 		print("\033[%d;%dH" % ((16*self.line_per_set)+2, 0),end="\033[2K")#
 		print(fg.white+bg.black+(self.range_start//self.block_per_char)*" "+"^"+self.range_size//self.block_per_char*" "+'^')
 		if not only_update:
-			print(fg.white+bg.black+(self.mat.shape[0]//self.block_per_char)*"=")
+			print("\033[%d;%dH" % ((16*self.line_per_set)+2, 0),fg.white+bg.black+(self.mat.shape[0]//self.block_per_char)*"=")
 	def draw_xy_color(self,x,y,c):
 		print("\033[%d;%dH" % (y*(self.line_per_set)+1, x*self.block_per_char),end=c)
 	def terminal_clear(self):

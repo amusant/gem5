@@ -124,8 +124,12 @@ void bPalloc_elem_dbg_info(bPalloc_elem_t*  elem);
 #define bPalloc_for_elem(palloc,page,elem) for(elem=RESOLVE_ELEM_PTR(palloc,page->first_elem);elem!=BAD_ADDR;elem=RESOLVE_ELEM_PTR(palloc,elem->next))
 
 
+//first address and last address of the space where dynamically allocated page are located
 ptr_t bPalloc_start_addr(bPalloc_t* palloc){
     return (ptr_t)palloc+palloc->granule_s;
+}
+ptr_t bPalloc_end_addr(bPalloc_t* palloc){
+    return (ptr_t)palloc+palloc->granule_s+palloc->total_size;
 }
 
 BOOL bPalloc_is_foreign(bPalloc_t* palloc,ptr_t addr,size_t s){
@@ -369,7 +373,9 @@ void* bPalloc_get_new_page(bPalloc_t* palloc,size_t s){
         if(inter_space>=s)break;
     }
     //free space if after last_page
-    return bPalloc_page_get_hpage_addr(last_page,palloc)+last_page->hpage_size;
+    ptr_t ptr=bPalloc_page_get_hpage_addr(last_page,palloc)+last_page->hpage_size;
+    if(ptr+s>=bPalloc_end_addr(palloc)) return BAD_ADDR;//don't allocate beyond the end of the handled space
+    return ptr;
 }
 
 bPalloc_elem_addr_ptr_t bPalloc_page_find_space(bPalloc_t* palloc,bPalloc_page_t* page,size_t s,bPalloc_elem_t* prov_elem){

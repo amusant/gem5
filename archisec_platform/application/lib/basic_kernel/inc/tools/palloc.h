@@ -92,7 +92,7 @@ size_t bPalloc_offset_from_base(bPalloc_t* palloc,size_t ptr);
 //page_type 0 can't be foreigen
 BOOL bPalloc_add_page(bPalloc_t* palloc,ptr_t start,size_t s, ptr_t vaddr,int page_type);
 
-//ask the bPalloc for a new page
+//ask the bPalloc for a new page (return BAD_ADDR if it's not possible or s=0)
 void* bPalloc_get_new_page(bPalloc_t* palloc,size_t s);
 //the bPalloc will only explore the page structure and find a free space between or after the page to be allocated as new page
 

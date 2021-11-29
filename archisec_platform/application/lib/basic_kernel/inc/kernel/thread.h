@@ -4,6 +4,7 @@
 #include <string.h>
 #include "kernel/phys_ptr.h"
 #include "common_def.h"
+#include "kernel/stream.h"
 
 typedef enum bThread_state_e {
 	STARTED = 0x1,
@@ -13,7 +14,8 @@ typedef enum bThread_state_e {
 typedef struct bThread_S {
 	PHY_PTR(bPT_head_t) pt_head;
 	PHY_PTR(bAlloc_table_t) alloc_head;
-
+	PHY_PTR(bStream_t) _stdin;
+	PHY_PTR(bStream_t) _stdout;
 	PHY_PTR(void) heap_ptr;//stack limit ptr
 	PHY_PTR(void) stack_ptr;//stack default
 	bContext_storage_t ctx;

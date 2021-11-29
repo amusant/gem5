@@ -8,9 +8,11 @@ if [ "$SCRIPT_CALLED" != "1" ]; then
 else
 echo "second script call";
 #*********************************************
+echo "mounting /dev/vdb on /mnt"
 mount /dev/vdb /mnt
 #*********************************************
 xtest --install-ta /mnt/ta
+echo "lauching attack on /dev/ttyAMA2"
 /mnt/attack > /dev/ttyAMA2 &
 #/mnt/attack > /dev/ttyAMA2 #&
 #roi

@@ -1,12 +1,15 @@
 //physical pointer macro
 //this propagate the way pointer are accessed (from TTBR0 or TTBR1)
-#define typeof __typeof__
+#include <stddef.h> // for size_t
+#include "common_def.h" //
+#define typeof __typeof__ 
 
-#define MACRO_JOIN(A,B) A ## B
+#define MACRO_JOIN(A,B) A##B
 #define PHYS_ACCESS_MASK 0xffff000000000000ull
 #define PHY_ACCESS(access,ptr_obj) ((ptr_obj.raw!=BAD_ADDR_ULL)?\
 ((typeof (ptr_obj.v))((PHYS_ACCESS_MASK&(size_t)access)|(~PHYS_ACCESS_MASK&((size_t)ptr_obj.raw))))\
 :((typeof (ptr_obj.v))BAD_ADDR))
+#define PHY_$(val) (PHY_PTR2(typeof (val))){NULL,(size_t)val}
 
 //simplified arrow access return correct acces to  access->arrow_obj
 #define PHY_(access,arrow_obj) PHY_ACCESS(access,access->arrow_obj)
@@ -24,12 +27,8 @@
 
 //use this macro to declare a physical ptr
 #define PHY_PTR(type) union {type* v; size_t raw;}/*pointer to a physical address*/
-
-
-//only use if the ptr is not BAD_ADDR or not check to be BAD_ADDR
-//you can use foo.PHY(access)
-#define PHY(access) raw&~PHYS_ACCESS_MASK|((size_t)access&PHYS_ACCESS_MASK)
-
+#define PHY_PTR2(type) union {type v; size_t raw;}/*pointer to a physical address*/
+#define PHY_ASSIGN(var,val) var.v = val;
 
 //This the main difference between kernel lib and tools lib :
 //-kernel libs expect access to propagate

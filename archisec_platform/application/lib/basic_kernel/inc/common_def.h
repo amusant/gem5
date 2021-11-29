@@ -9,10 +9,15 @@
 //good addres is then defined for some function that return a void* that want to return that they succeeded (yes GOOD_ADDR==NULL==FALSE i know)
 #define GOOD_ADDR (void*)0LL
 #define ZERO_ADDR (void*)0LL
+//return TRUE if addres is BAD (==BAD_ADDR)
+#define BAD(addr) (BAD_ADDR==addr)
+//return TRUE if addres is GOOD (!=BAD_ADDR)
+#define GOOD(addr) (BAD_ADDR!=addr)
 
 #define BOOL char
 #define TRUE -1
 #define FALSE 0
+
 
 //BASIC KERNEL STRUCTURE
 #define KERNEL_RESERVED_SPACE (64ll*1024ll*1024ll)//64MB

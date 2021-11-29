@@ -128,7 +128,7 @@ ifeq (,$(wildcard m5out/$(CPU_TYPE)/cpt.*))
 else
 	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/$(CPU_TYPE)/cpt.*) --roi-stdout=roi.log
 endif
-ROI_LOG=res/roi.log
+ROI_LOG?=res/roi.log
 CONFIG_ROI=--roi-stdout=$(ROI_LOG)  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
 CONFIG_ROI_CHECKPOINT= --start-in-roi --roi-stdout=$(ROI_LOG) --roi-debug-flags=$(ROI_DEBUG_FLAGS)
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
@@ -268,8 +268,8 @@ lib: $(H_ARCHI_LIBS) $(A_ARCHI_LIBS)  $(COMMON_DEP)
 #**********************************************
 system/semihosting/devtree.dtb: Makefile  $(TFA_PRODUCTS)
 	$(MKDIR) -p system/semihosting
-	$(GEM5_CL) -v  $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --dtb-gen 
-	mv m5out/system.dtb system/semihosting/devtree.dtb
+	$(GEM5_CL) -v --outdir=m5out/tmp/ $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --dtb-gen 
+	mv m5out/tmp/system.dtb system/semihosting/devtree.dtb
 system/semihosting/Image: $(TFA_PRODUCTS)
 	$(MKDIR) -p system/semihosting
 	rm -f system/semihosting/Image 

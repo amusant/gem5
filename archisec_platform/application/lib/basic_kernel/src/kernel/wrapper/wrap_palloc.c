@@ -34,8 +34,15 @@ enum bWrapper_alloc_e {
 #define NEW_MASTER_PAGE_SIZE (8*1024)
 
 #define MIN(A,B) (A<B ?A:B)
-void bKernel_init_paged_alloc(bKernel_t* ker, size_t s) {
 
+bPalloc_t* bKernel_palloc_select(bKernel_t* ker){
+	if (BAD(PHY_(ker,paged_alloc)){
+		return PHY_(ker,low_paged_alloc);
+	}else{
+		return PHY_(ker,paged_alloc);
+	}
+}
+void bKernel_init_paged_alloc(bKernel_t* ker, size_t s) {
 	bKernel_mutex_lock(ker);
 	//buffer_printf_unsafe(buff_kernel, 100, "temp=%llx", temp);
 	bMem_section_t sec=bKernel_ram_alloc(ker,s);
@@ -50,6 +57,8 @@ void bKernel_init_paged_alloc(bKernel_t* ker, size_t s) {
 	}
 	if(sec.size>0)
 		ker->paged_alloc.v = bPalloc_init(sec.virt_addr.ptr,sec.size,GRANULAR_S);
+	else 
+		ker->paged_alloc.v=BAD_ADDR;
 	dbg_printf("page alloc initied @%llx, s=%llx\n", sec.virt_addr.ptr,sec.size);
 	//buffer_printf_unsafe(buff_kernel, 100, "ker->alloc_head@%llx=%llx\n", &(ker->alloc_head), ker->alloc_head);
 	bKernel_mutex_unlock(ker);
@@ -81,7 +90,7 @@ void bWrapper_palloc_new_page(bKernel_t* ker,bPalloc_t* palloc,size_t s,enum bWr
 	}else{
 		s=NEW_PAGE_SIZE_2;//s<NEW_PAGE_SIZE_2;
 	}
-	char* page_base=bPalloc_get_new_page(palloc,s);
+	char* page_base=bPalloc_get_new_page(palloc,s);//asking for palloc for the space for a new page
 	char* page_vbase=(char*)USER_VMAP_ORIGIN+bPalloc_offset_from_base(palloc,(size_t)page_base);
 	bMem_section_t sec; sec.addr.ptr=page_base;sec.size=s;sec.virt_addr.ptr=page_vbase;
 	bPT_entry_t entry;
@@ -106,7 +115,8 @@ void bWrapper_palloc_new_page(bKernel_t* ker,bPalloc_t* palloc,size_t s,enum bWr
 void* bKernel_palloc(bKernel_t* ker, size_t s,BOOL kernel){
 	int error;char* ptr=BAD_ADDR,*vptr;
 	int page_type=(kernel)?1:2;
-	bPalloc_t* palloc=PHY_(ker,paged_alloc);
+	bPalloc_t* palloc=bKernel_palloc_select(ker);
+	bPalloc_t* low_palloc=PHY_(ker,low_paged_alloc);
 	while(ptr==BAD_ADDR){
 		ptr=bPalloc_alloc(palloc,s,page_type,&error,&vptr);
 		if(error==0)return BAD_ADDR;
@@ -114,7 +124,10 @@ void* bKernel_palloc(bKernel_t* ker, size_t s,BOOL kernel){
 			bWrapper_palloc_new_page(ker,palloc,s,kernel?KERNEL_PAGE:USER_PAGE);
 		}
 		if(error==2){
-			 bKernel_palloc_new_master_page(ker);
+			if(low_palloc==palloc)
+				bKernel_low_palloc_new_master_page(ker);
+			else
+			 	bKernel_palloc_new_master_page(ker);
 		}
 	}
 	return (kernel?ptr:vptr);
@@ -131,7 +144,7 @@ void* bKernel_low_palloc(bKernel_t* ker, size_t s,BOOL kernel){
 			bWrapper_palloc_new_page(ker,palloc,s,kernel?KERNEL_PAGE:USER_PAGE);
 		}
 		if(ptr==BAD_ADDR && error==2){
-			 bKernel_low_palloc_new_master_page(ker);
+			bKernel_low_palloc_new_master_page(ker);
 		}
 	}
 	return (kernel?ptr:vptr);
@@ -142,7 +155,7 @@ void* bKernel_low_pfree(bKernel_t* ker, void* ptr){
 	return tmp?GOOD_ADDR:BAD_ADDR;
 }
 void* bKernel_pfree(bKernel_t* ker, void* ptr){
-	bPalloc_t* palloc=PHY_(ker,paged_alloc);
+	bPalloc_t* palloc=bKernel_palloc_select(ker);
 	BOOL tmp=bPalloc_free(palloc,ptr);
 	return tmp?GOOD_ADDR:BAD_ADDR;
 }

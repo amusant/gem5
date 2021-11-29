@@ -1,6 +1,7 @@
 #pragma once
 #include "kernel/kernel.h"
 #include "tools/device.h"
+#include "kernel/stream.h"
 
 //LIST INIT
 bList_t* bKernel_reserve_list(bKernel_t* ker);

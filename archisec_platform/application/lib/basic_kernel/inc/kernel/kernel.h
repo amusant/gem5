@@ -27,7 +27,6 @@ typedef struct bKernel_S {
 	//THE DTB is expected to fall somewhere inside the reserved space (not near the start)
 	//THUS if the DTB is the first thing that have a kernel reserved memory allocation created
 	//It will be possible to copy it to that allocated space without loosing data (maybe the end of the copy process will override the start)
-	PHY_PTR(bAlloc_table_t) kernel_alloc_head;
 	PHY_PTR(bPalloc_t) reserve_alloc_head;
 	char KERNEL_RESERVED[KERNEL_RESERVED_SPACE];
 

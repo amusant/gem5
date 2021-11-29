@@ -11,7 +11,6 @@ bKernel_t* bKernel_init(void* addr){
 	this_k->phys_pt_head.v = BAD_ADDR;
 	this_k->th_head.v=BAD_ADDR;
 	this_k->alloc_head.v = BAD_ADDR;
-	this_k->kernel_alloc_head.v = BAD_ADDR;
 	this_k->reserve_alloc_head.v=BAD_ADDR;
 	this_k->unreserved_ram.addr.ptr = this_k->this_addr + this_k->kernel_space ;
 	

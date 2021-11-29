@@ -466,7 +466,7 @@ void __attribute__((aligned(64))) _start_ns() {
 		bKernel_printf(ker, "ker @ %llx p=> %llx \n", ker,ker->this_addr);
 		kernel_printf_before_boot(ker, "cpu_count=%i\n", ker->cpu_count);
 		kernel_printf_before_boot(ker, "ker->th_head=%llx\n", ker->th_head);
-		kernel_printf_before_boot(ker, "ker->kernel_alloc_head=%llx\n", ker->kernel_alloc_head);
+		kernel_printf_before_boot(ker, "ker->reserve_alloc_head=%llx\n", ker->reserve_alloc_head);
 		//bAlloc_addr_op(ker->kernel_alloc_head,phys_to_virt);
 		bList_addr_op(ker->uart_list,phys_to_virt_a,NULL);
 		ker->uart_list=phys_to_virt(ker->uart_list);
