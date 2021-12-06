@@ -17,7 +17,7 @@ struct bCPU_S{
     PHY_PTR(bException_routine_table2_t)  routine_table_el2;
     PHY_PTR(bException_routine_table2_t)  routine_table_el3;
 
-    PHY_PTR(void) text_page;
+    PHY_PTR(void) text_page;//this page is dedicated to running exception routine
     PHY_PTR(void) data_page;//data page is also where the struct is located
     
 };

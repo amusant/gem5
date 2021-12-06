@@ -19,7 +19,8 @@ import subprocess
 from telnetlib import Telnet
 
 import argparse
-from Extracters import ClassicalExtracter
+from Extracters import *
+from ClassicalExtracters import *
 from pytorch_extracter import NN_Extracter
 from drawing_saving import *
 
@@ -32,7 +33,7 @@ parser.add_argument("--only_draw", help="only drawn from output.txt",
                     action="store_true")
 parser.add_argument("-cpu","--cpu", help="cpu number or max cpu",
                     type=int,default=2)
-parser.add_argument("-n","--N", help="N default 100",
+parser.add_argument("-n","--N", help="N default 10",
                     type=int,default=10)
 parser.add_argument("-r","--re_use_pw", help="extract pws from output.txt (over ride N)",
                     action="store_true")
@@ -101,17 +102,6 @@ if args.clean_runs:
 
 
 #matplotlib.use('Agg')
-def count_peak(c):
-    count=0
-    for i in range(0,len(c)-1):
-        if(c[i]=="P" and c[i+1]=="L"):
-            count += 1
-    return count
-def decompress_passw(passw,n):
-    pw=[]
-    for i in range(n):
-        pw.append((passw>>i)&1)
-    return pw
 
 
 Extractor=None
@@ -137,29 +127,7 @@ def path_set():
 
 
 
-def demo_flash_reload(cpu=2,test_pw=random.randint(0,0xffffffff)):
-    print("cmp_password="+str(test_pw))
-    e=Extractor(test_pw,cpu,args)
-    e()
-    return e.isSuccessful()
 
-
-
-def demo_flash_reload_n(cpu=2,pws=[random.randint(0,0xffffffff) for a in range(args.N)]):
-    success=0
-    e=[]
-    for i in range(0,len(pws)):
-        test_pw=pws[i]
-        e.append(Extractor(test_pw,cpu,args))
-        e.parallel()
-    for i in range(0,len(pws)):
-        print(e.report())
-        e.wait_for_thread()
-        if(e.isSuccessful()):
-            print(i)
-        else:
-            success+=1
-    return success/len(pws)
 
 
 
@@ -177,7 +145,7 @@ if __name__ == "__main__":
         N=len(pw_set)
     if args.password is not None:
         cpu=args.cpu
-        demo_flash_reload(cpu,args.password)
+        demo_flash_reload(args,cpu,args.password,extractor_type=Extractor)
         exit()
     else:
         pw_set=[random.randint(0,0xffffffff)  for a in range(N)]
@@ -268,3 +236,4 @@ if __name__ == "__main__":
             print("result:")
             print("\t"+str(success)+"/"+str(len(pw_set)))
             print("\t",success/len(pw_set))
+        del e_set

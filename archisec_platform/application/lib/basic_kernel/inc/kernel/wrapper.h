@@ -47,7 +47,8 @@ void bKernel_uart_write(bKernel_t * ker,int idx,const char* s,int len);
 void bKernel_uart_putchar(bKernel_t * ker,int idx,char c);
 bUART_t* bKernel_get_uart(bKernel_t * ker,int idx);
 void bKernel_extract_args(bKernel_t * ker);
-
+//STREAM
+bStream_t* bKernel_uart_stream(bKernel_t* ker,int uart_nb);
 
 //CPU
 void bKernel_init_default_exception(bKernel_t* ker);

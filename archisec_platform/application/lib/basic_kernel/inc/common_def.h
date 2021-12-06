@@ -14,6 +14,9 @@
 //return TRUE if addres is GOOD (!=BAD_ADDR)
 #define GOOD(addr) (BAD_ADDR!=addr)
 
+//valid for both libc and BAD_ADDR standards 
+#define VALID(addr) (GOOD(addr) && addr != NULL)
+
 #define BOOL char
 #define TRUE -1
 #define FALSE 0

@@ -41,7 +41,7 @@ class Cache_Config:
     L1D=L1_DCache#L1_DCache#ex5_big.L1D
     L2=L2Cache#L2Cache#ex5_big.L2
 #DerivO3CPU(),TimingSimpleCPU(),MinorCPU()]
-CPU_Config=TimingSimpleCPU()
+CPU_Config=MinorCPU
 class WalkCache(Cache_Config.WalkCache):
     tag_latency = 4
     data_latency = 4
@@ -405,7 +405,7 @@ def main():
     print("boot_args ="+args.boot_args)
     #system = ArmSystem()
     system=MySystem(args)
-
+    print("cpu=",type(system.cpus[0]))
     if(args.auto):
         go()
 

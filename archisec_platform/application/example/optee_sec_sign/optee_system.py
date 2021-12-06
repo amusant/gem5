@@ -26,7 +26,7 @@ have_fastmodel = "FastModelCortexA76" in ObjectList.cpu_list.get_names()
 
 
 
-class SimpleSystem(ArmSystem):
+class OpteeSystem(ArmSystem):
         cache_line_size = 64
             
         def set_caches(self,want_caches):
@@ -98,19 +98,21 @@ class SimpleSystem(ArmSystem):
         def swicth_cpu(self,fast=False):
             m5.swicth_cpus(self._clusters[0]._cpus_set)
         
+        ##INIT HERE
         def __init__(self, args, **kwargs):
-            if args.readfile and not os.path.isfile(args.readfile):
-                    print("Error: Bootscript %s does not exist" % args.readfile)
-                    sys.exit(1)
-            super(SimpleSystem, self).__init__(**kwargs,readfile=args.readfile)
-            
-
             object_file = args.kernel if args.kernel else ""
             cpu_class = cpu_types[args.cpu][0]
             mem_mode = cpu_class.memory_mode()
             mem_size=args.mem_size
             # Only simulate caches when using a timing CPU (e.g., the HPI model)
             want_caches = True if mem_mode == "timing" else False
+            if args.readfile and not os.path.isfile(args.readfile):
+                    print("Error: Bootscript %s does not exist" % args.readfile)
+                    sys.exit(1)
+            super(OpteeSystem, self).__init__(**kwargs,readfile=args.readfile,mem_mode=mem_mode)
+            
+
+            
 
             platform = ObjectList.platform_list.get(args.machine_type)
 
@@ -131,7 +133,7 @@ class SimpleSystem(ArmSystem):
 
             self.terminal = Terminal()
             self.vncserver = VncServer()
-            self._optee=OPTEE_firmware()
+            self.optee=OPTEE_firmware()
             self.iobus = IOXBar()
             # CPUs->PIO
             self.iobridge = Bridge(delay='50ns')

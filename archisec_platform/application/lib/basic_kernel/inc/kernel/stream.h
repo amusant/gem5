@@ -1,6 +1,7 @@
 
 #pragma once
 #include "kernel/phys_ptr.h"
+#include "aarch64/atomic.h"
 #include <stddef.h>
 //the purpose of this class is proposing a general behaviour for handling
 // Uart and file; 
@@ -36,6 +37,13 @@ struct bStream_S
     //close: this function have to free the stream (it is in a sense the destructor for the bStream_t structure)
     bStream_close_t close;
 
+    //small mutex provided locking stream (it's not check by any function)
+    mutex_t lock;
+    //tools for streams no check for that 
+    //(your close function have to handle possible illegal state)
+    //these are just bundle in to make building tool using stream easier
+    PHY_PTR(char) buff;
+    size_t buff_size;
 };
 // FILE* can be bStream_t* it will simplify
 
@@ -54,3 +62,5 @@ int bStream_flush(bStream_t* st);
 //after a call to this function the bStream_t object is considered free'd.
 //return EOF on failure and 0 on success
 int bStream_close(bStream_t* st);
+void bStream_lock(bStream_t* st); 
+void bStream_unlock(bStream_t* st);

@@ -5,7 +5,7 @@
 #include "kernel/phys_ptr.h"
 #include "common_def.h"
 #include "kernel/stream.h"
-
+#include "kernel/cpu.h"
 typedef enum bThread_state_e {
 	STARTED = 0x1,
 	SUSPENDED = 0x2,
@@ -20,6 +20,7 @@ typedef struct bThread_S {
 	PHY_PTR(void) stack_ptr;//stack default
 	bContext_storage_t ctx;
 	bThread_state_t state;
+	//PHY_PTR(bCPU_t) current_cpu;//BAD_ADDR if none
 } bThread_t;
 
 

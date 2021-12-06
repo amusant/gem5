@@ -88,8 +88,8 @@ SECTIONS
  _bootmem_end = .;
  _end = .;
 
+  .debug_info : { *(.debug_info) }
 
 
-  /DISCARD/ : { *(.sec_cpu_start*) *(.comment) *(.debug_*)}
 
 }

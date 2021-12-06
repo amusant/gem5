@@ -137,14 +137,14 @@ void dcache_flush_verbose(volatile void * addr, size_t size) {
 			 " bne 1b\n" ::: "cc");*/
 	size_t temp = (size_t)addr;
 	while (temp < ((size_t)addr + size)) {
-		printf("clearin %llx\n", temp);
+		printf("clearin %lx\n", temp);
 		__asm volatile("dc civac , %0\n":: "r" (temp): "memory");
 		__asm volatile ("DSB ISH");
 		__asm volatile ("ISB");
 		temp += cs;
 	}
 }
-
+void dbg_printf( const char* format, ...);
   void prefetch(void *addr, size_t size) { 
 	  dbg_printf("SCTLR=%llx\n",CURR_SCTLR());
 	  const char* prfm_end = ((char*)addr) + size;

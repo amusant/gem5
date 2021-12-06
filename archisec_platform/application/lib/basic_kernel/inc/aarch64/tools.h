@@ -81,13 +81,13 @@ union pstate_u {
 typedef union pstate_u pstate_t;
 
 /* Exception Syndrome Register,*/
-typedef struct esr_info_t{
+typedef struct esr_info_S{
   uint32_t iss : 25;//Syndrome information
   uint8_t il : 1;//Instruction Length
   uint16_t ec :6;//Exception Class
-};
+} esr_info_t;
 union esr_u {
-    struct esr_info_t info;
+    esr_info_t info;
     size_t raw;
 };
 typedef union esr_u esr_t;

@@ -12,7 +12,16 @@ bStream_t* bStream_init(bStream_t* st,bStream_close_t close,void* params){
     st->stream_id=NULL;
     st->stream_type=NULL;
     st->stream_name=NULL;
+    st->lock=(mutex_t)INIT_MUTEX;
+    st->buff.v=NULL;
+    st->buff_size=NULL;
     return st;
+}
+void bStream_lock(bStream_t* st){
+    mutex_lock(&st->lock);
+}
+void bStream_unlock(bStream_t* st){
+    mutex_unlock(&st->lock);
 }
 int bStream_putc(bStream_t* st,int c){
     if(st && st->putc){
@@ -29,9 +38,9 @@ int bStream_getc(bStream_t* st){
     }
 }
 char* bStream_gets(bStream_t* st,char* str,int num){
-    if(st && st->gets){
+    if(st && st->gets && VALID(str)){
         return st->gets(str,num,PHY_(st,params));//return str on success
-    }else if(st && st->getc && str!=NULL && num>0){//read char until newline is found
+    }else if(st && st->getc && VALID(str) && num>0){//read char until newline is found
         int i=0;
         for(i;i < num; i++){
             if((str[i]=st->getc(PHY_(st,params)))=='\n'){
@@ -47,9 +56,9 @@ char* bStream_gets(bStream_t* st,char* str,int num){
     }
 }
 int bStream_puts(bStream_t* st,char* str){
-     if(st && st->puts){
+     if(st && st->puts && VALID(str)){
         return st->puts(str,PHY_(st,params));
-    }else if(st && st->putc && str!=NULL){
+    }else if(st && st->putc && VALID(str)){
         int i=0;
         for(;str[i]!='\0'; i++){
             st->putc(str[i],st);

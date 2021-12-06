@@ -36,7 +36,7 @@ enum bWrapper_alloc_e {
 #define MIN(A,B) (A<B ?A:B)
 
 bPalloc_t* bKernel_palloc_select(bKernel_t* ker){
-	if (BAD(PHY_(ker,paged_alloc)){
+	if (BAD(PHY_(ker,paged_alloc))){
 		return PHY_(ker,low_paged_alloc);
 	}else{
 		return PHY_(ker,paged_alloc);

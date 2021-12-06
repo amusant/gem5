@@ -24,7 +24,7 @@ void *common_path_addr;
 
 
 #define SLOW_DOWN_TIME 300
-#define DEBUG_ASYNC_ATTACK
+//#define DEBUG_ASYNC_ATTACK
 #define NOP_PADDER4(i,PRE_TEXT,POST_TEXT) \
 	switch (i)\
 	{\
@@ -175,8 +175,8 @@ void fl_rl_attack_sync()
 	}
 }
 
-#define N_MEASURE 3*4
-#define SIZE_N 100
+#define N_MEASURE 3*4 //3*4 //how many measure pert point (not less than 3 measure because they are 3 traces)
+#define SIZE_N 3000 //length of traces (how many point inside a traces)
 mutex_t uart_mutex=INIT_MUTEX;
 #define TIMING_FOR_NOTICING_ENTRY 100
 
@@ -210,7 +210,7 @@ void fl_rl_attack_async()
 		t = cache_timing(victim_crypto_function);
 		printf("timing function=%lli\n", t);
 		if (t <=  TIMING_FOR_NOTICING_ENTRY) {
-			printf("****************CAUGHT*******************\n");
+			printf("****************CAUGHT*******************\n",2);
 		}
 	}
 	#endif
@@ -323,9 +323,10 @@ void fl_rl_victim_async(uint64_t cw_passw) {
 	printf("starting password operation(s) \n");
 	uint64_t start = get_system_counter();
 	while (1) {
+		sleep_syscounter(600);
 		//mutex_lock(&uart_mutex);
 		//printf("starting password preparation \n");
-		sleep_syscounter(600);
+		
 		
 		//printf("ready to  operate on the pasword \n");
 		

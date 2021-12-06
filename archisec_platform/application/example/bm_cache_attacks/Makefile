@@ -41,7 +41,7 @@ MKDIR= mkdir
 PWD=$(shell pwd)
 GEM5 = build/ARM/gem5.opt
 GEM5_DBG_CL:=$(GEM5_PATH)/$(GEM5)
-GEM5_PATH=$(PWD)/../../../../
+GEM5_PATH?=$(realpath $(PWD)/../../../../)
 GEM5_CL=$(GEM5_PATH)/$(GEM5)
 
 QEMU=qemu-system-aarch64
@@ -49,7 +49,7 @@ QEMU=qemu-system-aarch64
 #****************************************************************
 #GEM environment
 #****************************************************************
-export PYTHONPATH = $(realpath $(PWD)/../../../common/configs/):$(realpath $(PWD)/../../../../configs)
+export PYTHONPATH = $(realpath $(PWD)/../../../common/configs/):$(realpath $(GEM5_PATH)/configs)
 COMMON_SYSTEM=$(realpath $(PWD)/../../../common/system/arm/)
 EXAMPLE_SYSTEM=$(realpath $(PWD))/system/arm
 
@@ -116,6 +116,13 @@ FSPY_CL=--mem-size=2GB --mem-type=LPDDR3_1600_1x32\
   -n $(CPU_COUNT) --cpu-type=DerivO3CPU --disk-image=""
 # --caches --l2cache 
 #bootmem
+
+#***************************************************************************
+#GDB
+#***************************************************************************
+BOOT_SYMBOL_DIR=$(BASIC_KERNEL_DIR)
+GDB_FLAGS= -ex 'set confirm off'  $(addprefix -ex 'dir ,$(addsuffix ',$(BOOT_SYMBOL_DIR)))\
+	-ex 'set remote Z-packet on'
 #***************************************************************************
 #QEMU
 #***************************************************************************
@@ -172,6 +179,11 @@ gem5_baremetal:  $(TARGET)
 	$(GEM5_CL)  $(GEM5_RELEASE_FLAGS) $(GEM5_PATH)/configs/example/fs.py $(FSPY_CL)
 gem5_baremetal_help:  $(TARGET) 
 	$(GEM5_CL) -i $(GEM5_RELEASE_FLAGS) $(GEM5_PATH)/configs/example/fs.py --help	
+#**************************************************************************
+#Gem5 gdb
+#****************************************************************************
+gem5_gdb:
+	$(GDB) $(GDB_FLAGS) $(TARGET) -ex 'target remote localhost:7001'
 #***************************************************************************				 
 #qemu
 #***************************************************************************
@@ -191,7 +203,7 @@ qemu_gdb:
 #************************************
 $(TARGET): $(OBJ_LIST) $(COMMON_DEP) $(LIB_LIST)
 	$(MKDIR) -p bin
-	$(CPP) $(LNK_SCRIPT) -DBASE_ADDRESS=GEM5_BADDR -DGEM5_BOOT | grep -v "^#">bin/tmp.lds
+	$(CPP) $(LNK_SCRIPT) -DBASE_ADDRESS=GEM5_BADDR -DGEM5_BOOT -DINCLUDE_DBG | grep -v "^#">bin/tmp.lds
 	$(CC) -Xlinker -Tbin/tmp.lds $(LD_FLAGS) -o $@  $(OBJ_LD_LIST) $(LD_INCLUDE_LIB)
 
 

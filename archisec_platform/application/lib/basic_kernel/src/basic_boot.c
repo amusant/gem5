@@ -159,6 +159,9 @@ void config_system_REG(){
 	SET_SREG(VTTBR_EL2, 0);
 	SET_SREG(CPTR_EL2,(0x3ull<<20)|(0x3ull<<16));//enabling SVE EL2
 	SET_SREG(CPACR_EL1,(0x3ull<<20)|(0x3ull<<16));//enabling SVE EL1
+	SET_SREG(CNTHCTL_EL2,0)
+	OR_SREG(CNTHCTL_EL2,(1ull<<0));//enabling CNTPCT_EL0 at EL1
+
 	OR_SREG(S3_1_C15_C2_1, (0x1 << 6)); // The SMP bit.
 
 	SET_SREG(HCR_EL2, HCR_AArch64|HCR_SWIO);
@@ -384,7 +387,9 @@ NO_SP_ATTRIBUTE void init_CPU0(void* DTB_addr,void* kernel_pos) {
 	dbg_printf("PMCCNTR_EL0=%llx\n", GET_SREG(PMCCNTR_EL0));
 	dbg_printf("uart@%llx pa=%llx,va=%llx\n",&ker->dbg_uart,ker->dbg_uart.paddr,ker->dbg_uart.vaddr);
 	dbg_printf("PMCCNTR_EL0=%llx\n", GET_SREG(PMCCNTR_EL0));
-	dbg_printf("SCTLR_EL1=%llx\n", GET_SREG(SCTLR_EL1));
+	dbg_printf("CNTPCT_EL0=%llx\n", GET_SREG(CNTPCT_EL0));
+	dbg_printf("CNTPCT_EL0=%llx\n", GET_SREG(CNTPCT_EL0));
+	dbg_printf("CNTHCTL_EL2=%llx\n", GET_SREG(CNTHCTL_EL2));
 	dbg_printf("TTBR1_EL1=%llx\n", GET_SREG(TTBR1_EL1));
 	dbg_printf("TTBR0_EL1=%llx\n", GET_SREG(TTBR0_EL1));
 	dbg_printf("TTBR0_EL2=%llx\n", GET_SREG(TTBR0_EL2));

@@ -4,6 +4,7 @@ Created on Fri Jun 19 15:15:07 2020
 
 @author: Qlala
 """
+from posixpath import expandvars
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib import cm
@@ -17,7 +18,6 @@ import shutil
 import random
 import subprocess
 from telnetlib import Telnet
-
 import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument("-f","--force", help="force things (behaviour change regarding the other option)",
@@ -359,7 +359,7 @@ def build_and_run(pw=0,cpu=2,dest_dir="."):
     PW_file.close()
     line=os.path.expandvars("../../../../build/ARM/gem5.opt")
     script=os.path.expandvars("../../../common/configs/arm_BM.py")
-    bin=os.path.expandvars("--bin=bin/basic_kernel_example.bin")
+    bin=os.path.expandvars("--bin=bin/basic_kernel_example.elf")
     print("\n running simulation for cpu=",cpu," pw=",pw," L2Size=",L2Size," L2Assoc=",L2Assoc,"\r",end='\033[1A')
     #subprocess.run(args=[line,script,bin,"--auto_exit","--full_system", "--caches", "--cpu=2", "--auto"],stdout=open(os.devnull, 'wb'),stderr=open(os.devnull, 'wb'))
     subprocess.run(args=[line,script,bin,"--auto_exit","--full_system", "--caches", "--cpu="+str(cpu),"--boot_args= -password "+str(hex(pw)), "--auto","--L2_size="+str(L2Size),"--L2_assoc="+str(L2Assoc)],stdout=open("logs/cpu_out.log","w+"),stderr=open("logs/cpu_err.log", 'w+')) 

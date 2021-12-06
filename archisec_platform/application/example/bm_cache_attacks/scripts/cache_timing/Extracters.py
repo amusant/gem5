@@ -81,24 +81,24 @@ class ExtracterBase:
     def draw(self):
         pw_str=hex(self.password())
         file_str=pw_str+"_"+str(self.cpu)
-        bit_form="{0:b}".format(self.password())[::-1]
+        bit_form="{0:#032b}".format(self.password())[::-1]
 
         fig0,ax=plt.subplots(3,1)
-        ax[0].plot(self.one,'r')
+        ax[0].plot(self.one,'r.')
         ax[0].legend(["ones"])
         ax[0].set_xlabel("time")
         ax[0].set_ylabel("cache timings")
 
-        ax[1].plot(self.zero,"b")
+        ax[1].plot(self.zero,"b.")
         ax[1].legend(["zeros"])
         ax[1].set_xlabel("time")
         ax[1].set_ylabel("cache timings")
 
-        ax[2].plot(self.common,"g")
+        ax[2].plot(self.common,"g.")
         ax[2].legend(["common"])
         ax[2].set_xlabel("time")
         ax[2].set_ylabel("cache timings")
-        fig0.suptitle(pw_str+" "+str(self.cpu)+' raw_data')
+        fig0.suptitle(pw_str+" "+str(self.cpu)+' raw_data\n'+bit_form)
 
         fig0.savefig("res/traces/"+file_str+"_raw_data.png")
         fig0.savefig("res/traces/last_raw_data.png")
@@ -106,15 +106,15 @@ class ExtracterBase:
 
     
         fig1,ax=plt.subplots(3,1)
-        ax[0].plot(self.log_one,'r')
+        ax[0].plot(self.log_one,'r.')
         ax[0].legend(["ones"])
         ax[0].set_xlabel("sample")
         ax[0].set_ylabel("log(cache timings)")
-        ax[1].plot(self.log_zero,"b")
+        ax[1].plot(self.log_zero,"b.")
         ax[1].legend(["zeros"])
         ax[1].set_xlabel("sample")
         ax[1].set_ylabel("log(cache timings)")
-        ax[2].plot(-np.log(self.common),"g")
+        ax[2].plot(-np.log(self.common),"g.")
         ax[2].legend(["common"])
         ax[2].set_xlabel("sample")
         ax[2].set_ylabel("log(cache timings)")
@@ -190,99 +190,3 @@ class ExtracterBase:
     
 
 
-class ClassicalExtracter(ExtracterBase):
-    PEAK_TH=1#max number of following-high that will register as peak
-    LAND_TH=1#number of low to register a land
-    PRE_PEAK=False
-    ZERO_V=0
-    def __init__(self,*args, **kwargs):
-        self.extraction_sucess=None
-        super(ClassicalExtracter, self).__init__(*args,**kwargs)
-    def to_land_peak(self,t):
-        land_counter=self.LAND_TH
-        peak_counter=0
-        out=[]
-        if(t[0]>t[1]):
-            if(self.PRE_PEAK):
-                out.append("P")
-            land_counter=0
-            peak_counter+=1
-        else:
-            land_counter+1
-            peak_counter=0
-        for i in range(1,len(t)-2):
-            if(t[i-1]<t[i] and t[i]>=t[i+1]):#peak
-                out.append("P")
-                land_counter=0
-                peak_counter+=1
-            elif t[i]!=0 and land_counter<self.LAND_TH and peak_counter>0:#plateau
-                if peak_counter<self.PEAK_TH:
-                    out.append("P")
-                land_counter=0
-                peak_counter+=1
-            elif t[i-1]==0 and t[i-1]<t[i] and not(t[i+1]>=t[i+2])  and peak_counter==0:
-                out.append("P")
-                land_counter=0
-                peak_counter+=1
-            else:
-                if peak_counter==0 and t[i]!=self.ZERO_V:
-                    out.append("P")
-                peak_counter=0
-                if land_counter>=self.LAND_TH:
-                    if len(out)==0:
-                        out.append("L")
-                    elif out[-1] !="L":  
-                        out.append("L")
-
-                else:
-                    land_counter+=1
-        return out
-    def extract(self):
-        self.z_tab=self.to_land_peak(self.zero_tr)
-        self.o_tab=self.to_land_peak(self.one_tr)
-        z,o=0,0
-        self.rebuilt_passw=[]
-        while(z<len(self.z_tab) or o<len(self.o_tab)):
-            i=0
-            while(o<len(self.o_tab) and self.o_tab[o]!="L"):
-                self.rebuilt_passw.append(1)
-                i+=1
-                o+=1
-                if(o>=len(self.o_tab) or (self.o_tab[o]=="L" and z<len(self.z_tab) and self.z_tab[z]=="L")):
-                    z+=1
-            if i>0:
-                print(str(i)+"Po", end=', ')
-                #print("L@o["+str(o)+"]", end=', ')
-            i=0
-            while(z<len(self.z_tab)and self.z_tab[z]!="L"):
-                self.rebuilt_passw.append(0)
-                i+=1
-                z+=1
-                if(z>= len(self.z_tab) or( self.z_tab[z]=="L" and o<len(self.o_tab) and self.o_tab[o]=="L")):
-                    o+=1
-            if i>0:
-                print(str(i)+"Pz", end=', ')
-                #print("L@z["+str(o)+"]", end=', ')
-            if((z>=len(self.z_tab) or self.z_tab[z]=="L") and ( o>=len(self.o_tab)or self.o_tab[o]=="L")):
-                z+=1
-                o+=1
-        if len(self.rebuilt_passw)<32:
-            self.rebuilt_passw=[self.rebuilt_passw[0]]*(32-len(self.rebuilt_passw)) +self.rebuilt_passw
-        print("")
-        self.extraction_success=(self.rebuilt_passw==self.genuine_pw)
-        return self.extraction_success
-    def isSuccessful(self):
-        return self.extraction_success
-    def report(self):
-        print("ones dyn=",self.one_dyn)
-        print("zero_dyn=",self.zero_dyn)
-        print("ones="+str(self.to_land_peak(self.z_tab)))
-        print("zeros="+str(self.to_land_peak(self.o_tab)))
-        print("rebuilt pasword:")
-        print(self.rebuilt_passw)
-        print("genuine pasword(python):")
-        print(self.genuine_pw)
-        if(self.isSuccessful()):
-            print("PASS")
-        else:
-            print("FAIL")

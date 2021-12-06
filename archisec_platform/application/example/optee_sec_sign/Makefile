@@ -53,7 +53,7 @@ GEM5_CL=$(GEM5_PATH)/$(GEM5)
 
 DEFAULT_PYTHONPATH=$(realpath $(PWD)/../../../common/configs/):$(GEM5_PYTHONPATH)
 COMPAT_PYTHONPATH=$(realpath $(GEM5_PATH)/configs/example/):$(realpath $(GEM5_PATH)/configs/example/arm/)
-export PYTHONPATH:=$(PYTHONPATH):$(PWD)/:$(PWD)/config/:$(DEFAULT_PYTHONPATH):$(COMPAT_PYTHONPATH)
+export PYTHONPATH:=$(PYTHONPATH):$(PWD)/:$(PWD)/configs/:$(DEFAULT_PYTHONPATH):$(COMPAT_PYTHONPATH)
 
 COMMON_SYSTEM=$(realpath $(PWD)/../../../common/system/arm/)
 EXAMPLE_SYSTEM=$(realpath $(PWD)/system/)
@@ -105,7 +105,7 @@ CPU_TYPE=hpi
 #*****************************************************
 #GEM5
 #*****************************************************
-CONFIG_FILE=optee_bm.py
+CONFIG_FILE=optee_main.py
 GEM5_OPTIONS= -v --outdir=m5out/$(CPU_TYPE)/
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
@@ -266,7 +266,7 @@ lib: $(H_ARCHI_LIBS) $(A_ARCHI_LIBS)  $(COMMON_DEP)
 #**********************************************
 #SEMIHOSTING
 #**********************************************
-system/semihosting/devtree.dtb: Makefile  $(TFA_PRODUCTS)
+system/semihosting/devtree.dtb: Makefile  $(TFA_PRODUCTS) 
 	$(MKDIR) -p system/semihosting
 	$(GEM5_CL) -v --outdir=m5out/tmp/ $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --dtb-gen 
 	mv m5out/tmp/system.dtb system/semihosting/devtree.dtb

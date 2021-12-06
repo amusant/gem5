@@ -21,7 +21,7 @@ void* basic_memorymove(void *dest, const void *src, size_t n){
     return dest;
 }
 void * basic_memset ( void * ptr, int value, size_t n ){
-    COPY_BLOCK_TYPE val_block;
+    //COPY_BLOCK_TYPE val_block;
     char* ptr_ptr=(char*)ptr;
     size_t o=0;
     /*

@@ -16,8 +16,8 @@ void bKernel_init_cpus(bKernel_t* ker,int count){
         void* text_page=bReserve_alloc_by_PageEntry_unsafe(ker,PAGE_SIZE,bPageEntry_KERNEL_PAGE);
         bCPU_t * cpu=bCPU_init(data_page,text_page,PAGE_SIZE);
         cpu->routine_table_el1.v=&ker->main_exception_table_el1;
-        cpu->routine_table_el2.v==&ker->main_exception_table_el2;
-        cpu->routine_table_el3.v==&ker->main_exception_table_el3;
+        cpu->routine_table_el2.v=&ker->main_exception_table_el2;
+        cpu->routine_table_el3.v=&ker->main_exception_table_el3;
         PHY_(ker,cpus)[i].v=cpu;
         bKernel_map_phys_with_PageEntry(ker,text_page,PAGE_SIZE,bPageEntry_KERNEL_EXEC_PAGE);
     }

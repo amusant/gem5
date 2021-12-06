@@ -34,6 +34,8 @@ bList_t* bList_init(bList_allocator_t allocator,void* allocator_params,bList_dea
 void bList_clean(bList_t* list,int free_params);
 bList_t* bList_addr_op(bList_t* list,void* (*addr_op)(void* addr,void* params),void* params);
 
+inline size_t bList_len(bList_t* list){return list->length;}
+
 void* bList_allocate(bList_t* list,size_t size);
 void bList_deallocate(bList_t* list,void* ptr);
 

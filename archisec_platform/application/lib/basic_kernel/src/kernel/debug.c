@@ -19,7 +19,7 @@ void bDbg_prints_kernel(bKernel_t* ker,char* s,size_t len){
 	}else{
 		if(DEBUG_UART_BASE!=BAD_ADDR){
 			
-			bUART_t temp_uart={.paddr=(size_t)DEBUG_UART_BASE&0x0000ffffffffffff
+			bUART_t temp_uart={.paddr=(void*)((size_t)DEBUG_UART_BASE&0x0000ffffffffffff)
 			,.vaddr=DEBUG_UART_BASE,.range=0,.compat_e=UART_pl011_C};
 			if(!uart_initied){
 				uart_initied=1;
