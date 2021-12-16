@@ -15,6 +15,7 @@ import threading
 from telnetlib import Telnet
 
 from ExampleRunner import ExampleRunner
+from MultipleRunner import *
 
 def decompress_passw(passw,n):
     pw=[]
@@ -150,8 +151,7 @@ class ExtracterBase:
         return self.run_example()
     def run_example(self):
         if self.isReady():
-            self.example_runner=[ExampleRunner("runs/p"+hex(self.password())+"_a"+str(i)) 
-                                    for i in range(self.average_trace_count)]
+            self.example_runner=[MultipleRunner(self.average_trace_count,"runs/p"+hex(self.password())+"_mr")]
             self.one=[]
             self.zero=[]
             self.common=[]
@@ -161,7 +161,7 @@ class ExtracterBase:
                     er.L2Assoc=self.args.l2_assoc
                 er.cpu=self.cpu
                 er.pw=self.password()
-                er.parallel()
+                er.parallel()#ers are prepare here
             for er in self.example_runner:
                 er.wait_for_thread()
                 self.zero.append(er.run_data[0])

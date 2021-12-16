@@ -69,6 +69,8 @@ class ExampleRun:
         if os.path.exists(self.directory+"/"+self.output_file):
             self.extract_from_uart()
     #function  call to generate data (here there is nothing to generate)
+    def isReady(self):
+        return self.ready
     def run(self):
         pass
     #PARALLELISM SUPPORT
@@ -98,6 +100,7 @@ class ExampleRun:
     #SAVE SUPPORT
     def save_to_file(self,output_file):
         if self.isFilled():
+            print("saving data :",output_file)
             np.savetxt(output_file, np.transpose(self.run_data),fmt='%s')
     def isFilled(self):
         return type(self.run_data)!=type(None)
@@ -105,8 +108,9 @@ class ExampleRun:
         if self.isFilled():
             self.remove_dir()
             self.create_dir()
+            #compressing
             self.save_pw()
             self.save_to_file(self.directory+"/run_data")
     def __del__(self):
-        if self.isFilled():
-            self.compress_run()
+        pass
+        

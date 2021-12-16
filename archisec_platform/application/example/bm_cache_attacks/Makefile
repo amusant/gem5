@@ -103,7 +103,7 @@ GEM5_OPTIONS=-i -v
 GEM5_DEBUG_FLAGS=--debug-flags=Exec,PMUVerbose,Faults,Arm,Cache,TLBVerbose,TLB
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
 GEM5_QUIET_FLAGS=
-CONFIG_OPTIONS_SOC=--full_system --caches --cpu=$(CPU_COUNT) --boot_args="$(BOOTARGS)"
+CONFIG_OPTIONS_SOC=--full_system --caches --cpu=$(CPU_COUNT) --boot_args="$(BOOTARGS)" --cpu_type=TimingSimpleCPU
 CONFIG_OPTIONS_KERNEL= --bootmem="boot_v2.arm64" --bin=$(TARGET)  $(CONFIG_OPTIONS_SOC)
 CONFIG_OPTIONS_BAREMETAL= --bin=$(TARGET)  $(CONFIG_OPTIONS_SOC)
 CONFIG_AUTO_OPTIONS=--auto --auto_exit
@@ -113,7 +113,7 @@ FSPY_CL=--mem-size=2GB --mem-type=LPDDR3_1600_1x32\
  --kernel=$(TARGET) \
  --cpu-clock=1GHz --sys-clock=1GHz \
  --caches \
-  -n $(CPU_COUNT) --cpu-type=DerivO3CPU --disk-image=""
+  -n $(CPU_COUNT) --cpu-type=TimingSimpleCPU --disk-image=""
 # --caches --l2cache 
 #bootmem
 
@@ -121,6 +121,7 @@ FSPY_CL=--mem-size=2GB --mem-type=LPDDR3_1600_1x32\
 #GDB
 #***************************************************************************
 BOOT_SYMBOL_DIR=$(BASIC_KERNEL_DIR)
+GDB_TARGET=remote localhost:7000
 GDB_FLAGS= -ex 'set confirm off'  $(addprefix -ex 'dir ,$(addsuffix ',$(BOOT_SYMBOL_DIR)))\
 	-ex 'set remote Z-packet on'
 #***************************************************************************
@@ -183,7 +184,7 @@ gem5_baremetal_help:  $(TARGET)
 #Gem5 gdb
 #****************************************************************************
 gem5_gdb:
-	$(GDB) $(GDB_FLAGS) $(TARGET) -ex 'target remote localhost:7001'
+	$(GDB) $(GDB_FLAGS) $(TARGET) -ex 'target $(GDB_TARGET)'
 #***************************************************************************				 
 #qemu
 #***************************************************************************
@@ -225,11 +226,11 @@ lib: $(LIB_LIST) $(COMMON_DEP)
 lib/%.a: phony_rule
 	$(MAKE) -C ../../$(dir $@)
 	
-obj/%.o: $(BASIC_KERNEL_DIR)/boot/%.S $(COMMON_DEP)
+obj/%.o: $(BASIC_KERNEL_DIR)/boot/%.S $(COMMON_DEP) 
 	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
 obj/%.o: $(BASIC_KERNEL_DIR)/boot/%.c $(COMMON_DEP)
 	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
-obj/%.o: src/%.c $(COMMON_DEP)
+obj/%.o: src/%.c $(COMMON_DEP) $(LIB_LIST)
 	$(MKDIR) -p $(dir $@)
 	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
 

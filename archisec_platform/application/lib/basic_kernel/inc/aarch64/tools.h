@@ -22,24 +22,15 @@
 
 
 
-
+//cache align =>6 2^6=64 => 16*4
+#define NOP "mov xzr, xzr\n"
 #define ONE_CACHE_LINE_OF_NOP                                                  \
-  __asm volatile(".align 6" ::: "memory");                                     \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile(".align 6" ::: "memory");
+  __asm volatile(NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP ::: "memory");
+
 #define ONE_CACHE_LINE_OF_NOP_sym(sym)                                         \
-  __asm volatile(".align 6" ::: "memory");                                     \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile(str(sym) ":nop" ::: "memory");                                \
-  __asm volatile("nop" ::: "memory");                                          \
-  __asm volatile(".align 6" ::: "memory");
+  __asm volatile(NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP str(sym) ":" NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP NOP ::: "memory");
+
+
 
 /*#define EXECEPTION_TABLE_AARCH64(EL0, ELX, LOWER_EL64, LOWER_EL32) \
 EXECPTION_TABLE1(EL0)\//0x000
@@ -156,7 +147,7 @@ extern uint64_t cache_timing_pre_flush(volatile void *address);
 inline uint64_t cache_timing(volatile void *address) {
   uint64_t t1, t2;
   register uint64_t reg_1;
-  __asm volatile("MSR CSSELR_EL1,%0"::"r"(0x2));
+  //__asm volatile("MSR CSSELR_EL1,%0"::"r"(0x4));
   __asm volatile("DSB SY\n ISB");
   __asm volatile("MRS %0, PMCCNTR_EL0" : "=r"(t1));
   __asm volatile("DSB SY \n ISB");
@@ -165,8 +156,7 @@ inline uint64_t cache_timing(volatile void *address) {
                  : [addr] "r"(address));
   __asm volatile("DSB SY \n ISB");
   __asm volatile("MRS %0, PMCCNTR_EL0" : "=r"(t2));
-  __asm volatile("DC CIVAC, %0" :: "r"(address));
-  __asm volatile("IC IVAU, %0" :: "r"(address));
+  __asm volatile("DC IVAC, %0" :: "r"(address));
   __asm volatile("DSB SY\n ISB");
   return t2 - t1;
 }

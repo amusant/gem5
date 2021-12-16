@@ -6,7 +6,8 @@ import subprocess
 import re 
 import shutil
 from Runs import *
-class ExampleRunner(ExampleRun):
+from AutoBuildingRun import * 
+class ExampleRunner(AutoBuildingRun):
     directory="."
     output_file="m5out/system.realview.uart1.device"
     run_data=None
@@ -16,7 +17,6 @@ class ExampleRunner(ExampleRun):
     bin=os.path.expandvars("basic_kernel_example.elf")
     ready=False
     run_size=5000
-    cpu_type="MinorCPU"
     def resolve_path(self):
         self.gem5_line=os.path.realpath(self.gem5_line)
         self.script=os.path.realpath(self.script)
@@ -27,17 +27,15 @@ class ExampleRunner(ExampleRun):
         self.env["PYTHONPATH"]=self.pythonpath
 
     #subprocess.run(['make','password','pw='+str(pw),'CPU_COUNT='+str(cpu)],stdout=make_out,stderr=make_err)
-    def prepare(self):
+    def prepare(self,dont_build=False,use_symlinks=False):
         self.create_dir()
         self.resolve_path()
-        with open(self.directory+"/make_out.log", 'w') as make_out:
-            with open(self.directory+"/make_err.log", 'w') as make_err:
-                    subprocess.run(['make',"default"],stdout=make_out,stderr=make_err)
-        shutil.copyfile(self.original_bin,self.bin)
+        self.build_bin(dont_build,use_symlinks)#from AutoBuildingRuns
         try: 
             self.L2Size
             self.L2Assoc
             self.cpu
+            self.cpu_type
             self.pw
             self.save_pw()
             self.ready =True
@@ -49,7 +47,8 @@ class ExampleRunner(ExampleRun):
         cpu_out=open(self.directory+"/cpu_out.log","w+")
         cpu_err=open(self.directory+"/cpu_err.log","w+")
 
-        print("running simulation for cpu=",self.cpu," pw=",hex(self.pw)," L2Size=",self.L2Size," L2Assoc=",self.L2Assoc,"\r",end='\n')
+        print("running simulation for cpu=",self.cpu," pw=",hex(self.pw)," L2Size=",self.L2Size," L2Assoc=",self.L2Assoc," cpu_type=",self.cpu_type)
+        print("Attack output in :",self.directory+"/"+self.output_file)
         subprocess.run(args=[self.gem5_line,self.script,"--bin="+self.bin,"--auto_exit","--full_system", "--caches","--cpu_type=" +str(self.cpu_type),
         "--cpu="+str(self.cpu),"--boot_args= -password "+str(hex(self.pw)), "--auto","--L2_size="+str(self.L2Size),"--L2_assoc="+str(self.L2Assoc)],
         stdout=cpu_out,stderr=cpu_err,cwd=self.directory,env=self.env) 
@@ -78,6 +77,7 @@ class ExampleRunner(ExampleRun):
         self.L2Assoc=8
         self.cpu=2
         self.env=os.environ.copy()
+        self.cpu_type="MinorCPU"
         self.pw=0xff00f0ca
 
 if __name__ == "__main__":

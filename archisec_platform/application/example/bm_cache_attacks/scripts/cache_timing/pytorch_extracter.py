@@ -19,13 +19,14 @@ class NN_Extracter(ML_Extracter):
         super(NN_Extracter, self).__init__(*args,**kwargs)
     test_data_ratio=0.6
     class ConvModel(nn.Module):
-        def __init__(self):
+        def __init__(self,input_size=100):
+            print(input_size)
             super(NN_Extracter.ConvModel, self).__init__()
             kernel_size=3
             i_n=3
             o_n=1
             lin=100
-            out_n=90
+            out_n=input_size-5*(kernel_size-1)
             self.first=nn.Sequential(
                 nn.Conv1d(i_n,i_n,kernel_size),
                 torch.nn.InstanceNorm1d(i_n),
@@ -55,11 +56,13 @@ class NN_Extracter(ML_Extracter):
         def forward(self,x):
             v=x
             v=self.first(v)
+            #v=self.sec0(v[:,:])
             v_0=self.sec0(v[:,0:1])
             v_1=self.sec1(v[:,1:2])
             v_2=self.sec2(v[:,2:3])
-
             v=torch.cat([v_2, v_1, v_0],2)
+            #v=torch.stack([v_2, v_1, v_0],2)
+            #v=torch.stack([v],1)
             v=self.fin_layer(v)
             #v=(self.fin_layer(v)+1)/2
             return v
@@ -75,7 +78,7 @@ class NN_Extracter(ML_Extracter):
         y_train_set=np.array([[Extracters.decompress_passw(pw,32)] for pw in self.pw_set[tst_size:]],dtype=np.float32)
         
 
-        self.model=self.ConvModel()
+        self.model=self.ConvModel(input_size=len(self.run_results[0,0]))
         x_train=np.array([[a for a in r[0:3]]for r in x_train_set],dtype=np.float32)
         x_train=torch.from_numpy(x_train)
         y_train=torch.from_numpy(y_train_set)
@@ -131,6 +134,31 @@ class NN_Extracter(ML_Extracter):
 
     def isSuccessful(self):
         return self.extraction_success
+    def train_assessment(self):
+        self.run_results=np.array(self.run_results,dtype=np.float32)
+        tst_size=int(len(self.run_results)*self.test_data_ratio)
+        x_train_set=self.run_results[tst_size:]
+        y_train_set=np.array([[Extracters.decompress_passw(pw,32)] for pw in self.pw_set[tst_size:]],dtype=np.float32)
+        x_train_set=torch.from_numpy(x_train_set)
+        y_train_set=torch.from_numpy(y_train_set)
+
+        print("example:")
+        #ex_out=self.model(torch.stack([x_train[0]]))
+        ex_out=self.model(x_train_set[0:1])
+        print(ex_out)
+        print([1 if x>0.5 else 0 for x in ex_out[0][0]])
+        print([int(x) for x in y_train_set[0][0]])
+        success=0
+        for i in range(len(x_train_set)):
+            ex_out=self.model(x_train_set[i:i+1])
+            rb_pw=[1 if x>0.5 else 0 for x in ex_out[0][0]]
+            gn_pw=[int(x) for x in y_train_set[i][0]]
+            if(rb_pw==gn_pw):
+                success+=1
+            else:
+                pass
+
+        print("train success rate :",success,"/",len(x_train_set),"=",success/len(y_train_set))
     def assessment(self):
         self.run_results=np.array(self.run_results,dtype=np.float32)
         tst_size=int(len(self.run_results)*self.test_data_ratio)
@@ -177,11 +205,11 @@ class NN_Extracter(ML_Extracter):
 if __name__ == "__main__":
     #test procedure
 
-    e=NN_Extracter("res/cnn_exmaple3.save",pw=None,cpu=2,args=None)
+    e=NN_Extracter("res/cnn_exmaple1.save",pw=None,cpu=2,args=None)
     e.prepare()
     if(not e.isReady()):
-        e.generate_dataset(8000)
+        e.generate_dataset(3000)
         e.save_extracter()
         e.prepare()
-    
+    e.train_assessment()
     

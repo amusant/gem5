@@ -80,7 +80,7 @@ class L1ICache(Cache_Config.L1I):
     response_latency = 2
     mshrs = 4
     tgts_per_mshr = 20
-
+    #clusivity='mostly_excl'
     #SimpleOpts.add_option('--l1i_size',
     #                      help="L1 instruction cache size. Default: %s" % size)
 
@@ -95,6 +95,7 @@ class L1DCache(Cache_Config.L1D):
     response_latency = 2
     mshrs = 4
     tgts_per_mshr = 20
+    #clusivity='mostly_excl'
 
     #SimpleOpts.add_option('--l1d_size',
     #                    help="L1 data cache size. Default: %s" % size)
@@ -111,14 +112,19 @@ class L2(Cache_Config.L2):
     response_latency = 40
     mshrs = 10
     tgts_per_mshr = 12
-    #clusivity='mostly_excl'
+    clusivity='mostly_incl'
 
     #SimpleOpts.add_option('--l2_size', help="L2 cache size. Default: %s" % size)
 
 
 
 
-
+CPU_type_dict = {
+    'TimingSimpleCPU': TimingSimpleCPU,
+    'MinorCPU': MinorCPU,
+    'DerivO3CPU': DerivO3CPU
+    # etc
+}
 
 
 
@@ -160,7 +166,7 @@ class MySystem(ArmSystem):
             self.cpus = [ DerivO3CPU(cpu_id=i,clk_domain=self.clk_domain) for i in range(args.cpu)] 
         else :
             try:
-                self.cpus = [ args.cpu_type(cpu_id=i,clk_domain=self.clk_domain) for i in range(args.cpu)] 
+                self.cpus = [ CPU_type_dict[args.cpu_type](cpu_id=i,clk_domain=self.clk_domain) for i in range(args.cpu)] 
             except:
                 self.cpus = [ CPU_Config(cpu_id=i,clk_domain=self.clk_domain) for i in range(args.cpu)] 
 
@@ -196,8 +202,8 @@ class MySystem(ArmSystem):
                 # Connect the instruction and data caches to the CPU
                     cpu.icache_port=cpu.icache.cpu_side
                     cpu.dcache_port=cpu.dcache.cpu_side
-                    cpu.mmu.walker_d_xbar=L2XBar(width=64)
-                    cpu.mmu.walker_i_xbar=L2XBar(width=64)
+                    cpu.mmu.walker_d_xbar=L2XBar(width=64,clk_domain=self.clk_domain)
+                    cpu.mmu.walker_i_xbar=L2XBar(width=64,clk_domain=self.clk_domain)
                     cpu.mmu.walker_i_xbar.mem_side_ports=cpu.walk_cache_i.cpu_side
                     cpu.mmu.walker_d_xbar.mem_side_ports=cpu.walk_cache_d.cpu_side
                     cpu.mmu.walker_d_xbar.cpu_side_ports=cpu.mmu.itb_walker.port
