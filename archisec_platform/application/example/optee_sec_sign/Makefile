@@ -109,9 +109,8 @@ CONFIG_FILE=optee_main.py
 GEM5_OPTIONS= -v --outdir=m5out/$(CPU_TYPE)/
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
-GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake
-GEM5_ROI_FLAGS= --debug-flags=Fault,IsaFake
-ROI_DEBUG_FLAGS= IsaFake,Faults,TLB,Cache
+GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,GDBAll
+ROI_DEBUG_FLAGS= IsaFake,Faults,CacheStateView
 
 CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu $(CPU_TYPE)
 CONFIG_MEM_OPTIONS= --mem-type DDR3_1600_8x8  --mem-size 2GB 

@@ -447,6 +447,9 @@ class Request
     /** The cause for HTM transaction abort */
     HtmFailureFaultCause _htmAbortCause = HtmFailureFaultCause::INVALID;
 
+    /**Translation Info : string bundle by mmus to trace information**/
+    std::string _mmu_translation_info;
+
   public:
 
     /**

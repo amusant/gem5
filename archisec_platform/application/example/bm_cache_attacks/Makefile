@@ -72,8 +72,11 @@ BASIC_KERNEL_DIR= ../../lib/basic_kernel
 #****************************************************************
 LIB_DIR:=$(LIB_DIR) $(wildcard ../../lib/*)
 LIB_LIST=$(addsuffix .a,$(addprefix lib/,$(LIBS)))
-INCLUDE_DIR=inc include $(addsuffix /include,$(LIB_DIR)) $(addsuffix /inc,$(LIB_DIR))
-SRC_LIST_C=$(wildcard src/*.c) $(wildcard src/*/*.c) $(wildcard src/*/*/*.c) $(wildcard src/*/*/*/*.c)
+SRC_DIR = src $(filter %/, $(wildcard src/*/) $(wildcard src/*/*/) $(wildcard src/*/*/*/) $(wildcard src/*/*/*/*/))
+INCLUDE_DIR=inc include $(addsuffix /include,$(LIB_DIR)) $(addsuffix /inc,$(LIB_DIR)) $(SRC_DIR)
+SRC_LIST_C=$(foreach dir,$(SRC_DIR) ,$(wildcard $(dir)/*.c))
+$(info $(SRC_DIR))
+$(info $(SRC_LIST_C))
 OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(SRC_LIST_C))) obj/boot.o
 OBJ_LD_LIST= $(OBJ_LIST)
 LNK_SCRIPT   = $(BASIC_KERNEL_DIR)/boot/boot_kernel.ld.S

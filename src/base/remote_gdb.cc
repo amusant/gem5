@@ -156,6 +156,7 @@
 #include "mem/translating_port_proxy.hh"
 #include "sim/full_system.hh"
 #include "sim/process.hh"
+#include "sim/sim_exit.hh"
 #include "sim/system.hh"
 
 namespace gem5
@@ -228,6 +229,21 @@ digit2i(char c)
         return (c - 'A' + 10);
     else
         return -1;
+}
+char
+hex2c(char c[2])
+{
+   return std::stoi(c,0,16);
+}
+std::string
+hexS2string(std::string in)
+{
+   std::string out="";
+   for(unsigned int i=0;i+1<in.length();i+=2){
+       char temp[2]={in[i],in[i+1]};
+       out.push_back(hex2c(temp));
+   }
+   return out;
 }
 
 // Convert the low 4 bits of an integer into an hex digit.
@@ -883,7 +899,7 @@ std::map<char, BaseRemoteGDB::GdbCommand> BaseRemoteGDB::commandMap = {
     // signal then cycle step
     { 'I', { "KGDB_SIG_CYCLE_STEP", &BaseRemoteGDB::cmdUnsupported } },
     // kill program
-    { 'k', { "KGDB_KILL", &BaseRemoteGDB::cmdDetach } },
+    { 'k', { "KGDB_KILL", &BaseRemoteGDB::cmdKill } },
     // read memory
     { 'm', { "KGDB_MEM_R", &BaseRemoteGDB::cmdMemR } },
     // write memory
@@ -904,6 +920,8 @@ std::map<char, BaseRemoteGDB::GdbCommand> BaseRemoteGDB::commandMap = {
     { 'S', { "KGDB_ASYNC_STEP", &BaseRemoteGDB::cmdAsyncStep } },
     // find out if the thread is alive
     { 'T', { "KGDB_THREAD_ALIVE", &BaseRemoteGDB::cmdIsThreadAlive } },
+    //multi letter command
+    { 'v', { "KGDB_MULTI_LETTER", &BaseRemoteGDB::cmdMultiLetter } },
     // target exited
     { 'W', { "KGDB_TARGET_EXIT", &BaseRemoteGDB::cmdUnsupported } },
     // write memory
@@ -969,6 +987,14 @@ BaseRemoteGDB::cmdDetach(GdbCommand::Context &ctx)
     detach();
     return false;
 }
+bool
+BaseRemoteGDB::cmdKill(GdbCommand::Context &ctx)
+{
+    warn("GDB command for kill recieved Detaching instead");
+    detach();
+    return false;
+}
+
 
 bool
 BaseRemoteGDB::cmdRegR(GdbCommand::Context &ctx)
@@ -1101,6 +1127,75 @@ BaseRemoteGDB::cmdMemW(GdbCommand::Context &ctx)
     return true;
 }
 
+bool
+BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
+{
+    GdbMultiLetterCommand::Context new_ctx;
+    new_ctx.type=ctx.type;
+    strtok(ctx.data,";?");
+    char* sep=strtok(NULL,";?");
+    
+    int txt_len=(sep!=NULL)?(sep-1-ctx.data):strlen(ctx.data);
+    DPRINTF(GDBMisc, "Multi-letter: %s , sep=%i\n", ctx.data,txt_len);
+    new_ctx.cmdTxt=std::string(ctx.data,txt_len);
+    new_ctx.data=sep;
+    new_ctx.len=ctx.len-txt_len;
+    try{
+            auto cmd_it = mutliLetterMap.find(new_ctx.cmdTxt);
+            if (cmd_it == mutliLetterMap.end()) {
+                DPRINTF(GDBMisc, "Unknown command: %s\n", new_ctx.cmdTxt);
+                throw Unsupported();
+            }
+            new_ctx.cmd = &(cmd_it->second);
+
+            return (this->*(new_ctx.cmd->func))(new_ctx);
+                
+    } catch (BadClient &e) {
+            if (e.warning)
+                warn(e.warning);
+            detach();
+    } catch (Unsupported &e) {
+            send("");
+    } catch (CmdError &e) {
+            send(e.error);
+    } catch (std::exception &e) {
+            panic("Unrecognized GDB exception: %s", e.what());
+    } catch (...) {
+            panic("Unrecognized GDB exception.");
+    }
+
+    return false;
+}
+
+std::map<std::string, BaseRemoteGDB::GdbMultiLetterCommand> BaseRemoteGDB::mutliLetterMap ={
+    { "MustReplyEmpty", { "KGDB_REPLY_EMPTY", &BaseRemoteGDB::cmdReplyEmpty } },
+    { "Kill", { "KGDB_VKILL", &BaseRemoteGDB::cmdVKill } },
+
+};
+
+
+bool
+BaseRemoteGDB::cmdReplyEmpty(GdbMultiLetterCommand::Context &ctx)
+{
+    send("");
+    return true;
+}
+bool
+BaseRemoteGDB::cmdVKill(GdbMultiLetterCommand::Context &ctx)
+{
+    warn("GDB command for kill recieved Detaching instead");
+    detach();
+    return false;
+}
+
+bool
+BaseRemoteGDB::cmdMultiUnsupported(GdbMultiLetterCommand::Context &ctx)
+{
+    DPRINTF(GDBMisc, "Unsupported Multi name command command: %s\n", ctx.cmd->name);
+    DDUMP(GDBMisc, ctx.data, ctx.len);
+    throw Unsupported();
+}
+
 namespace {
 
 std::pair<std::string, std::string>
@@ -1119,6 +1214,7 @@ splitAt(std::string str, const char * const delim)
 std::map<std::string, BaseRemoteGDB::QuerySetCommand>
         BaseRemoteGDB::queryMap = {
     { "C", { &BaseRemoteGDB::queryC } },
+    { "Rcmd", { &BaseRemoteGDB::queryRcmd} },
     { "Supported", { &BaseRemoteGDB::querySupported, ";" } },
     { "Xfer", { &BaseRemoteGDB::queryXfer } },
     { "fThreadInfo", { &BaseRemoteGDB::queryFThreadInfo } },
@@ -1184,7 +1280,13 @@ BaseRemoteGDB::queryXfer(QuerySetCommand::Context &ctx)
     encodeXferResponse(content, encoded, offset, length);
     send(encoded);
 }
-
+void BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
+    std::string message=hexS2string(ctx.args[0]);
+    DPRINTF(GDBMisc, "Rcmd Quert: %s => %s\n", ctx.args[0],message);
+    Tick when = curTick();
+    exitSimLoop("GDB_MONITOR:"+ message, std::stoi(ctx.args[0]), when, 0, true);
+    send("");
+}
 void
 BaseRemoteGDB::queryFThreadInfo(QuerySetCommand::Context &ctx)
 {
@@ -1210,13 +1312,13 @@ BaseRemoteGDB::cmdQueryVar(GdbCommand::Context &ctx)
 {
     // The query command goes until the first ':', or the end of the string.
     std::string s(ctx.data, ctx.len);
-    auto query_split = splitAt({ ctx.data, (size_t)ctx.len }, ":");
+    auto query_split = splitAt({ ctx.data, (size_t)ctx.len }, ":,");
     const auto &query_str = query_split.first;
 
     // Look up the query command, and report if it isn't found.
     auto query_it = queryMap.find(query_str);
     if (query_it == queryMap.end()) {
-        DPRINTF(GDBMisc, "Unknown query %s\n", s);
+        DPRINTF(GDBMisc, "Unknown query %s (searched with %s)\n", s, query_str);
         throw Unsupported();
     }
 
@@ -1239,6 +1341,8 @@ BaseRemoteGDB::cmdQueryVar(GdbCommand::Context &ctx)
 
     return true;
 }
+
+
 
 std::vector<std::string>
 BaseRemoteGDB::availableFeatures() const

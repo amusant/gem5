@@ -981,6 +981,10 @@ class BaseCache : public ClockedObject
      * Normally this is all possible memory addresses. */
     const AddrRangeList addrRanges;
 
+    /** File for the StateView
+     */
+    std::string tagStateFileName;
+
   public:
     /** System we are currently operating in. */
     System *system;
@@ -1341,6 +1345,9 @@ class BaseCache : public ClockedObject
      * @return True if the port is waiting for a retry
      */
     bool sendWriteQueuePacket(WriteQueueEntry* wq_entry);
+
+    //**this function check cache View is possible and then updates the file
+    void updateCacheView();
 
     /**
      * Serialize the state of the caches

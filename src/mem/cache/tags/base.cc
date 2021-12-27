@@ -203,9 +203,11 @@ BaseTags::print()
 {
     std::string str;
 
-    auto print_blk = [&str](CacheBlk &blk) {
+    auto print_blk = [&str,this](CacheBlk &blk) {
         if (blk.isValid())
-            str += csprintf("\tBlock: %s\n", blk.print());
+            str += csprintf("\tAddr: 0x%x, Block: %s\n",
+            indexingPolicy->regenerateAddr(blk.getTag(),&blk),
+             blk.print());
     };
     forEachBlk(print_blk);
 

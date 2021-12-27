@@ -65,7 +65,7 @@ class RNN_Extracter(ML_Extracter):
             hidden = torch.zeros(self.n_layers, batch_size, self.hidden_dim)
             return hidden
     def learn_model(self):
-        i_n=len(self.run_results[0])
+        
         self.run_results=np.array(self.run_results,dtype=np.float32)
         #lin=3
         #Lout=1=> 3+2*padding-(kernel_size-1)-1=0
@@ -203,7 +203,7 @@ class RNN_Extracter(ML_Extracter):
 if __name__ == "__main__":
     #test procedure
 
-    e=RNN_Extracter("res/rnn_exmaple3.save",pw=None,cpu=2,args=None)
+    e=RNN_Extracter("res/rnn_exmaple4.save",pw=None,cpu=2,args=None)
     e.prepare()
     if(not e.isReady()):
         e.generate_dataset(15000)

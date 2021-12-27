@@ -3,6 +3,7 @@ from zipfile import ZipFile
 import Extracters
 from Extracters import ExtracterBase
 from ExampleRunner import ExampleRunner
+from AutoBuildingRun import * 
 import os
 import random
 import numpy as np
@@ -72,24 +73,41 @@ class ML_Extracter(ExtracterBase):
         return self.ready
     def getModelFilename(self):
         return self.learning_file+".mdl"
+    def prepare_build(self):
+        self.tmp_build_dir="runs/tmp_ml_build/"
+        self.tmp_build=AutoBuildingRun(self.tmp_build_dir)
+        self.tmp_build.prepare()
+    
+    def clean_build(self):
+        if hasattr(self, "tmp_build"):
+            self.tmp_build.remove_dir()
+            self.tmp_build=None
 
+    def run_instantiate(self,*args, **kwargs):
+        r=ExampleRunner(*args, **kwargs)
+        r.original_bin=self.tmp_build.bin
+        r.cpu=self.cpu
+        return r
     def generate_dataset(self,count):
         self.pw_set=[random.randint(0,0xffffffff) for i in range(count)]
-        runs=[ExampleRunner(self.dir_run_pw(pw)) for pw in self.pw_set]
+        self.prepare_build()
+        runs=[self.run_instantiate(self.dir_run_pw(pw)) for pw in self.pw_set]
         self.run_results=[]
         i=0
         THREAD_COUNT=30
         for j in range(0,len(runs),THREAD_COUNT):
-            print("batch [",j,":",j+THREAD_COUNT,"/",len(runs),"]")
-            for r in runs[j: min(j+THREAD_COUNT,len(runs))]:
+            upper_bound=min(j+THREAD_COUNT,len(runs))
+            print("batch [",j,":",upper_bound,"/",len(runs),"]")
+            for r in runs[j: upper_bound]:
                 r.pw=self.pw_set[i]
-                r.cpu=self.cpu
+                r.prepare(dont_build=True,use_symlinks=True)
                 r.parallel()
                 i+=1
             for r in runs[j:j+THREAD_COUNT]:
                 r.isFinished()
                 self.run_results.append(r.run_data)
                 r.remove_dir()
+        self.clean_build()
     
     def prepare(self):
         try:

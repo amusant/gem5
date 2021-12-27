@@ -26,7 +26,9 @@ from contextlib import redirect_stderr
 in_roi=False
 root=None
 def reset_root():
-    pass
+    global root
+    del root
+
 
 def change_debug_flags(flags,turn_off=False):
     on_flags = []

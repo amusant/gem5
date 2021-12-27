@@ -78,6 +78,7 @@ class SwitchableCpuCluster(SubSystem):
             return
         self.toL2Bus = L2XBar(width=64, clk_domain=clk_domain)
         self.l2 = self._l2_type()
+        self.l2.tag_state_file="tag_state_file"
         for cpu in self._cpus:
             cpu.connectAllPorts(self.toL2Bus)
         self.toL2Bus.mem_side_ports = self.l2.cpu_side
@@ -167,6 +168,7 @@ class CpuCluster(SubSystem):
             return
         self.toL2Bus = L2XBar(width=64, clk_domain=clk_domain,point_of_coherency = True)
         self.l2 = self._l2_type()
+        self.l2.tag_state_file="tag_state_file"
         for cpu in self._cpus:
             cpu.connectAllPorts(self.toL2Bus)
         self.toL2Bus.mem_side_ports = self.l2.cpu_side

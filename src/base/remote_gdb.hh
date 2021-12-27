@@ -340,8 +340,28 @@ class BaseRemoteGDB
 
         GdbCommand(const char *_name, Func _func) : name(_name), func(_func) {}
     };
+    struct GdbMultiLetterCommand
+    {
+      public:
+        struct Context
+        {
+            const GdbMultiLetterCommand *cmd;
+            std::string cmdTxt;
+            int type;
+            char *data;
+            int len;
+        };
+
+        typedef bool (BaseRemoteGDB::*Func)(Context &ctx);
+
+        const char * const name;
+        const Func func;
+
+        GdbMultiLetterCommand(const char *_name, Func _func) : name(_name), func(_func) {}
+    };
 
     static std::map<char, GdbCommand> commandMap;
+    static std::map<std::string, GdbMultiLetterCommand> mutliLetterMap;
 
     bool cmdUnsupported(GdbCommand::Context &ctx);
 
@@ -349,6 +369,7 @@ class BaseRemoteGDB
     bool cmdCont(GdbCommand::Context &ctx);
     bool cmdAsyncCont(GdbCommand::Context &ctx);
     bool cmdDetach(GdbCommand::Context &ctx);
+    bool cmdKill(GdbCommand::Context &ctx);
     bool cmdRegR(GdbCommand::Context &ctx);
     bool cmdRegW(GdbCommand::Context &ctx);
     bool cmdSetThread(GdbCommand::Context &ctx);
@@ -361,7 +382,13 @@ class BaseRemoteGDB
     bool cmdClrHwBkpt(GdbCommand::Context &ctx);
     bool cmdSetHwBkpt(GdbCommand::Context &ctx);
     bool cmdDumpPageTable(GdbCommand::Context &ctx);
+    bool cmdMultiLetter(GdbCommand::Context &ctx);
 
+    //Multi letter command
+    bool cmdMultiUnsupported(GdbMultiLetterCommand::Context &ctx);
+
+    bool cmdReplyEmpty(GdbMultiLetterCommand::Context &ctx);
+    bool cmdVKill(GdbMultiLetterCommand::Context &ctx);
     struct QuerySetCommand
     {
         struct Context
@@ -387,6 +414,7 @@ class BaseRemoteGDB
     void queryC(QuerySetCommand::Context &ctx);
     void querySupported(QuerySetCommand::Context &ctx);
     void queryXfer(QuerySetCommand::Context &ctx);
+    void queryRcmd(QuerySetCommand::Context &ctx);
 
     size_t threadInfoIdx = 0;
     void queryFThreadInfo(QuerySetCommand::Context &ctx);

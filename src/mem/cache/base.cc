@@ -52,6 +52,8 @@
 #include "debug/CachePort.hh"
 #include "debug/CacheRepl.hh"
 #include "debug/CacheVerbose.hh"
+#include "debug/CacheStateView.hh"
+#include <fstream>
 #include "debug/HWPrefetch.hh"
 #include "mem/cache/compressors/base.hh"
 #include "mem/cache/mshr.hh"
@@ -109,6 +111,7 @@ BaseCache::BaseCache(const BaseCacheParams &p, unsigned blk_size)
       noTargetMSHR(nullptr),
       missCount(p.max_miss_count),
       addrRanges(p.addr_ranges.begin(), p.addr_ranges.end()),
+      tagStateFileName(p.tag_state_file),
       system(p.system),
       stats(*this)
 {
@@ -126,7 +129,8 @@ BaseCache::BaseCache(const BaseCacheParams &p, unsigned blk_size)
     tags->tagsInit();
     if (prefetcher)
         prefetcher->setCache(this);
-
+    if(tagStateFileName!="")
+        warn("Cache %s declare with :%s",name(), tagStateFileName);
     fatal_if(compressor && !dynamic_cast<CompressedTags*>(tags),
         "The tags of compressed cache %s must derive from CompressedTags",
         name());
@@ -1292,6 +1296,7 @@ BaseCache::access(PacketPtr pkt, CacheBlk *&blk, Cycles &lat,
 
         updateBlockData(blk, pkt, has_old_data);
         DPRINTF(Cache, "%s new state is %s\n", __func__, blk->print());
+        updateCacheView();
         incHitCount(pkt);
 
         // When the packet metadata arrives, the tag lookup will be done while
@@ -1367,7 +1372,7 @@ BaseCache::access(PacketPtr pkt, CacheBlk *&blk, Cycles &lat,
 
         updateBlockData(blk, pkt, has_old_data);
         DPRINTF(Cache, "%s new state is %s\n", __func__, blk->print());
-
+        updateCacheView();
         incHitCount(pkt);
 
         // When the packet metadata arrives, the tag lookup will be done while
@@ -1510,7 +1515,7 @@ BaseCache::handleFill(PacketPtr pkt, CacheBlk *blk, PacketList &writebacks,
 
     DPRINTF(Cache, "Block addr %#llx (%s) moving from %s to %s\n",
             addr, is_secure ? "s" : "ns", old_state, blk->print());
-
+    updateCacheView();
     // if we got new data, copy it in (checking for a read response
     // and a response that has data is the same in the end)
     if (pkt->isRead()) {
@@ -1573,7 +1578,7 @@ BaseCache::allocateBlock(const PacketPtr pkt, PacketList &writebacks)
 
     // Insert new block at victimized entry
     tags->insertBlock(pkt, victim);
-
+    updateCacheView();
     // If using a compressor, set compression data. This must be done after
     // insertion, as the compression bit may be set.
     if (compressor) {
@@ -2410,6 +2415,22 @@ BaseCache::regProbePoints()
     ppFill = new ProbePointArg<PacketPtr>(this->getProbeManager(), "Fill");
     ppDataUpdate =
         new ProbePointArg<DataUpdate>(this->getProbeManager(), "Data Update");
+}
+
+void
+BaseCache::updateCacheView(){
+    if(gem5::debug::CacheStateView){
+        if(tagStateFileName!=""){
+            std::fstream s(tagStateFileName,std::fstream::out|std::fstream::trunc);
+            if(s.is_open()){
+                s<<gem5::curTick()<<std::endl;
+                s<<tags->print()<<std::endl;
+            }else{
+                warn("Cache view failed to open file : %s",tagStateFileName);
+            }
+            
+        }
+    }
 }
 
 ///////////////

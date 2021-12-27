@@ -97,8 +97,9 @@ class OpteeSystem(ArmSystem):
             
         def swicth_cpu(self,fast=False):
             m5.swicth_cpus(self._clusters[0]._cpus_set)
-        
+        ###*****************************************************
         ##INIT HERE
+        ###*****************************************************
         def __init__(self, args, **kwargs):
             object_file = args.kernel if args.kernel else ""
             cpu_class = cpu_types[args.cpu][0]
