@@ -231,7 +231,7 @@ digit2i(char c)
         return -1;
 }
 char
-hex2c(char c[2])
+hex2c(char c[3])
 {
    return std::stoi(c,0,16);
 }
@@ -240,8 +240,19 @@ hexS2string(std::string in)
 {
    std::string out="";
    for(unsigned int i=0;i+1<in.length();i+=2){
-       char temp[2]={in[i],in[i+1]};
+       char temp[3]={in[i],in[i+1],'\0'};
        out.push_back(hex2c(temp));
+   }
+   return out;
+}
+std::string
+string2hexS(std::string in)
+{
+   std::string out="";
+   for(auto ch : in){
+       char temp[3]="  ";
+        std::snprintf(temp,3,"%02hhx",ch);
+        out.append(temp);
    }
    return out;
 }
@@ -1284,8 +1295,8 @@ void BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
     std::string message=hexS2string(ctx.args[0]);
     DPRINTF(GDBMisc, "Rcmd Quert: %s => %s\n", ctx.args[0],message);
     Tick when = curTick();
-    exitSimLoop("GDB_MONITOR:"+ message, std::stoi(ctx.args[0]), when, 0, true);
-    send("");
+    exitSimLoop("GDB_MONITOR:"+ message, 0, when, 0, true);
+    send(ctx.args[0]+string2hexS("\n"));
 }
 void
 BaseRemoteGDB::queryFThreadInfo(QuerySetCommand::Context &ctx)

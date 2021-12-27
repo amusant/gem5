@@ -1,6 +1,7 @@
 
 import os
 import m5
+import re
 from m5.util import addToPath
 from m5.objects import *
 from m5.options import *
@@ -78,6 +79,29 @@ def leave_roi(args):
     change_debug_flags(args.roi_debug_flags,True)
     change_debug_flags(m5.options.debug_flags)
     print("leaving ROI")
+
+
+#return True tp quit
+def handle_GBD_MONITOR(message,args):
+    cmds=message.split(";")
+    for c in cmds:
+        m=re.search("^debug_flag:(\w+):(on|off)",c)
+        if m:
+            f=m.group(1)
+            on_off=m.group(2)
+            if f in m5.debug.flags:
+                if on_off=="off":
+                    m5.debug.flags[f].disable()
+                    print("debug flag",f,"switched off")
+                elif on_off =="on":
+                    m5.debug.flags[f].enable()
+                    print("debug flag",f,"switched on")
+            else:
+                print("debug flag",f,"don't exist")
+            continue
+        print("unknow monitor cmd:",c)
+
+    return False
 
 def handle_m5fail(code,args):
     global in_roi

@@ -42,6 +42,10 @@ def run(args):
                 print("Checkpoint done.")
             elif exit_msg == "m5_fail instruction encountered":
                 handle_m5fail(event.getCode(),args)
+            elif "GDB_MONITOR:" in exit_msg:
+                msg=exit_msg.split(":",1)[1]
+                if handle_GBD_MONITOR(msg,args):
+                    sys.exit(event.getCode())
             else:
                 print(exit_msg, "@", m5.curTick() ,"with",event.getCode())
                 sys.exit(event.getCode())
