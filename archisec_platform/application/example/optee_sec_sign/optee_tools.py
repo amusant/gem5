@@ -5,6 +5,9 @@ import re
 from m5.util import addToPath
 from m5.objects import *
 from m5.options import *
+import _m5.drain
+import _m5.core
+from _m5.stats import updateEvents as updateStatEvents
 import argparse
 import sys
 m5.util.addToPath('../..')
@@ -25,11 +28,32 @@ from optee_system import *
 from contextlib import redirect_stderr
 
 in_roi=False
-root=None
 def reset_root():
     global root
     del root
 
+def restore_stderr():
+    if hasattr(m5,"_redir_fd_stderr") and type(m5._redir_fd_stderr)!=type(None):
+        os.dup2(0, sys.stdout.fileno())
+        os.close(m5._redir_fd_stderr )
+        m5._redir_fd_stderr=None
+def restore_stdout():
+    if hasattr(m5,"_redir_fd_stdout") and type(m5._redir_fd_stdout)!=type(None):
+        os.dup2(0, sys.stdout.fileno())
+        os.close(m5._redir_fd_stdout )
+        m5._redir_fd_stdout=None
+
+def change_stdout(new_stdout):
+    print("changing STDOUT to ", new_stdout)
+    restore_stdout()
+    m5._redir_fd_stdout = os.open(new_stdout,os.O_RDWR| os.O_APPEND | os.O_CREAT )
+    os.dup2(m5._redir_fd_stdout  , sys.stdout.fileno())
+
+def change_stderr(new_stderr):
+    print("changing STDERR to ", new_stdout)
+    restore_stderr()
+    m5._redir_fd_stderr = os.open(new_stderr,os.O_RDWR| os.O_APPEND | os.O_CREAT )
+    os.dup2(m5._redir_fd_stderr  , sys.stdout.fileno())
 
 def change_debug_flags(flags,turn_off=False):
     on_flags = []
@@ -79,10 +103,15 @@ def leave_roi(args):
     change_debug_flags(args.roi_debug_flags,True)
     change_debug_flags(m5.options.debug_flags)
     print("leaving ROI")
-
+def checkpoint_restore(ckpt_dir):
+    ckpt = _m5.core.getCheckpoint(ckpt_dir)
+    for obj in root.descendants(): 
+        m5._drain_manager.preCheckpointRestore()
+        obj.loadState(ckpt)
+    print("Checkpoint restored")
 
 #return True tp quit
-def handle_GBD_MONITOR(message,args):
+def handle_GBD_MONITOR(message,root,args):
     cmds=message.split(";")
     for c in cmds:
         m=re.search("^debug_flag:(\w+):(on|off)",c)
@@ -98,6 +127,33 @@ def handle_GBD_MONITOR(message,args):
                     print("debug flag",f,"switched on")
             else:
                 print("debug flag",f,"don't exist")
+            continue
+        m=re.search("^checkpoint:(\w+)",c)
+        if m:
+            name=m.group(1)
+            cpt_dir = os.path.join(m5.options.outdir, name)
+            m5.checkpoint(os.path.join(cpt_dir))
+            print("checkpoint taken")
+            continue
+        m=re.search("^restore:(\w+)",c)
+        if m:#doesn't work
+            name=m.group(1)
+            cpt_dir = os.path.join(m5.options.outdir, name)
+            checkpoint_restore(cpt_dir)
+            continue
+        m=re.search("^flush",c)
+        if m:
+            m5.memWriteback(root)
+            m5.memInvalidate(root)
+            print("all cache flushed")
+            continue
+        m=re.search("^stdout:((?:\/?[\w\d_-]+)+)$",c)
+        if m:
+            change_stdout(m.group(1))
+            continue
+        m=re.search("^stdout:((?:\/?[\w\d_-]+)+)$",c)
+        if m:
+            change_stdout(m.group(1))
             continue
         print("unknow monitor cmd:",c)
 

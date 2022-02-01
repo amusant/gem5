@@ -65,6 +65,12 @@ def main_args():
     parser.add_argument("--ramulator-config", type=str,
                       dest="ramulator_config",
                       help="Specify the Ramulator configuration file")
+    parser.add_argument("--build-bootpoint", action="store_true",
+                      help="boot mode : use a specialized m5out directory to generate a boot point as fast as possible"
+    )
+    parser.add_argument("--from-bootpoint", action="store_true",
+                      help="boot mode : restore the checkpooint from the bootpoint"
+    )
     parser.add_argument("--checkpoint", action="store_true")
     parser.add_argument("--restore", type=str, default=None)
     parser.add_argument("--dtb-gen", action="store_true",

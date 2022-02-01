@@ -88,17 +88,25 @@ TEEC_Result open_keys(TEEC_Session* sess){
 	memset(&op, 0, sizeof(op));
 	printf("Loading Keys from public.pem and private.pem\n");
 	FILE* priv_file=fopen("private.pem","r");
-	RSA* rsa = RSA_new();
-	PEM_read_RSAPrivateKey(priv_file, &rsa, NULL, NULL);
-	printf("file_read\n");
+	FILE* pub_file=fopen("public.pem","r");
+	RSA* rsa_priv = PEM_read_RSAPrivateKey(priv_file, NULL, NULL, NULL);
+	printf("file_read:%li>%li\n",(size_t)priv_file,(size_t)rsa_priv);
+	RSA* rsa_pub = PEM_read_RSA_PUBKEY(pub_file, NULL, NULL, NULL);
+	printf("file_read:%li>%li\n",(size_t)pub_file,(size_t)rsa_pub);
+
+	//printf("RSA_check_key:%li\n"RSA_check_key(rsa));
 	fclose(priv_file);
-	const BIGNUM* mod_bn,*priv_bn,*pub_bn;
-	RSA_get0_key(rsa, &mod_bn, &priv_bn, &pub_bn);
-	
+	fclose(pub_file);
+	const BIGNUM* mod_bn=NULL,*priv_bn=NULL,*pub_bn=NULL;
+	//e is public,d is private
+	RSA_get0_key(rsa_priv, &mod_bn,NULL,&priv_bn);
+	RSA_get0_key(rsa_pub,NULL,&pub_bn,NULL);
 	size_t modulus_size=BN_num_bytes(mod_bn);
 	size_t public_size=BN_num_bytes(pub_bn);
 	size_t private_size=BN_num_bytes(priv_bn);
-	printf("keys_extracted, key_size=%li\n",modulus_size);
+	printf("keys_extracted:\n") ;
+	printf("mod_bn=%li,private_bn=%li,public_bn=%li\n",(size_t)mod_bn,(size_t)priv_bn,(size_t)pub_bn);
+	printf("mod_size=%li,private_size=%li,public_size=%li\n",modulus_size,private_size,public_size);
 	char* modulus= malloc(modulus_size+1);
 	char* public_key=malloc(public_size+1);
 	char* private_key= malloc(private_size+1);
@@ -140,7 +148,12 @@ int main(int argc, char *argv[])
 	const TEEC_UUID uuid = TA_ACIPHER_UUID;
 	
 	get_args(argc, argv, &key_size, &inbuf, &inbuf_len);
-	printf("launching the Host application\n");
+	printf("launching the Host application with:\n");
+	printf("key_size:%li\n",key_size);
+	printf("message(%li):",inbuf_len);
+	for(size_t i=0;i<inbuf_len;i++)
+		printf("%c",((char*)inbuf)[i]);
+	printf("\n");
 	res = TEEC_InitializeContext(NULL, &ctx);
 	if (res)
 		errx(1, "TEEC_InitializeContext(NULL, x): %#" PRIx32, res);
@@ -169,6 +182,7 @@ int main(int argc, char *argv[])
 		err(1, "Cannot allocate out buffer of size %zu",
 		    op.params[1].tmpref.size);
 	printf("Launching hash and sign process\n");
+	signal_attack();
 	res = TEEC_InvokeCommand(&sess, TA_ACIPHER_CMD_ENCRYPT, &op, &eo);
 	if (res)
 		teec_err(res, eo, "TEEC_InvokeCommand(TA_ACIPHER_CMD_ENCRYPT)");

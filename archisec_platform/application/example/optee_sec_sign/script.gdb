@@ -1,0 +1,127 @@
+define set_log
+set logging on 
+end
+
+define print_curr_i
+thread 1
+echo i=>
+p $x20
+thread 2
+end
+
+define print_next_i_f
+tb *0x450000
+commands
+print_curr_i
+cont
+end
+thread 1
+cont
+end
+
+define print_next_i
+si
+si
+print_next_i_f
+end
+
+
+
+
+define temp_bn_break
+tb bignum.c:2253
+commands
+echo start window=>
+p nblimbs
+temp_end_bn_break
+print_next_i 
+end
+end
+
+define temp_end_bn_break
+tb bignum.c:2271
+commands
+temp_bn_break
+echo end window=>
+p nblimbs
+echo wbits=
+p wbits
+print_next_i 
+end
+end
+
+
+define nblimbs_break
+b bignum.c:2226
+commands
+p nblimbs
+print_next_i
+end
+end
+
+define bignum_progession
+b bignum.c:2226
+commands
+echo nblimbs_upd => 
+p nblimbs
+c
+end
+end
+
+define c_on
+monitor debug_flag:CacheStateView:on
+end
+define c_off
+monitor debug_flag:CacheStateView:off
+end
+
+define cache_skip_montmul
+b mbedtls_mpi_montmul
+commands
+c_off
+fin
+c_on
+end
+end
+
+define c_upd
+c_on
+si
+si
+c_off
+end
+
+
+
+define setup_sym
+symbol-file 
+add-symbol-file ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
+end
+
+
+define setup_bn
+shell rm gdb.txt
+set_log
+temp_bn_break
+bignum_progession
+tb bignum.c:2213
+commands
+echo start loop :\n
+print_next_i
+end
+tb bignum.c:2093
+commands
+echo start mbedtls_mpi_exp_mod :\n 
+print_next_i
+end
+tb bignum.c:2224
+commands
+echo end loop :\n
+print_next_i
+end
+tb bignum.c:2313
+commands
+echo end exp_mod :\n
+print_next_i
+end
+end

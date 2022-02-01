@@ -736,6 +736,7 @@ BaseRemoteGDB::processCommands(int signum)
             detach();
             break;
         } catch (Unsupported &e) {
+            DPRINTF(GDBMisc,"Unsupported function. Sending an empty response");
             send("");
         } catch (CmdError &e) {
             send(e.error);
@@ -1146,7 +1147,7 @@ BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
     strtok(ctx.data,";?");
     char* sep=strtok(NULL,";?");
     
-    int txt_len=(sep!=NULL)?(sep-1-ctx.data):strlen(ctx.data);
+    int txt_len=(sep!=NULL)?(sep-ctx.data):strlen(ctx.data);
     DPRINTF(GDBMisc, "Multi-letter: %s , sep=%i\n", ctx.data,txt_len);
     new_ctx.cmdTxt=std::string(ctx.data,txt_len);
     new_ctx.data=sep;
@@ -1180,8 +1181,7 @@ BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
 
 std::map<std::string, BaseRemoteGDB::GdbMultiLetterCommand> BaseRemoteGDB::mutliLetterMap ={
     { "MustReplyEmpty", { "KGDB_REPLY_EMPTY", &BaseRemoteGDB::cmdReplyEmpty } },
-    { "Kill", { "KGDB_VKILL", &BaseRemoteGDB::cmdVKill } },
-
+    { "Kill;", { "KGDB_VKILL", &BaseRemoteGDB::cmdVKill } },
 };
 
 

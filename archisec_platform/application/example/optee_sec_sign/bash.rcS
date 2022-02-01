@@ -9,15 +9,26 @@ else
 echo "second script call";
 #*********************************************
 echo "mounting /dev/vdb on /mnt"
-mount /dev/vdb /mnt
+mount /dev/vdb /mnt -o sync
 #*********************************************
 xtest --install-ta /mnt/ta
-echo "lauching attack on /dev/ttyAMA2"
-/mnt/attack > /dev/ttyAMA2 &
-#/mnt/attack > /dev/ttyAMA2 #&
+#
 #roi
 cd /mnt/
-/mnt/main 1024 "test message"
+
+#ensure consitent result for the attack
+echo "lauching attack on /dev/ttyAMA2"
+/mnt/attack > /dev/ttyAMA2 &
+pidof attack | xargs taskset -p 0x2  #attack on thread 1 
+
+/mnt/main 1024 "test message" &
+pidof main | xargs taskset -p 0x4 # victim on thread 3
+#m5 exit
+
 #roi
-m5 exit
+while true
+do
+	echo "Press [CTRL+C] to stop.."
+	sleep 10000000000000000
+done
 fi;
