@@ -1,21 +1,25 @@
+#thread for victim and attack
+set $victim=3
+set $attack=2
+
 define set_log
 set logging on 
 end
 
 define print_curr_i
-thread 1
+thread $attack
 echo i=>
-p $x20
-thread 2
+p $x21
+thread $victim
 end
 
 define print_next_i_f
-tb *0x450000
+tb *0x448000
 commands
 print_curr_i
 cont
 end
-thread 1
+thread $attack
 cont
 end
 
@@ -75,6 +79,13 @@ define c_off
 monitor debug_flag:CacheStateView:off
 end
 
+define tlb_on
+monitor debug_flag:TLB:on
+end
+define tlb_off
+monitor debug_flag:TLB:off
+end
+
 define cache_skip_montmul
 b mbedtls_mpi_montmul
 commands
@@ -96,6 +107,8 @@ end
 define setup_sym
 symbol-file 
 add-symbol-file ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
+thread $victim
+b rsa_exptmod.c:101
 end
 
 
@@ -124,4 +137,5 @@ commands
 echo end exp_mod :\n
 print_next_i
 end
+thread $victim
 end

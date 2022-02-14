@@ -1346,8 +1346,19 @@ class BaseCache : public ClockedObject
      */
     bool sendWriteQueuePacket(WriteQueueEntry* wq_entry);
 
-    //**this function check cache View is possible and then updates the file
-    void updateCacheView();
+    /**
+     * @brief True if a CacheView update as been skipped because the flag was not enabled
+     * 
+     */
+    bool CacheView_update_pending=false;
+    /**
+     * 
+     * this function check cache View is possible and then updates the file
+     * 
+     * @param only_if_update_pending force update
+     */
+    
+    void updateCacheView(bool only_if_update_pending=false);
 
     /**
      * Serialize the state of the caches

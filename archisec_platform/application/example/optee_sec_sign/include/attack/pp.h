@@ -18,6 +18,12 @@ typedef enum PpResult_E {
 
 } PpResult_t;
 
+
+typedef enum PpDir_E {
+    PP_DIR_POS=0,
+    PP_DIR_NEG=1
+} PpDir_t;
+
 #define PP_1MB (1024*1024)
 #define PP_1KB (1024)
 typedef struct PpCacheInfo_S{
@@ -55,9 +61,10 @@ typedef struct  PpVictim_S {
     PpVictimState_t state;
     size_t index;//-1 by default
     long int step;//-1 by default (in cache line)
+    PpDir_t probe_dir;
 } PpVictim_t;
 typedef struct PpSynResult_S  {
-    PpVictim_t victim;
+    size_t victim_addr;
     PpTime_t start;
     PpTime_t end;
     PpTime_t max;
@@ -86,11 +93,14 @@ void Pptask_close(PpTask_t* pp_ta);
 
 uint32_t* PpTask_victim_index_set(PpTask_t* pp_ta);
 PpAddr_t* PpTask_victim_addr_set(PpTask_t* pp_ta);
-PpResult_t PpTask_probe(PpTask_t* pp_ta,uint32_t start_index,size_t step);//step is in line
-PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,size_t step,PpBool_t dbg);
+PpResult_t PpTask_probe(PpTask_t* pp_ta,uint32_t start_index,int64_t step);//step is in line
+PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,int64_t step,PpBool_t dbg);
 
 PpVictim_t* PpVictim_init(size_t addr,PpVictimState_t vic_st);
 void PpVictim_close(PpVictim_t* vic);
+inline void PpVictim_invert_dir(PpVictim_t* vic){
+    vic->probe_dir=(vic->probe_dir==PP_DIR_POS)?PP_DIR_NEG:PP_DIR_POS;
+}
 
 PpResult_t PpTask_probe_all(PpTask_t* pp_ta);
 PpResult_t PpTask_probe_victim(PpTask_t* pp_ta,PpVictim_t* vic);

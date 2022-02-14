@@ -50,8 +50,8 @@ int main(int argc, char* argv[]) {
    ta=PpTask_init(&ci);
    ta->aberrant_ct=300;
    //PpTask_t* ta=PpTask_init(&ci,0x60624C0,PP_VICTIM_PHYS);
-   vic1=PpVictim_init(0x6066240,PP_VICTIM_PHYS);
-   vic2=PpVictim_init(0x60625C0,PP_VICTIM_PHYS);
+   vic1=PpVictim_init(0x6061b40,PP_VICTIM_PHYS);
+   vic2=PpVictim_init(0x6062440,PP_VICTIM_PHYS);
    //vic3=PpVictim_init(0x6062280,PP_VICTIM_PHYS);//
    //montmut 0x6061ba4(0x6061b80) -> 0x6061c50 (0x6061c40) -> 0x6061c24 (0x6061c00) 
    //vic4=PpVictim_init(0x6062400,PP_VICTIM_PHYS);
@@ -77,7 +77,7 @@ int main(int argc, char* argv[]) {
     main_attack();
    return 0;
 }
-
+char buffer[255];
 
 void main_attack() {
     std::cout<<"start tick:"<<m5_rpns()<<std::endl;
@@ -91,22 +91,27 @@ void main_attack() {
             case 0:
                 PpTask_probe_victim(ta,vic1);
                 PpTask_victim_result_quiet_dbg(ta,vic1,&a());
+                //PpVictim_invert_dir(vic1);
                 break;
             case 1:
                 PpTask_probe_victim(ta,vic2);
                 PpTask_victim_result_quiet_dbg(ta,vic2,&a());
+                //PpVictim_invert_dir(vic2);
                 break;
             case 2:
                 PpTask_probe_victim(ta,vic3);
                 PpTask_victim_result_quiet_dbg(ta,vic3,&a());
+                PpVictim_invert_dir(vic3);
                 break;
             case 3:
                 PpTask_probe_victim(ta,vic4);
                 PpTask_victim_result_quiet_dbg(ta,vic4,&a());
+                PpVictim_invert_dir(vic4);
                 break;
             case 4:
                 PpTask_probe_victim(ta,vic5);
                 PpTask_victim_result_quiet_dbg(ta,vic5,&a());
+                PpVictim_invert_dir(vic5);
                 break;
             case 5:
             default:
@@ -122,15 +127,19 @@ void main_attack() {
        std::cout<<"outputing batch"<<std::endl;
        int j=0;
        size_t curr_offset=0;
-
        for(auto a: array){
            if(j%1000==0){
                std::cout<<"batch:"<<j<<std::endl;
            }
-           std::stringstream ss;
-           ss<<"["<<j<<"]"<<std::hex<<a().victim.addr<<std::dec<<":["<<a().start<<","<<a().end<<"]>m="<<a().max<<",av="<<a().average<<";"<<std::endl;
-           size_t len=ss.str().length();
-           m5_write_file((char*)ss.str().c_str(),len,curr_offset,"output.log");
+           //std::stringstream ss;
+           //ss<<"["<<j<<"]"<<std::hex<<a().victim_addr<<std::dec<<":["<<a().start<<","<<a().end<<"]>m="<<a().max<<",av="<<a().average<<",sec="<<a().sec_max<<";"<<std::endl;
+           size_t len=snprintf(buffer,255,"[%i]%lx:[%li,%li]>m=%li,av=%li,sec=%li;\n",j,
+           a().victim_addr,
+           a().start,a().end,
+           a().max,a().average,a().sec_max
+           );
+           //size_t len=ss.str().length();
+           m5_write_file(buffer,len,curr_offset,"output.log");
            curr_offset+=len;
            j++;
        }

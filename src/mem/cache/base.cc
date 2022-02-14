@@ -1171,7 +1171,7 @@ BaseCache::access(PacketPtr pkt, CacheBlk *&blk, Cycles &lat,
 
     DPRINTF(Cache, "%s for %s %s\n", __func__, pkt->print(),
             blk ? "hit " + blk->print() : "miss");
-
+    updateCacheView(true);
     if (pkt->req->isCacheMaintenance()) {
         // A cache maintenance operation is always forwarded to the
         // memory below even if the block is found in dirty state.
@@ -2418,17 +2418,31 @@ BaseCache::regProbePoints()
 }
 
 void
-BaseCache::updateCacheView(){
+BaseCache::updateCacheView(bool only_if_update_pending){
+    
     if(gem5::debug::CacheStateView){
-        if(tagStateFileName!=""){
-            std::fstream s(tagStateFileName,std::fstream::out|std::fstream::trunc);
-            if(s.is_open()){
-                s<<gem5::curTick()<<std::endl;
-                s<<tags->print()<<std::endl;
-            }else{
-                warn("Cache view failed to open file : %s",tagStateFileName);
+        if(tagStateFileName!=""){//is the functionality enable for this Cache
+            if((!only_if_update_pending || CacheView_update_pending)){//is this a real update?
+                DPRINTF(CacheStateView,"Cache State View updated @ %d in file %s\n",curTick(),tagStateFileName);
+                std::fstream s(tagStateFileName,std::fstream::out|std::fstream::trunc);
+                if(s.is_open()){
+                    s<<gem5::curTick()<<std::endl;
+                    s<<tags->print()<<std::endl;
+                }else{
+                    warn("Cache view failed to open file : %s",tagStateFileName);
+                }
+                CacheView_update_pending=false;
             }
             
+        }
+        
+    }else{
+        //update postpone
+        if(!only_if_update_pending){//is this a real update (independant of pending update)
+            if(tagStateFileName!=""){
+                if(!CacheView_update_pending)warn("Cache State update postpone");//warn once 
+                CacheView_update_pending=true;
+            }
         }
     }
 }

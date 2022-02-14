@@ -60,6 +60,7 @@ CACHE_ALIGNED PpVictim_t* PpVictim_init(size_t addr,PpVictimState_t vic_st){
     vic->state=vic_st;
     vic->index=-1;
     vic->step=-1;
+    vic->probe_dir=PP_DIR_POS;
     return vic;
 }
 CACHE_ALIGNED void PpVictim_close(PpVictim_t* vic){
@@ -79,7 +80,7 @@ CACHE_ALIGNED void PpTask_comp_stepindex(PpTask_t* pp_ta,PpVictim_t* victim,PpBo
     size_t index_unknown=PpBsize_to_size(
             pp_ta->info.line_bsize+pp_ta->info.index_bsize- pp_ta->info.pageoffset_bsize
             );//account for the part of the index we can't know because of virtual addressing
-    if(victim->probe_dir==PP_DIR_POS || force_dir_pos){
+    if(victim->probe_dir==PP_DIR_POS || force_dir_pos){//Positive Direction
         switch(victim->state){
             case PP_VICTIM_TR_UKN:
             case PP_VICTIM_VIRT:
@@ -98,18 +99,18 @@ CACHE_ALIGNED void PpTask_comp_stepindex(PpTask_t* pp_ta,PpVictim_t* victim,PpBo
             victim->index=0;
             break;
         }
-    }else{
+    }else{//negative/reverse direction
             switch(victim->state){
                 case PP_VICTIM_TR_UKN:
                 case PP_VICTIM_VIRT:
                 case PP_VICTIM_TR_FAIL:
                     victim->step=-(index_mask+1)/index_unknown;
-                    victim->index=(victim->addr>>pp_ta->info.line_bsize)&(victim->step-1)+assoc*(index_mask+1);
+                    victim->index=((victim->addr>>pp_ta->info.line_bsize)&(victim->step-1))+(assoc-1)*(index_mask+1);
                 break;
                 case PP_VICTIM_PHYS:
                 case PP_VICTIM_TR_SUCC:
                     victim->step=-(index_mask+1);
-                    victim->index=(victim->addr>>pp_ta->info.line_bsize)&index_mask+assoc*(index_mask+1);
+                    victim->index=((victim->addr>>pp_ta->info.line_bsize)&index_mask)+(assoc-1)*(index_mask+1);
                 break;
                 default:
                 case  PP_VICTIM_NONE:
@@ -120,6 +121,9 @@ CACHE_ALIGNED void PpTask_comp_stepindex(PpTask_t* pp_ta,PpVictim_t* victim,PpBo
     }
 }
 
+
+//checking we reach the en of the prime set
+#define END_OF_PP_SET(i,pp_ta) (i>=0 && pp_ta->prime_res_len>i)
 
 //
 CACHE_ALIGNED PpResult_t PpTask_check_contiguous(PpTask_t* pp_ta){
@@ -223,7 +227,15 @@ CACHE_ALIGNED PpResult_t PpTask_prime_victim(PpTask_t* pp_ta,PpVictim_t* vic,PpB
     PpTask_comp_stepindex(pp_ta,vic,PP_FALSE);
     if(dbg)
         printf("vic=%lx,victim_index=0x%lx ,step=0x%lx\n",vic->addr,vic->index,vic->step);
-    return PpTask_prime(pp_ta,vic->index,vic->step,dbg);
+    PpResult_t res=PpTask_prime(pp_ta,vic->index,vic->step,dbg);
+    if(dbg){//other direction
+        printf("reverse:\n");
+        PpVictim_invert_dir(vic);
+        PpTask_comp_stepindex(pp_ta,vic,PP_FALSE);
+        PpTask_prime(pp_ta,vic->index,vic->step,dbg);
+        PpVictim_invert_dir(vic);
+    }
+    return res;
 }
 CACHE_ALIGNED PpResult_t PpTask_probe_victim(PpTask_t* pp_ta,PpVictim_t* vic){
     PpTask_comp_stepindex(pp_ta,vic,PP_FALSE);
@@ -244,14 +256,14 @@ inline void PpTask_access(size_t addr){
 
 //probe the prime set starting at index : **start_index** and 
 //by steping based on **step** which contains the number of line contains in each step;
-CACHE_ALIGNED PpResult_t PpTask_probe(PpTask_t* pp_ta,uint32_t start_index,size_t step){//step is in line
+CACHE_ALIGNED PpResult_t PpTask_probe(PpTask_t* pp_ta,uint32_t start_index,int64_t step){//step is in line
     size_t line_size=PpCacheInfo_line_size(&(pp_ta->info));
     size_t start_addr=(size_t)pp_ta->prime_set+start_index*line_size;
     size_t real_step=line_size*step;
     size_t addr=start_addr;
     size_t start,end;
     pp_ta->last_probe_time=get_time_stamp();
-    for(size_t i=start_index;i<pp_ta->prime_res_len && i>0;i+=step){
+    for(size_t i=start_index;END_OF_PP_SET(i,pp_ta);i+=step){
         start=get_time_stamp();
         PpTask_access(addr);
         end=get_time_stamp();
@@ -272,12 +284,14 @@ CACHE_ALIGNED void PpTask_addr_dbg(PpTask_t* pp_ta,size_t addr){
     printf("addr@%lx=>phy=%lx,off=0x%lx,index=0x%lx\n",addr,phy,line_offset,index);
 }
 
-CACHE_ALIGNED PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,size_t step,PpBool_t dbg){//step is in line
+CACHE_ALIGNED PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,int64_t step,PpBool_t dbg){//step is in line
     size_t line_size=PpCacheInfo_line_size(&(pp_ta->info));
     size_t start_addr=(size_t)pp_ta->prime_set+start_index*line_size;
-    size_t real_step=line_size*step;
+    int64_t real_step=line_size*step;
     size_t addr=start_addr;
-    for(size_t i=start_index;i<pp_ta->prime_res_len&&i>0;i+=step){
+    if(dbg)
+        printf("start_i=%u,step=%li\n",start_index,step);
+    for(size_t i=start_index;END_OF_PP_SET(i,pp_ta);i+=step){
         PpCacheQuietArray_access(pp_ta->prime_res_start,i)=0;
         PpCacheQuietArray_access(pp_ta->prime_res_end,i)=0;
         PpCacheQuietArray_access(pp_ta->prime_phy_addr,i)=ppVirt_to_Phys((void*)addr);
@@ -288,58 +302,7 @@ CACHE_ALIGNED PpResult_t PpTask_prime(PpTask_t* pp_ta,uint32_t start_index,size_
     }
     return PP_RESULT_OK;
 }
-/*
-CACHE_ALIGNED PpResult_t PpTask_victim_result(PpTask_t* pp_ta,PpTime_t** res_tab,size_t* tab_size){
-    size_t step,index,ltab_size;
-    PpTask_comp_stepindex(pp_ta,&step,&index);
-    ltab_size=pp_ta->prime_res_len/step;
-    if(tab_size==NULL) //no size information
-        return PP_RESULT_FAIL;
 
-    if(res_tab!=NULL && *tab_size>=ltab_size){
-        int j=0;
-        for(size_t i=index;i<pp_ta->prime_res_len;i+=step){
-            *res_tab[j++]=PpTask_delta_time(pp_ta,i);
-        }
-        return PP_RESULT_OK;
-    }
-    *tab_size=ltab_size;
-    return PP_RESULT_BUFFER_OVERFLOW;
-}
-CACHE_ALIGNED PpResult_t PpTask_victim_result_dbg(PpTask_t* pp_ta){
-    size_t step,index;
-    PpTask_comp_stepindex(pp_ta,&step,&index);
-    int j=0;
-    size_t line_size=PpCacheInfo_line_size(&(pp_ta->info));
-    size_t start_addr=(size_t)pp_ta->prime_set+index*line_size;
-    size_t real_step=line_size*step;
-    size_t addr=start_addr;
-    for(size_t i=index;i<pp_ta->prime_res_len;i+=step){
-            printf("[%i]@%lx %li>%li\n",j++,
-            PpCacheQuietArray_access(pp_ta->prime_phy_addr,i),
-            PpCacheQuietArray_access(pp_ta->prime_res_start,i),
-             PpTask_delta_time(pp_ta,i));
-            addr+=real_step;
-    }
-    return PP_RESULT_OK;
-}
-
-CACHE_ALIGNED PpResult_t PpTask_victim_result_max_dbg(PpTask_t* pp_ta){
-    size_t step,index;
-    PpTask_comp_stepindex(pp_ta,&step,&index);
-    size_t i=index;
-    PpTime_t max=PpTask_delta_time(pp_ta,i); 
-    for(i+=step;i<pp_ta->prime_res_len;i+=step){
-        if(PpTask_delta_time(pp_ta,i)>max)
-            max=PpTask_delta_time(pp_ta,i);
-    }
-    printf("max=%lu\n",max);
-    return PP_RESULT_OK;
-}
-CACHE_ALIGNED PpResult_t PpTask_victim_result_synt_dbg(PpTask_t* pp_ta){
-    return PpTask_addr_result_synt_dbg(pp_ta,&pp_ta->victim);
-}
-*/
 CACHE_ALIGNED PpResult_t PpTask_victim_result_synt_dbg(PpTask_t* pp_ta,PpVictim_t* vic){
     PpTask_comp_stepindex(pp_ta,vic,PP_TRUE);
     size_t i=vic->index;
@@ -347,7 +310,7 @@ CACHE_ALIGNED PpResult_t PpTask_victim_result_synt_dbg(PpTask_t* pp_ta,PpVictim_
     PpTime_t sum=0;
     int count=0;
     size_t step=vic->step;
-    for(i+=step;i<pp_ta->prime_res_len;i+=step){
+    for(i+=step;END_OF_PP_SET(i,pp_ta);i+=step){
         size_t dt=PpTask_delta_time(pp_ta,i);
         sum+=dt;
         count++;
@@ -364,24 +327,27 @@ CACHE_ALIGNED PpResult_t PpTask_victim_result_synt_dbg(PpTask_t* pp_ta,PpVictim_
 CACHE_ALIGNED PpResult_t PpTask_victim_result_quiet_dbg(PpTask_t* pp_ta,PpVictim_t* vic,PpSynResult_t* res){
     PpTask_comp_stepindex(pp_ta,vic,PP_TRUE);
     PpBool_t force=PP_FALSE;//force result even if aberrant
-    PpBool_t first;size_t i;PpTime_t max,sum;int count;
+    PpBool_t first;size_t i;PpTime_t max,sec_max,sum;int count;
     retry:
-    i=vic->index;
     first=PP_TRUE;
     max=0;
+    sec_max=0;
     sum=0;
     count=0;
-    for(;i<pp_ta->prime_res_len;i+=vic->step){
+    for(i=vic->index;END_OF_PP_SET(i,pp_ta);i+=vic->step){
         size_t dt=PpTask_delta_time(pp_ta,i);
         if(dt<pp_ta->aberrant_ct || force){
             sum+=dt;
             count++;
             if(first){
                  max=dt;
+                 sec_max=max;
                  first=PP_FALSE;
             }else{
-                if(dt>max)
+                if(dt>max){
+                    sec_max=max;
                     max=dt;
+                }
             }
         }
     }
@@ -394,6 +360,7 @@ CACHE_ALIGNED PpResult_t PpTask_victim_result_quiet_dbg(PpTask_t* pp_ta,PpVictim
     res->end=PpCacheQuietArray_access(pp_ta->prime_res_end,i-vic->step);
     res->average=sum/count;
     res->max=max;
+    res->sec_max=sec_max;
     return PP_RESULT_OK;
 }
 

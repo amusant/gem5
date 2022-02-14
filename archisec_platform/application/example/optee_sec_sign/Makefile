@@ -287,7 +287,7 @@ system/semihosting/Image: $(TFA_PRODUCTS)
 #***********************************************
 #BOOTPOINT (quiet boot)
 #***********************************************
-$(BOOTPOINT): 
+$(BOOTPOINT): #system/semihosting/devtree.dtb system/semihosting/Image
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --build-bootpoint
 #**********************************************
 #TESTS
