@@ -40,15 +40,15 @@ after_ow_point_y={}
 quit_ow_point_x=[]
 pending_after_point_ref=None
 last_window_mark=""
-pending_after_point_x=[]
-pending_after_point_y=[]
+pending_after_point_x={}
+pending_after_point_y={}
 
 
 
 try :
     with open(OUTPUT_FILE) as f:
         for l in f.readlines():
-            m=re.search("^\[(\d+)\]([\da-f]+):\[(\d+),(\d+)\]>m=(\d+),av=(\d+),sec=(\d+);",l)
+            m=re.search(r"^\[(\d+)\]([\da-f]+):\[(\d+),(\d+)\]>m=(\d+),av=(\d+),sec=(\d+);",l)
             if m:
                 addr=m.group(2)
                 i=int(m.group(1))

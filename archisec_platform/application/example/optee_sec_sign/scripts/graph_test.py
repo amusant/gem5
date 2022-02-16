@@ -3,6 +3,7 @@ import math
 import re
 import scipy
 import scipy.fft
+import scipy.signal
 import matplotlib.pyplot as plt
 import matplotlib
 from matplotlib import cm
@@ -19,7 +20,7 @@ GDB_FILE="res/gdb24.txt"
 
 
 class DataPoint:
-    regex=re.compile("^\[(\d+)\]([\da-f]+):\[(\d+),(\d+)\]>m=(\d+),av=(\d+),sec=(\d+);")
+    regex=re.compile(r"^\[(\d+)\]([\da-f]+):\[(\d+),(\d+)\]>m=(\d+),av=(\d+),sec=(\d+);")
     addr=""
     i=0
     t=0
@@ -27,44 +28,43 @@ class DataPoint:
     av=0
     sec=0
     def __init__(self,average=None,match=None,addr=None,i=None,t=None,ma=None,av=None,sec=None):
-            if match!=None:
-                self.addr=match.group(2)
-                self.i=int(match.group(1))
-                self.t=int(match.group(3))
-                self.ma=int(match.group(5))
-                self.av=int(match.group(6))
-                self.sec=int(match.group(7))
-            elif average!=None:
-                self.i=average[0].i
-                self.addr=average[0].addr
-                self.t=sum([p.t for p in average])/len(average)
-                self.ma=sum([p.ma for p in average])/len(average)
-                self.av=sum([p.av for p in average])/len(average)
-                self.sec=sum([p.sec for p in average])/len(average)
-                self.y=sum([p.y for p in average])/len(average)
-            else:
-                self.addr=addr
-                self.i=i
-                self.t=t
-                self.ma=ma
-                self.av=av
-                self.sec=sec
-
+        if match!=None:
+            self.addr=match.group(2)
+            self.i=int(match.group(1))
+            self.t=int(match.group(3))
+            self.ma=int(match.group(5))
+            self.av=int(match.group(6))
+            self.sec=int(match.group(7))
+        elif average!=None:
+            self.i=average[0].i
+            self.addr=average[0].addr
+            self.t=sum([p.t for p in average])/len(average)
+            self.ma=sum([p.ma for p in average])/len(average)
+            self.av=sum([p.av for p in average])/len(average)
+            self.sec=sum([p.sec for p in average])/len(average)
+            self.y=sum([p.y for p in average])/len(average)
+        else:
+            self.addr=addr
+            self.i=i
+            self.t=t
+            self.ma=ma
+            self.av=av
+            self.sec=sec
     COMPARISON_MEMBER='t'
     def comparee(self):
         return getattr(self,DataPoint.COMPARISON_MEMBER)
     def __lt__(self, other):
-            return self.comparee()<other.comparee()
+        return self.comparee()<other.comparee()
     def __gt__(self, other):
-            return self.comparee()>other.comparee()
+        return self.comparee()>other.comparee()
     def __eq__(self, other):
-            return False
+        return False
     def __le__(self, other):
-            return False
+        return False
     def __ge__(self, other):
-            return False
+        return False
     def __ne__(self, other):
-            return True
+        return True
 
 
 plt.switch_backend('agg')
@@ -286,13 +286,13 @@ for p in all_p:
         all_p_cleaned.append(p)
 
     
-delta_t=500
+delta_t=50
 max_t=max(all_t)
 min_t=min(all_t)
 print("delta_t",delta_t, "max_t" ,max_t)
 
 max_i=max([p.i for p in all_p])
-continuous_mult_time=np.arange(0,max_t,delta_t)
+ressample_time=np.arange(0,max_t,delta_t)
 tmp_i=max_i
 #filling missing value:
 
@@ -303,63 +303,62 @@ mul_set=[p.t for p in result_cleaned["6061b40"]]
 result_cont["mul cleaned"]=[]
 win_set=[p.t for p in result_cleaned["6062440"]]
 result_cont["win cleaned"]=[]
-for t in continuous_mult_time:
-
-        ref_t=0 if mul_set_i==len(mul_set) else  mul_set[mul_set_i]
-        if t<ref_t or mul_set_i==len(mul_set):
-            tmp_i+=1
-            tmp_t=t
-            tmp_sec=0
-            tmp_max=0
-            tmp_av=0
-            tmp_addr=k
-            new_p=DataPoint(
-                i=tmp_i,t=tmp_t,addr=tmp_addr,
-                sec=tmp_sec,av=tmp_av,ma=tmp_max
-            )
-            result_cont["mul cleaned"].append(new_p)
-        else:
-            mul_set_i+=1
-            tmp_i+=1
-            tmp_t=t
-            tmp_sec=250
-            tmp_max=250
-            tmp_av=250
-            tmp_addr=k
-            new_p=DataPoint(
-                i=tmp_i,t=tmp_t,addr=tmp_addr,
-                sec=tmp_sec,av=tmp_av,ma=tmp_max
-            )
-            result_cont["mul cleaned"].append(new_p)
-            print("found mul@",ref_t,"/",max_t,"=>",int(100*ref_t/max_t))
-        
-        ref_t=0 if win_set_i==len(win_set) else win_set[win_set_i]
-        if t<ref_t or win_set_i==len(win_set):
-            tmp_i+=1
-            tmp_t=t
-            tmp_sec=0
-            tmp_max=0
-            tmp_av=0
-            tmp_addr=k
-            new_p=DataPoint(
-                i=tmp_i,t=tmp_t,addr=tmp_addr,
-                sec=tmp_sec,av=tmp_av,ma=tmp_max
-            )
-            result_cont["win cleaned"].append(new_p)
-        else:
-            win_set_i+=1
-            tmp_i+=1
-            tmp_t=t
-            tmp_sec=250
-            tmp_max=250
-            tmp_av=250
-            tmp_addr=k
-            new_p=DataPoint(
-                i=tmp_i,t=tmp_t,addr=tmp_addr,
-                sec=tmp_sec,av=tmp_av,ma=tmp_max
-            )
-            result_cont["win cleaned"].append(new_p)
-            print("found win@",ref_t,"/",max_t,"=>",int(100*ref_t/max_t))
+for t in ressample_time:
+    ref_t=0 if mul_set_i==len(mul_set) else  mul_set[mul_set_i]
+    if t<ref_t or mul_set_i==len(mul_set):
+        tmp_i+=1
+        tmp_t=t
+        tmp_sec=0
+        tmp_max=0
+        tmp_av=0
+        tmp_addr=k
+        new_p=DataPoint(
+            i=tmp_i,t=tmp_t,addr=tmp_addr,
+            sec=tmp_sec,av=tmp_av,ma=tmp_max
+        )
+        result_cont["mul cleaned"].append(new_p)
+    else:
+        mul_set_i+=1
+        tmp_i+=1
+        tmp_t=t
+        tmp_sec=250
+        tmp_max=250
+        tmp_av=250
+        tmp_addr=k
+        new_p=DataPoint(
+            i=tmp_i,t=tmp_t,addr=tmp_addr,
+            sec=tmp_sec,av=tmp_av,ma=tmp_max
+        )
+        result_cont["mul cleaned"].append(new_p)
+        print("found mul@",ref_t,"/",max_t,"=>",int(100*ref_t/max_t),",d=",tmp_t-ref_t)
+    
+    ref_t=0 if win_set_i==len(win_set) else win_set[win_set_i]
+    if t<ref_t or win_set_i==len(win_set):
+        tmp_i+=1
+        tmp_t=t
+        tmp_sec=0
+        tmp_max=0
+        tmp_av=0
+        tmp_addr=k
+        new_p=DataPoint(
+            i=tmp_i,t=tmp_t,addr=tmp_addr,
+            sec=tmp_sec,av=tmp_av,ma=tmp_max
+        )
+        result_cont["win cleaned"].append(new_p)
+    else:
+        win_set_i+=1
+        tmp_i+=1
+        tmp_t=t
+        tmp_sec=250
+        tmp_max=250
+        tmp_av=250
+        tmp_addr=k
+        new_p=DataPoint(
+            i=tmp_i,t=tmp_t,addr=tmp_addr,
+            sec=tmp_sec,av=tmp_av,ma=tmp_max
+        )
+        result_cont["win cleaned"].append(new_p)
+        print("found win@",ref_t,"/",max_t,"=>",int(100*ref_t/max_t),",d=",tmp_t-ref_t)
 
 print("drawing big figure")
 ax=axes[1]
@@ -380,6 +379,8 @@ fig1.savefig("res/raw_and_process.jpg",dpi=250,bbox_inches='tight',pad_inches=0)
 plt.close(fig1)
 
 
+
+
 fig1,ax=plt.subplots(1,1)
 ax.scatter([r_k.t for r_k in result_cont["mul cleaned"]],[r_k.av for r_k in result_cont["mul cleaned"]],[1],label="mul cleaned")
 ax.scatter([r_k.t for r_k in result_cont["win cleaned"]],[r_k.av for r_k in result_cont["win cleaned"]],[1],label="win cleaned")
@@ -391,21 +392,36 @@ print("saving figure")
 fig1.savefig("res/cont.jpg",dpi=250,bbox_inches='tight',pad_inches=0)
 plt.close(fig1)
 
+
+window=scipy.signal.windows.hamming(len(ressample_time))
+
 print("fft compute and figure")
 fig1,ax=plt.subplots(1,1)
+
+mul_fft_input=np.array([r_k.av for r_k in result_cont["mul cleaned"]],dtype=np.float64)
+win_fft_input=np.array([r_k.av for r_k in result_cont["win cleaned"]],dtype=np.float64)
+
+mul_fft_input-=(sum(mul_fft_input)/len(mul_fft_input))
+win_fft_input-=(sum(win_fft_input)/len(win_fft_input))
+
 result_cont["mul cleaned fft"]=[
-    scipy.fft.fftfreq(len(result_cont["mul cleaned"])),
-    np.abs(scipy.fft.fft([r_k.av for r_k in result_cont["mul cleaned"]]))
+    scipy.fft.fftfreq(len(mul_fft_input)),
+    np.abs(scipy.fft.fft(mul_fft_input))
     ]
 result_cont["win cleaned fft"]=[
-    scipy.fft.fftfreq(len(result_cont["win cleaned"])),
-    np.abs(scipy.fft.fft([r_k.av for r_k in result_cont["win cleaned"]]))
+    scipy.fft.fftfreq(len(win_fft_input)),
+    np.abs(scipy.fft.fft(win_fft_input))
     ]
-ax.scatter(result_cont["mul cleaned fft"][0],result_cont["mul cleaned fft"][1],[1],label="mul fft")
-ax.scatter(result_cont["win cleaned fft"][0],result_cont["win cleaned fft"][1],[1],label="win fft")
+ax.plot(result_cont["mul cleaned fft"][0],result_cont["mul cleaned fft"][1],"-",label="mul fft")
+ax.plot(result_cont["win cleaned fft"][0],result_cont["win cleaned fft"][1],"-",label="win fft")
+
+maxima_id=(-result_cont["mul cleaned fft"][1]).argsort()[:15]
+maxima=np.array([[result_cont["mul cleaned fft"][0][id],result_cont["mul cleaned fft"][1][id]] for id in maxima_id if abs(result_cont["mul cleaned fft"][0][id])>0.001])
+print(maxima)
+ax.plot(maxima[:,0],maxima[:,1],"o",label="maxima")
 ax.margins(x=0,y=0.2)
 ax.legend()
-fig1.set_size_inches(200, 8.5, forward=False)
+fig1.set_size_inches(150, 8.5, forward=False)
 #fig1.set_tight_layout(True)
 print("saving figure")
 fig1.savefig("res/fft_cont.jpg",dpi=250,bbox_inches='tight',pad_inches=0)
