@@ -141,8 +141,8 @@ after_ow_point_y={}
 quit_ow_point_x=[]
 pending_after_point_ref=None
 last_window_mark=""
-pending_after_point_x=[]
-pending_after_point_y=[]
+pending_after_point_x={}
+pending_after_point_y={}
 try:
     with open(OUTPUT_FILE) as f:
         for l in f.readlines():
@@ -301,8 +301,6 @@ win_set_i=0
 result_cont={}
 mul_set=[p.t for p in result_cleaned["6061b40"]]
 result_cont["mul cleaned"]=[]
-win_set=[p.t for p in result_cleaned["6062440"]]
-result_cont["win cleaned"]=[]
 for t in ressample_time:
     ref_t=0 if mul_set_i==len(mul_set) else  mul_set[mul_set_i]
     if t<ref_t or mul_set_i==len(mul_set):
@@ -331,34 +329,7 @@ for t in ressample_time:
         )
         result_cont["mul cleaned"].append(new_p)
         print("found mul@",ref_t,"/",max_t,"=>",int(100*ref_t/max_t),",d=",tmp_t-ref_t)
-    
-    ref_t=0 if win_set_i==len(win_set) else win_set[win_set_i]
-    if t<ref_t or win_set_i==len(win_set):
-        tmp_i+=1
-        tmp_t=t
-        tmp_sec=0
-        tmp_max=0
-        tmp_av=0
-        tmp_addr=k
-        new_p=DataPoint(
-            i=tmp_i,t=tmp_t,addr=tmp_addr,
-            sec=tmp_sec,av=tmp_av,ma=tmp_max
-        )
-        result_cont["win cleaned"].append(new_p)
-    else:
-        win_set_i+=1
-        tmp_i+=1
-        tmp_t=t
-        tmp_sec=250
-        tmp_max=250
-        tmp_av=250
-        tmp_addr=k
-        new_p=DataPoint(
-            i=tmp_i,t=tmp_t,addr=tmp_addr,
-            sec=tmp_sec,av=tmp_av,ma=tmp_max
-        )
-        result_cont["win cleaned"].append(new_p)
-        print("found win@",ref_t,"/",max_t,"=>",int(100*ref_t/max_t),",d=",tmp_t-ref_t)
+
 
 print("drawing big figure")
 ax=axes[1]
@@ -383,7 +354,6 @@ plt.close(fig1)
 
 fig1,ax=plt.subplots(1,1)
 ax.scatter([r_k.t for r_k in result_cont["mul cleaned"]],[r_k.av for r_k in result_cont["mul cleaned"]],[1],label="mul cleaned")
-ax.scatter([r_k.t for r_k in result_cont["win cleaned"]],[r_k.av for r_k in result_cont["win cleaned"]],[1],label="win cleaned")
 ax.margins(x=0,y=0.2)
 ax.set_xticks(np.linspace(min_t, max_t+1, 200))
 ax.legend()
@@ -399,24 +369,22 @@ print("fft compute and figure")
 fig1,ax=plt.subplots(1,1)
 
 mul_fft_input=np.array([r_k.av for r_k in result_cont["mul cleaned"]],dtype=np.float64)
-win_fft_input=np.array([r_k.av for r_k in result_cont["win cleaned"]],dtype=np.float64)
 
 mul_fft_input-=(sum(mul_fft_input)/len(mul_fft_input))
-win_fft_input-=(sum(win_fft_input)/len(win_fft_input))
 
 result_cont["mul cleaned fft"]=[
-    scipy.fft.fftfreq(len(mul_fft_input)),
-    np.abs(scipy.fft.fft(mul_fft_input))
+    scipy.fft.fftfreq(len(mul_fft_input))/delta_t,
+    np.abs(scipy.fft.fft(window*mul_fft_input))
     ]
-result_cont["win cleaned fft"]=[
-    scipy.fft.fftfreq(len(win_fft_input)),
-    np.abs(scipy.fft.fft(win_fft_input))
-    ]
-ax.plot(result_cont["mul cleaned fft"][0],result_cont["mul cleaned fft"][1],"-",label="mul fft")
-ax.plot(result_cont["win cleaned fft"][0],result_cont["win cleaned fft"][1],"-",label="win fft")
 
-maxima_id=(-result_cont["mul cleaned fft"][1]).argsort()[:15]
-maxima=np.array([[result_cont["mul cleaned fft"][0][id],result_cont["mul cleaned fft"][1][id]] for id in maxima_id if abs(result_cont["mul cleaned fft"][0][id])>0.001])
+ax.plot(result_cont["mul cleaned fft"][0],result_cont["mul cleaned fft"][1],"-",label="mul fft")
+def f(i):
+    return  abs(result_cont["mul cleaned fft"][0][i])>(0.005/delta_t) and abs(result_cont["mul cleaned fft"][0][i])<(0.01/delta_t)
+
+maxima_set_y=np.array([result_cont["mul cleaned fft"][1][i] for i in range(len(result_cont["mul cleaned fft"][0])) if f(i)])
+maxima_set_x=np.array([result_cont["mul cleaned fft"][0][i] for i in range(len(result_cont["mul cleaned fft"][0])) if f(i)])
+maxima_id=(-maxima_set_y).argsort()[:3]
+maxima=np.array([[maxima_set_x[id],maxima_set_y[id]] for id in maxima_id])
 print(maxima)
 ax.plot(maxima[:,0],maxima[:,1],"o",label="maxima")
 ax.margins(x=0,y=0.2)
@@ -426,6 +394,13 @@ fig1.set_size_inches(150, 8.5, forward=False)
 print("saving figure")
 fig1.savefig("res/fft_cont.jpg",dpi=250,bbox_inches='tight',pad_inches=0)
 plt.close(fig1)
+
+del result_cont
+del mul_fft_input
+del window
+del ressample_time
+del maxima_set_y
+del maxima_set_x
 #DCT HIT
 #max_T=max_t/10
 #N_T=100
@@ -454,6 +429,7 @@ plt.close(fig1)
 
 
 
+
 N_aver=1000000
 local_aver_x=np.linspace(min(all_t),max(all_t),N_aver)
 time_per_tick=(max(all_t)-min(all_t))/N_aver
@@ -479,18 +455,42 @@ time_per_tick=(max(all_t)-min(all_t))/N_aver
 #print("saving figure")
 #fig2.savefig("res/test3.png")
 #plt.close(fig2)
-#
 
+#Pseudo Window
+pseudo_F=maxima[0][0]
+pseudo_T=abs(1/pseudo_F)
+duty=0.1
+curr_t=0
+print("Pseudo_T",pseudo_T)
 #WINDOW classification
 fig2,ax=plt.subplots(2,1)
 max_t=0
 for k in after_iw_point_x.keys():
     max_t=max(max_t,max(after_iw_point_x[k]))
     max_t=max(max_t,max(after_ow_point_x[k]))
+
+#Pseudo Window (trying to guess window aspect)
+pseudo_window_x=[]
+pseudo_window_y=[]
+while curr_t<max_t:
+    pseudo_window_x+=[curr_t,curr_t]
+    pseudo_window_y+=[180,260]
+    curr_t+=pseudo_T*duty
+    pseudo_window_x+=[curr_t,curr_t]
+    pseudo_window_y+=[260,180]
+    curr_t+=pseudo_T*(1.0-duty)
+ax[0].plot(pseudo_window_x,pseudo_window_y,"-",label="pseudo window")
+ax[1].plot(pseudo_window_x,pseudo_window_y,"-",label="pseudo window")
+
+#actual window
+for k in after_iw_point_x.keys():
     ax[0].scatter(after_iw_point_x[k],after_iw_point_y[k],[1],label=str(k))
     ax[1].scatter(after_ow_point_x[k],after_ow_point_y[k],[1],label=str(k))
     ax[0].margins(0.001)
     ax[1].margins(0.001)
+
+
+
 ax[0].plot(quit_iw_point_x,[180]*len(quit_iw_point_x),"x",label="quit in window")
 ax[1].plot(quit_ow_point_x,[180]*len(quit_ow_point_x),"x",label="quit out window")
 ax[0].legend()
@@ -558,89 +558,5 @@ plt.close(fig2)
 
 
 
-local_aver_y=[]
-local_aver_dict={}
-local_dens_dict={}
-#local_dens_dict['6061b80']=[[],[]]
-for k in result.keys():
-    local_dens_dict[k]=[[],[]]
-local_aver_t=[]
-j=0# range(len(all_t)):
-for i in range(1,len(local_aver_x)-1):
-    x_i0=local_aver_x[i-1]
-    x_i=local_aver_x[i]
-    x_i1=local_aver_x[i+1]
-    restore_j=j
-    loc_count={}
-    for k in local_dens_dict.keys():
-        local_dens_dict[k][0].append(x_i)
-        local_dens_dict[k][1].append(0)
-    count=0
-    while j<len(all_p):
-        t=all_p[j].t
-        y=all_p[j].y
-        ind=all_p[j].i
-        addr=all_p[j].addr
-        j+=1
-        if t>x_i0 and t<=x_i1:
-            if y>160 and y<260:#if it's a hit
-                if not addr in loc_count.keys():
-                    loc_count[addr]=1
-                else:
-                    loc_count[addr]+=1
-                local_dens_dict[addr][1][-1]+=1
-                count+=1
-        elif t<x_i0:
-            restore_j=j
-        elif t>x_i1:
-            j=restore_j 
-            break
-        #end for
-    aver_y=0
-    if len(loc_count)>0:
-        aver_y=max(loc_count, key=loc_count.get)
-        #if aver_y=='6061b80' and loc_count['6061b80']<100:
-        #    loc_count['6061b80']=0
-        #    aver_y=max(loc_count, key=loc_count.get)
-    print(i,aver_y,loc_count)
-    if aver_y!=0:
-        local_aver_y.append(aver_y)
-        if not aver_y in local_aver_dict.keys():
-            local_aver_dict[aver_y]=[[x_i],[1.0]]
-        else:
-            local_aver_dict[aver_y][0].append(x_i)
-            local_aver_dict[aver_y][1].append(1.0)
-        local_aver_t.append(x_i)
-    for addr in local_dens_dict.keys():
-        local_dens_dict[addr][1][-1]=local_dens_dict[addr][1][-1] if count>0 else 0 
 
-fig3,ax=plt.subplots(1,1)
-fig4,ax2=plt.subplots(1,1)
-i=0
-
-leg=[]
-for k in local_aver_dict.keys():
-    print(k)
-    ax2.scatter(local_aver_dict[k][0],[i]*len(local_aver_dict[k][0]),[1],label=k)
-    leg+=[str(k)]
-    i+=1
-ax2.legend()
-leg=[]
-ax.plot(special_point_x,[10]*len(special_point_x),'o',label='special')
-ax.plot(window_end_x,[10]*len(window_end_x),'x',label='window_end')
-ax.plot(window_start_x,[10]*len(window_start_x),'x',label='window_start')
-for k in local_dens_dict.keys():#test4.png"
-    print(k)
-    ax.plot(local_dens_dict[k][0],local_dens_dict[k][1],label=k)
-    leg+=[str(k)]
-ax.legend()
-ax.margins(0)
-
-ax.set_xlabel("time_per_tick="+str(time_per_tick))
-print("saving figure")
-fig3.set_size_inches(400, 5.5, forward=False)
-ax.set_xticks(np.linspace(min(all_t), max(all_t)+1, 150))
-fig3.savefig("res/test4.jpg",dpi=100,bbox_inches='tight',pad_inches=0)
-fig4.savefig("res/test5.png")
-plt.close(fig3)
 
