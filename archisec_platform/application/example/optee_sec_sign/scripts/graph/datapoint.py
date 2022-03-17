@@ -47,13 +47,21 @@ class DataPoint:
             if hasattr(self,"y"):
                     p.y=self.y
             return p
-    def isAddr(self):
+    def IS_ADDR(a):
             try:
-                a=int(self.addr,16)
+                a=int(a,16)
                 return True
             except:
                 return False
-
+    def isAddr(self):
+            return DataPoint.IS_ADDR(self.addr)
+    def __getattr__(self,name):
+            if name=='x':
+                return self.t
+            else:
+                raise AttributeError("DataPoint don't have" + name + " attribute")
+    
+    
     COMPARISON_MEMBER='t'
     def comparee(self):
         return getattr(self,DataPoint.COMPARISON_MEMBER)

@@ -3,28 +3,26 @@ sys.path.append("scripts/graph")
 import extract 
 import  window 
 import fft
-import glbs
-import local  
 import clean 
 import importlib
 import synchro
+import raw
 def reload_module():
     global steps
     importlib.reload(clean)
     importlib.reload(extract)
     importlib.reload(fft)
-    importlib.reload(local)
     importlib.reload(window)
     importlib.reload(synchro)
+    importlib.reload(raw)
     steps = [ 
-        glbs.init,
         extract.extract,
         clean.remove_hole,
         clean.clean,
         fft.ressample,
         fft.fft,
         fft.clean_up,
-        window.window,
+        window.compute_from_clean,
         synchro.synchro
     ]
 

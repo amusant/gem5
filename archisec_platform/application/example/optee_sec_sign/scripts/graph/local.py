@@ -10,7 +10,7 @@ from matplotlib import cm
 from matplotlib.colors import ListedColormap, LinearSegmentedColormap
 import matplotlib.ticker as ticker
 import multiprocessing as mp
-import glbs
+
 
 def local_graph():
     global result,special_point_x,all_p,window_end_x,window_start_x,all_t,time_per_tick

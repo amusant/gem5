@@ -182,7 +182,7 @@ int main(int argc, char *argv[])
 		err(1, "Cannot allocate out buffer of size %zu",
 		    op.params[1].tmpref.size);
 	printf("Launching hash and sign process\n");
-	signal_attack();
+	signal_attack1();
 	res = TEEC_InvokeCommand(&sess, TA_ACIPHER_CMD_ENCRYPT, &op, &eo);
 	if (res)
 		teec_err(res, eo, "TEEC_InvokeCommand(TA_ACIPHER_CMD_ENCRYPT)");
@@ -190,5 +190,6 @@ int main(int argc, char *argv[])
 	for (n = 0; n < op.params[1].tmpref.size; n++)
 		printf("%02x ", ((uint8_t *)op.params[1].tmpref.buffer)[n]);
 	printf("\n");
+	signal_attack2();
 	return 0;
 }

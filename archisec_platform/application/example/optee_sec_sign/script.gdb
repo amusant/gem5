@@ -2,14 +2,18 @@
 set $victim=3
 set $attack=2
 
+
 define set_log
+shell rm gdb.log
+set logging file gdb.log
 set logging on 
+show logging
 end
 
 define print_curr_i
 thread $attack
 echo i=>
-p $x21
+p $x26
 thread $victim
 end
 
@@ -102,6 +106,13 @@ si
 c_off
 end
 
+define break_montmul
+b bignum.c:2033
+commands
+echo montmul => 
+print_next_i
+end
+end
 
 
 define setup_sym
@@ -111,10 +122,21 @@ thread $victim
 b rsa_exptmod.c:101
 end
 
+define auto
+set pagination off
+symbol-file 
+add-symbol-file ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
+thread $victim
+tb rsa_exptmod.c:101
+commands
+setup_bn
+end
+end
 
 define setup_bn
-shell rm gdb.txt
 set_log
+shell date
+break_montmul
 temp_bn_break
 bignum_progession
 tb bignum.c:2213

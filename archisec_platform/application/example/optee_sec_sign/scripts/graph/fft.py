@@ -10,7 +10,7 @@ from matplotlib import cm
 from matplotlib.colors import ListedColormap, LinearSegmentedColormap
 import matplotlib.ticker as ticker
 import multiprocessing as mp
-import glbs
+import clean
 from datapoint import *
 delta_t=1000
 
@@ -23,12 +23,12 @@ rely on result_cleaned
 """
 def ressample():
     global ressample_time,result_cont
-    t_set=[p.t for p in glbs.result_cleaned["6061b40"]]
+    t_set=[p.t for p in clean.result_cleaned["6061b40"]]
     max_t=max(t_set)
     min_t=min(t_set)
     print("delta_t",delta_t, "max_t" ,max_t)
 
-    max_i=max([p.i for p in glbs.all_p])
+    max_i=max([p.i for p in extract.all_p])
     ressample_time=np.arange(0,max_t,delta_t)
     tmp_i=max_i
     #filling missing value:
@@ -36,7 +36,7 @@ def ressample():
     mul_set_i=0
     win_set_i=0
     result_cont={}
-    mul_set=[p.t for p in glbs.result_cleaned["6061b40"]]
+    mul_set=[p.t for p in extract.result_cleaned["6061b40"]]
     k="6061b40"#mul
     result_cont["mul cleaned"]=[]
     last_t=0

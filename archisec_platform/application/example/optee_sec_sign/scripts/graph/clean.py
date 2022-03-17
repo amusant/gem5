@@ -11,7 +11,7 @@ from matplotlib import cm
 from matplotlib.colors import ListedColormap, LinearSegmentedColormap
 import matplotlib.ticker as ticker
 import multiprocessing as mp
-import glbs
+import extract
 from datapoint import *
 
 
@@ -23,7 +23,7 @@ def remove_hole():
     global result_filled,all_p_filled,others_filled
     compute_delta=[]
     last_t=0
-    for p in glbs.all_p:
+    for p in extract.all_p:
         compute_delta.append(p.t-last_t)
         last_t=p.t
     N_categories=150
@@ -52,8 +52,8 @@ def remove_hole():
     correction_value=0
     others_filled={"window start":[],"window end":[],"special":[]}
     hole_t=[]
-    all_p_input=glbs.all_p
-    for x in glbs.window_start_x:
+    all_p_input=extract.all_p
+    for x in extract.window_start_x:
         all_p_input.append(DataPoint(
             addr="window start",
             t=x,
@@ -62,7 +62,7 @@ def remove_hole():
             ma=260,
             i=-1,
         ))
-    for x in glbs.window_end_x:
+    for x in extract.window_end_x:
         all_p_input.append(DataPoint(
             addr="window end",
             t=x,
@@ -71,7 +71,7 @@ def remove_hole():
             ma=260,
             i=-1,
         ))
-    for x in glbs.special_point_x:
+    for x in extract.special_point_x:
         all_p_input.append(DataPoint(
             addr="special",
             t=x,
@@ -92,7 +92,7 @@ def remove_hole():
         new_p.t-=correction_value
         all_p_filled.append(new_p)
     result_filled={}
-    for k in glbs.result.keys():
+    for k in extract.result.keys():
         result_filled[k]=[]
 
     for p in all_p_filled:
@@ -105,7 +105,7 @@ def remove_hole():
 
     fig,axes = plt.subplots(2,1)
     ax=axes[0]
-    result=glbs.result
+    result=extract.result
     ax.plot(hole_t,[200]*len(hole_t),"o",label="hole")
     for k in result.keys():
         ax.scatter([r_k.t for r_k in result[k]],[r_k.av for r_k in result[k]],[1],label=k)
@@ -129,14 +129,14 @@ def remove_hole():
 
 
 def clean():
-    global window_start,window_end,others_filled
+    global window_start,window_end,others_filled,all_p_cleaned,result_cleaned
     NEAR_TH_DT=1000000
-    glbs.all_p_cleaned=[]
-    glbs.result_cleaned={}
+    all_p_cleaned=[]
+    result_cleaned={}
     clusters=[]
-    glbs.result_cleaned["found"]=[]
-    for k in glbs.result.keys():
-        glbs.result_cleaned[k]=[]
+    result_cleaned["found"]=[]
+    for k in extract.result.keys():
+        result_cleaned[k]=[]
     
     
     j=0
@@ -168,7 +168,7 @@ def clean():
                     break
         j+=1
     #finding the start of the trace
-    start_of_trace=glbs.special_point_x[1]
+    start_of_trace=extract.special_point_x[1]
 
     threshold_all_p=[p for p in all_p_filled if not( p.av<180 or p.av>260)]
     threshold_all_p=threshold_all_p[:int(len(threshold_all_p)*0.95)]
@@ -189,14 +189,14 @@ def clean():
             continue#skipping
         for c in clusters:
             if abs(p.t-c.t)<NEAR_CLUSTER and p.addr==c.addr:
-                    glbs.result_cleaned["found"].append(new_p)
+                    result_cleaned["found"].append(new_p)
                     skip=True
                     continue#skipping
         if not skip :
             k=p.addr
             if p.isAddr():
-                glbs.result_cleaned[k].append(new_p)
-            glbs.all_p_cleaned.append(new_p)
+                result_cleaned[k].append(new_p)
+            all_p_cleaned.append(new_p)
     
 
     window_start=[p.t-start_of_trace for p in others_filled["window start"]]
@@ -204,27 +204,27 @@ def clean():
 
     print("drawing big figure")
     #first figure
-    print(max(glbs.all_i))
-    max_t=max(glbs.all_t)
-    min_t=min(glbs.all_t)
+    print(max(extract.all_i))
+    max_t=max(extract.all_t)
+    min_t=min(extract.all_t)
     fig1,axes=plt.subplots(2,1)
     ax=axes[0]
-    ax.plot(glbs.special_point_x,[180]*len(glbs.special_point_x),'o',label='special')
-    ax.plot(glbs.window_end_x,[180]*len(glbs.window_end_x),'<',label='window_end')
-    ax.plot(glbs.window_start_x,[180]*len(glbs.window_start_x),'>',label='window_start')
-    for k in glbs.result.keys():
+    ax.plot(extract.special_point_x,[180]*len(extract.special_point_x),'o',label='special')
+    ax.plot(extract.window_end_x,[180]*len(extract.window_end_x),'<',label='window_end')
+    ax.plot(extract.window_start_x,[180]*len(extract.window_start_x),'>',label='window_start')
+    for k in extract.result.keys():
         print("key:",k)
-        ax.scatter([r_k.t for r_k in glbs.result[k]],[r_k.av for r_k in glbs.result[k]],[1],label=k)
+        ax.scatter([r_k.t for r_k in extract.result[k]],[r_k.av for r_k in extract.result[k]],[1],label=k)
         ax.margins(0)
     ax.legend()
-    ax.set_xticks(np.linspace(min(glbs.all_t), max(glbs.all_t)+1, 200))
+    ax.set_xticks(np.linspace(min(extract.all_t), max(extract.all_t)+1, 200))
 
     print(len(all_p_filled))
     all_p_filled.sort()
     print(len(all_p_filled))
     ax=axes[1]
-    for k in glbs.result_cleaned.keys():
-        ax.scatter([r_k.t for r_k in glbs.result_cleaned[k]],[r_k.av for r_k in glbs.result_cleaned[k]],[1],label=k)
+    for k in result_cleaned.keys():
+        ax.scatter([r_k.t for r_k in result_cleaned[k]],[r_k.av for r_k in result_cleaned[k]],[1],label=k)
     ax.margins(0)
     ax.plot([p.t-start_of_trace for p in clusters if p.t-start_of_trace>0],[p.av for p in clusters if p.t-start_of_trace>0],"o",label="clusters")
     #ax.plot([r_k.t for r_k in glbs.result_cleaned["mul cleaned"]],[r_k.av for r_k in glbs.result_cleaned["mul cleaned"]],"-",label="mul cleaned")

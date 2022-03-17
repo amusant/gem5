@@ -10,12 +10,12 @@ from matplotlib import cm
 from matplotlib.colors import ListedColormap, LinearSegmentedColormap
 import matplotlib.ticker as ticker
 import multiprocessing as mp
-import glbs
 from datapoint import *
 import fft
+import clean
 
 """
-need glbs.result_cleaned and fft.maxima
+need extract.result_cleaned and fft.maxima
 """
 def synchro():
     global result_synchro
@@ -30,7 +30,7 @@ def synchro():
             return 1.0
     
     offset_set=np.linspace(0,pseudo_T,1000)
-    mul_set=glbs.result_cleaned["6061b40"]
+    mul_set=clean.result_cleaned["6061b40"]
     correl=np.array([sum([w(p.t,off) for p in mul_set]) for off in offset_set])
     correl_id=(-correl).argsort()[:3]
     correl_max=np.array([[offset_set[id],correl[id]] for id in correl_id])
@@ -46,23 +46,23 @@ def synchro():
 
     good_offset=correl_max[0][0]
     result_synchro={}
-    for k in glbs.result_cleaned.keys():
+    for k in clean.result_cleaned.keys():
         result_synchro[k]=[]
-        for p in glbs.result_cleaned[k]:
+        for p in clean.result_cleaned[k]:
             if w(p.t,good_offset)>0.5:
                 result_synchro[k].append(p.copy())
 
     ax=axes[1]
-    for k in glbs.result_cleaned.keys():
-        if k in glbs.result.keys():
-            ax.scatter([r_k.t for r_k in glbs.result_cleaned[k]],[r_k.av for r_k in glbs.result_cleaned[k]],[1],label=k)
+    for k in clean.result_cleaned.keys():
+        if k in extract.result.keys():
+            ax.scatter([r_k.t for r_k in clean.result_cleaned[k]],[r_k.av for r_k in clean.result_cleaned[k]],[1],label=k)
     for k in result_synchro.keys():
         print("key:",k)
-        if k in glbs.result.keys():
+        if k in extract.result.keys():
             ax.plot([r_k.t for r_k in result_synchro[k]],[r_k.av for r_k in result_synchro[k]],'o',label=k)
     ax.margins(0)
     ax.legend()
-    #ax.set_xticks(np.linspace(min(glbs.all_t), max(glbs.all_t)+1, 200))
+    #ax.set_xticks(np.linspace(min(extract.all_t), max(extract.all_t)+1, 200))
 
     
     fig1.set_size_inches(250, 10.5, forward=False)

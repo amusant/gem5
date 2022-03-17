@@ -128,9 +128,9 @@ ifeq (,$(wildcard m5out/$(CPU_TYPE)/cpt.*))
 else
 	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/$(CPU_TYPE)/cpt.*) --roi-stdout=roi.log
 endif
-ROI_LOG?=res/roi.log
+ROI_LOG?=
 CONFIG_ROI=--roi-stdout=$(ROI_LOG)  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
-CONFIG_ROI_CHECKPOINT= --start-in-roi --roi-stdout=$(ROI_LOG) --roi-debug-flags=$(ROI_DEBUG_FLAGS)
+CONFIG_ROI_CHECKPOINT= --start-in-roi -$(CONFIG_ROI)
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
 CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT) $(CONFIG_ROI)
 CONFIG_FILE_PATH=$(CONFIG_FILE)

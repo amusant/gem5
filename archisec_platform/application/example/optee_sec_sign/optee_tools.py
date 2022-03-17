@@ -85,10 +85,13 @@ def enter_roi(args):
         print("ROI Checkpoint done.")     
     if(args.roi_debug_flags):
         change_debug_flags(args.roi_debug_flags)
-    print("entering ROI => piping everything to ", args.roi_stdout)
-    m5._redir_fd = os.open(args.roi_stdout,os.O_RDWR| os.O_APPEND | os.O_CREAT )
-    os.dup2(m5._redir_fd, sys.stdout.fileno())
-    os.dup2(m5._redir_fd, sys.stderr.fileno())
+    if args.roi_stdout!="":
+        print("entering ROI => piping everything to ", args.roi_stdout)
+        m5._redir_fd = os.open(args.roi_stdout,os.O_RDWR| os.O_APPEND | os.O_CREAT )
+        os.dup2(m5._redir_fd, sys.stdout.fileno())
+        os.dup2(m5._redir_fd, sys.stderr.fileno())
+    else:
+        print("stdout is preserved")
     print("Entering ROI @ ",m5.curTick())
     roi_started_once=True
 
@@ -96,10 +99,13 @@ def leave_roi(args):
     global in_roi
     in_roi=False
     print("Leaving ROI @ ",m5.curTick())
-    
-    os.dup2(0, sys.stdout.fileno())
-    os.dup2(0, sys.stderr.fileno())
-    os.close(m5._redir_fd)
+    if args.roi_stdout!="":
+        os.dup2(0, sys.stdout.fileno())
+        os.dup2(0, sys.stderr.fileno())
+        os.close(m5._redir_fd)
+        print("restoring stdout and stderr")
+    else:
+        print("stdout and stderr are unchanged")
     change_debug_flags(args.roi_debug_flags,True)
     change_debug_flags(m5.options.debug_flags)
     print("leaving ROI")
