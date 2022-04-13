@@ -1359,6 +1359,7 @@ class BaseCache : public ClockedObject
      */
     
     void updateCacheView(bool only_if_update_pending=false);
+    std::string dumpCacheTags();
 
     /**
      * Serialize the state of the caches

@@ -2416,6 +2416,9 @@ BaseCache::regProbePoints()
     ppDataUpdate =
         new ProbePointArg<DataUpdate>(this->getProbeManager(), "Data Update");
 }
+std::string BaseCache::dumpCacheTags(){
+    return tags->print();
+}
 
 void
 BaseCache::updateCacheView(bool only_if_update_pending){

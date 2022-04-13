@@ -38,7 +38,7 @@
 
 from m5.params import *
 from m5.proxy import *
-from m5.SimObject import SimObject
+from m5.SimObject import *
 
 from m5.objects.ClockedObject import ClockedObject
 from m5.objects.Compressors import BaseCacheCompressor
@@ -154,6 +154,10 @@ class BaseCache(ClockedObject):
 
     # File for tags state display
     tag_state_file = Param.String("","file in which tag")
+    @cxxMethod
+    def dumpCacheTags(self):
+        """return CacheTags"""
+        pass
 
 class Cache(BaseCache):
     type = 'Cache'
