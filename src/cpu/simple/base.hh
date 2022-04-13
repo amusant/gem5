@@ -86,6 +86,7 @@ class BaseSimpleCPU : public BaseCPU
     const RegIndex zeroReg;
 
     void checkPcEventQueue();
+    void checkMmuWatchList(RequestPtr req, BaseMMU::Mode mode);
     void swapActiveThread();
 
   public:

@@ -195,6 +195,68 @@ class HardBreakpoint : public PCEvent
     }
 };
 
+class HardWatchpoint : public MMUWatchPoint
+{
+  private:
+    class WatchBreakpoint : public PCEvent
+    {
+        BaseRemoteGDB *gdb;
+        public:
+         WatchBreakpoint(BaseRemoteGDB *_gdb, PCEventScope *s, Addr pc)
+            : PCEvent(s, "WatchBreakPoint Event", pc),
+            gdb(_gdb)
+        {
+            DPRINTF(GDBMisc, "creating watchpoint breakpoint at %#x\n", evpc);
+        }
+
+        const std::string name() const override { return gdb->name() + ".wtbkpt"; }
+
+        void
+        process(ThreadContext *tc) override
+        {
+            DPRINTF(GDBMisc, "handling watchpoint breakpoint at %#x\n", pc());
+            gdb->trap(tc->contextId(), SIGTRAP);
+            delete this;
+        }
+        };
+    BaseRemoteGDB *gdb;
+    BaseMMU::Mode triggering_access;
+    WatchBreakpoint *bkpt;
+    
+  public:
+    int refcount;
+    bool virtAddr=true;
+
+  public:
+    HardWatchpoint(BaseRemoteGDB *_gdb, MMUWatchScope *s, AddrRange addrRange,
+        BaseMMU::Mode access)
+        : MMUWatchPoint(s, "HardWatchpoint Event", addrRange),
+          gdb(_gdb), triggering_access(access),bkpt(nullptr),refcount(0)
+    {
+        DPRINTF(GDBMisc, "creating hardware watchpoint at %#x\n", addr());
+    }
+
+    const std::string name() const override { return gdb->name() + ".hwwtpt"; }
+
+    bool process(Addr vaddr,Addr paddr,size_t size,BaseMMU::Mode mode,Addr pc,ThreadContext *tc) override
+    {
+        Addr laddr=(virtAddr)?vaddr:paddr;
+        if(AddrRange(laddr,laddr+size).intersects(addrRange()) && ((mode&triggering_access)!=0)){
+            DPRINTF(GDBMisc, "handling hardware watchpoint at %#x\n", addr());
+            if(!bkpt){
+                bkpt = new WatchBreakpoint(this->gdb, (PCEventScope*)tc, pc);
+            }else if(bkpt->pc()!=pc){
+                bkpt->remove();
+            }
+            return true;
+        }
+        return false;
+    }
+    ~HardWatchpoint(){
+        if(bkpt)
+            bkpt->remove();
+    }
+};
 namespace {
 
 // Exception to throw when the connection to the client is broken.
@@ -379,6 +441,7 @@ breakType(char c)
 }
 
 std::map<Addr, HardBreakpoint *> hardBreakMap;
+std::map<Addr, HardWatchpoint *> hardWatchMap;
 
 }
 
@@ -604,7 +667,7 @@ BaseRemoteGDB::getbyte()
     uint8_t b;
     if (::read(fd, &b, sizeof(b)) == sizeof(b))
         return b;
-
+    DPRINTF(GDBMisc,"getbyte error=%i",errno);
     throw BadClient("Couldn't read data from debugger.");
 }
 
@@ -1153,8 +1216,8 @@ BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
     new_ctx.data=sep;
     new_ctx.len=ctx.len-txt_len;
     try{
-            auto cmd_it = mutliLetterMap.find(new_ctx.cmdTxt);
-            if (cmd_it == mutliLetterMap.end()) {
+            auto cmd_it = multiLetterMap.find(new_ctx.cmdTxt);
+            if (cmd_it == multiLetterMap.end()) {
                 DPRINTF(GDBMisc, "Unknown command: %s\n", new_ctx.cmdTxt);
                 throw Unsupported();
             }
@@ -1179,7 +1242,7 @@ BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
     return false;
 }
 
-std::map<std::string, BaseRemoteGDB::GdbMultiLetterCommand> BaseRemoteGDB::mutliLetterMap ={
+std::map<std::string, BaseRemoteGDB::GdbMultiLetterCommand> BaseRemoteGDB::multiLetterMap ={
     { "MustReplyEmpty", { "KGDB_REPLY_EMPTY", &BaseRemoteGDB::cmdReplyEmpty } },
     { "Kill;", { "KGDB_VKILL", &BaseRemoteGDB::cmdVKill } },
 };
@@ -1448,8 +1511,14 @@ BaseRemoteGDB::cmdClrHwBkpt(GdbCommand::Context &ctx)
         removeHardBreak(addr, len);
         break;
       case GdbWriteWp:
+        removeHardWatch(addr, len,BaseMMU::Write);
+        break;
       case GdbReadWp:
+        removeHardWatch(addr, len,BaseMMU::Read);
+        break;
       case GdbAccWp:
+        removeHardWatch(addr, len,BaseMMU::Read_Write);
+        break;
       default: // unknown
         throw Unsupported();
     }
@@ -1481,8 +1550,14 @@ BaseRemoteGDB::cmdSetHwBkpt(GdbCommand::Context &ctx)
         insertHardBreak(addr, len);
         break;
       case GdbWriteWp:
+        insertHardWatch(addr, len,BaseMMU::Write);
+        break;
       case GdbReadWp:
+        insertHardWatch(addr, len,BaseMMU::Read);
+        break;
       case GdbAccWp:
+        insertHardWatch(addr, len,BaseMMU::Read_Write);
+        break;
       default: // unknown
         throw Unsupported();
     }
@@ -1490,5 +1565,61 @@ BaseRemoteGDB::cmdSetHwBkpt(GdbCommand::Context &ctx)
 
     return true;
 }
+
+void
+BaseRemoteGDB::insertSoftWatch(Addr addr, size_t len,BaseMMU::Mode access)
+{
+    if (!checkBpLen(len))
+        throw BadClient("Invalid breakpoint length\n");
+
+    return insertHardWatch(addr, len,access);
+}
+
+void
+BaseRemoteGDB::removeSoftWatch(Addr addr, size_t len,BaseMMU::Mode access)
+{
+    if (!checkBpLen(len))
+        throw BadClient("Invalid watchpoint length.\n");
+
+    return removeHardWatch(addr, len,access);
+}
+
+void
+BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
+{
+    if (!checkBpLen(len))
+        throw BadClient("Invalid watchpoint length\n");
+
+    DPRINTF(GDBMisc, "Inserting watchpoint at %#x len=%li access=%i\n", 
+            addr,len,access);
+
+    HardWatchpoint *&bkpt = hardWatchMap[addr]; // create a watchpoint map
+    if (bkpt == 0)
+        bkpt = new HardWatchpoint(this, sys, AddrRange(addr,addr+len),access);
+
+    bkpt->refcount++;
+}
+
+void
+BaseRemoteGDB::removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
+{
+    if (!checkBpLen(len))
+        throw BadClient("Invalid breakpoint length\n");
+
+    DPRINTF(GDBMisc, "Removing hardware watchpoint at %#x len=%li access=%i\n", 
+        addr,len,access);
+
+    auto i = hardWatchMap.find(addr);
+    if (i == hardWatchMap.end())
+        throw CmdError("E0C");
+
+    HardWatchpoint *hbp = (*i).second;
+    if (--hbp->refcount == 0) {
+        delete hbp;
+        hardWatchMap.erase(i);
+    }
+    
+}
+
 
 } // namespace gem5

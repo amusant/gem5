@@ -53,6 +53,7 @@
 #include "debug/MinorMem.hh"
 #include "debug/MinorTrace.hh"
 #include "debug/PCEvent.hh"
+#include "debug/MMUWatch.hh"
 
 namespace gem5
 {
@@ -861,6 +862,25 @@ Execute::tryPCEvents(ThreadID thread_id)
 
     return num_pc_event_checks > 1;
 }
+void
+Execute::tryMMUWatch(LSQ::LSQRequestPtr req,ThreadID thread_id)
+{
+    if( req->request->hasPaddr() && req->request->hasVaddr()){
+        
+        ThreadContext *thread = cpu.getContext(thread_id);
+        Addr paddr= req->request->getPaddr();
+        Addr vaddr= req->request->getVaddr();
+        size_t size= req->request->getSize();
+        Addr pc = thread->instAddr();
+        BaseMMU::Mode mode=(req->isLoad)?BaseMMU::Read:BaseMMU::Write;
+        
+        if (cpu.threads[thread_id]->
+            mmuWatchList.service(vaddr,paddr,size,mode,pc,thread))
+            DPRINTF(MMUWatch, "Evaluating MMU watch for %#x, p:%#x m=%i\n",
+            paddr,vaddr,mode
+            );
+    }
+}
 
 void
 Execute::doInstCommitAccounting(MinorDynInstPtr inst)
@@ -1131,7 +1151,10 @@ Execute::commit(ThreadID thread_id, bool only_commit_microops, bool discard,
 
         DPRINTF(MinorExecute, "Trying to commit canCommitInsts: %d\n",
             can_commit_insts);
-
+        /* mem response is going to be committed so we have to check the watchpoint*/
+        if (mem_response &&
+            num_mem_refs_committed < memoryCommitLimit)
+            tryMMUWatch(mem_response,thread_id);
         /* Test for PC events after every instruction */
         if (isInbetweenInsts(thread_id) && tryPCEvents(thread_id)) {
             ThreadContext *thread = cpu.getContext(thread_id);

@@ -54,6 +54,7 @@
 #include "base/statistics.hh"
 #include "config/the_isa.hh"
 #include "cpu/pc_event.hh"
+#include "cpu/mmu_watch.hh"
 #include "enums/MemoryMode.hh"
 #include "mem/mem_requestor.hh"
 #include "mem/physical.hh"
@@ -73,7 +74,7 @@ class BaseRemoteGDB;
 class KvmVM;
 class ThreadContext;
 
-class System : public SimObject, public PCEventScope
+class System : public SimObject, public PCEventScope, public MMUWatchScope
 {
   private:
 
@@ -107,6 +108,7 @@ class System : public SimObject, public PCEventScope
     };
 
     std::list<PCEvent *> liveEvents;
+    std::list<MMUWatchPoint *> liveWatchs;
     SystemPort _systemPort;
 
     // Map of memory address ranges for devices with their own backing stores
@@ -320,6 +322,8 @@ class System : public SimObject, public PCEventScope
 
     bool schedule(PCEvent *event) override;
     bool remove(PCEvent *event) override;
+    bool open(MMUWatchPoint *wp) override;
+    bool close(MMUWatchPoint *wp) override;
 
     uint64_t init_param;
 

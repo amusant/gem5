@@ -1023,6 +1023,7 @@ void
 SecureMonitorCall::invoke(ThreadContext *tc, const StaticInstPtr &inst)
 {
     if (FullSystem) {
+        //QF adding here support for Sec
         ArmFault::invoke(tc, inst);
         return;
     }

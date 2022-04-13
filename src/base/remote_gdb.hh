@@ -56,6 +56,7 @@
 #include "base/socket.hh"
 #include "base/types.hh"
 #include "cpu/pc_event.hh"
+#include "cpu/mmu_watch.hh"
 #include "sim/debug.hh"
 #include "sim/eventq.hh"
 
@@ -74,6 +75,7 @@ class ThreadContext;
 
 class BaseRemoteGDB;
 class HardBreakpoint;
+class HardWatchpoint;
 
 /**
  * Concrete subclasses of this abstract class represent how the
@@ -317,6 +319,11 @@ class BaseRemoteGDB
     void removeSoftBreak(Addr addr, size_t len);
     void insertHardBreak(Addr addr, size_t len);
     void removeHardBreak(Addr addr, size_t len);
+    //WatchPoint
+    void insertSoftWatch(Addr addr, size_t len,BaseMMU::Mode access);
+    void removeSoftWatch(Addr addr, size_t len,BaseMMU::Mode access);
+    void insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access);
+    void removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access);
 
     /*
      * GDB commands.
@@ -361,7 +368,7 @@ class BaseRemoteGDB
     };
 
     static std::map<char, GdbCommand> commandMap;
-    static std::map<std::string, GdbMultiLetterCommand> mutliLetterMap;
+    static std::map<std::string, GdbMultiLetterCommand> multiLetterMap;
 
     bool cmdUnsupported(GdbCommand::Context &ctx);
 

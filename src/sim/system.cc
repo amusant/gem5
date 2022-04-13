@@ -303,6 +303,26 @@ System::remove(PCEvent *event)
         all = tc->remove(event) && all;
     return all;
 }
+bool
+System::open(MMUWatchPoint *wp)
+{
+    bool all = true;
+    liveWatchs.push_back(wp);
+    for (auto *tc: threads)
+        all = tc->open(wp) && all;
+    return all;
+}
+
+bool
+System::close(MMUWatchPoint *wp)
+{
+    bool all = true;
+    liveWatchs.remove(wp);
+    for (auto *tc: threads)
+        all = tc->close(wp) && all;
+    return all;
+}
+
 
 void
 System::replaceThreadContext(ThreadContext *tc, ContextID context_id)

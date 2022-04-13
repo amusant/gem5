@@ -1100,6 +1100,18 @@ Commit::commitInsts()
                     // handling PC events.
                     assert(!thread[tid]->noSquashFromTC &&
                            !thread[tid]->trapPending);
+                    
+                    if(head_inst->isLoad() || head_inst->isStore()){
+                        BaseMMU::Mode mode=(head_inst->isLoad()?
+                            BaseMMU::Read : BaseMMU::Write);
+                        //real instruction PC :head_inst->pcState().instAddr()
+                        // but it's already to late when we are here
+                        //so we are using  pc[tid].instAddr(); that will be triggered just below
+                        thread[tid]->mmuWatchList.service(
+                            head_inst->effAddr,head_inst->physEffAddr, 
+                            head_inst->effSize, mode, pc[tid].instAddr(),
+                            thread[tid]->getTC());
+                    }
                     do {
                         oldpc = pc[tid].instAddr();
                         thread[tid]->pcEventQueue.service(
