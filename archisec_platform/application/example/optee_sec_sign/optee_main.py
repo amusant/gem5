@@ -6,6 +6,7 @@ from m5.options import *
 import argparse
 import sys
 m5.util.addToPath('../..')
+m5.util.addToPath('config')
 
 from common import SysPaths
 from common import MemConfig
@@ -80,7 +81,7 @@ def main():
         m5.options.outdir="m5out/boot"
         m5.core.setOutputDir(m5.options.outdir)
 
-    root = Root(full_system=True)
+    root = Root(full_system=True,sim_quantum=1)
     root.system = OpteeSystem(args)
     root.apply_config(args.param)
 

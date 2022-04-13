@@ -141,6 +141,7 @@ class CpuCluster(SubSystem):
         self.cpus=self._cpus
         self._cpus_set=[]
         for cpu in self.cpus:
+            cpu.eventq_index=0#cpu.cpu_id
             cpu.createThreads()
             cpu.createInterruptController()
             cpu.socket_id = system.numCpuClusters()
@@ -191,6 +192,7 @@ class CpuCluster(SubSystem):
             int_cls = ArmPPI if pint < 32 else ArmSPI
             for isa in cpu.isa:
                 isa.pmu = ArmPMU(interrupt=int_cls(num=pint))
+                isa.pmu.eventq_index=0
                 isa.pmu.addArchEvents(cpu=cpu,
                                       itb=cpu.mmu.itb, dtb=cpu.mmu.dtb,
                                       icache=getattr(cpu, 'icache', None),

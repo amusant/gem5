@@ -232,6 +232,10 @@ cpu_types = {
     "hpi" : ( HPI.HPI,AtomicSimpleCPU,
               HPI.HPI_ICache, HPI.HPI_DCache,
               HPI.HPI_WalkCache,
+              HPI.HPI_L2),
+    "O3" : ( DerivO3CPU,AtomicSimpleCPU,
+              HPI.HPI_ICache, HPI.HPI_DCache,
+              HPI.HPI_WalkCache,
               HPI.HPI_L2)
 }
 

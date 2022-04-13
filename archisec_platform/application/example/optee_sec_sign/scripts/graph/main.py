@@ -6,15 +6,20 @@ import fft
 import clean 
 import importlib
 import synchro
+import dataset
 import raw
-def reload_module():
+
+def reload_module(module):
+    importlib.reload(module)
+def reload_modules():
     global steps
-    importlib.reload(clean)
-    importlib.reload(extract)
-    importlib.reload(fft)
-    importlib.reload(window)
-    importlib.reload(synchro)
-    importlib.reload(raw)
+    reload_module(clean)
+    reload_module(extract)
+    reload_module(fft)
+    reload_module(window)
+    reload_module(synchro)
+    reload_module(dataset)
+    reload_module(raw)
     steps = [ 
         extract.extract,
         clean.remove_hole,
@@ -26,7 +31,7 @@ def reload_module():
         synchro.synchro
     ]
 
-reload_module()
+reload_modules()
 
 def main():
     for s in steps:

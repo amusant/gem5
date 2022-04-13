@@ -16,7 +16,11 @@ GDB_FILE="res/gdb31.log"
 
 
 
-
+#mont mul
+#window end
+#window start
+#special
+#addr
 
 def extract():
     global quit_ow_point_x,quit_iw_point_x

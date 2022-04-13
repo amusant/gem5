@@ -58,8 +58,10 @@ class DataPoint:
     def __getattr__(self,name):
             if name=='x':
                 return self.t
+            elif name=='name':
+                return self.addr
             else:
-                raise AttributeError("DataPoint don't have" + name + " attribute")
+                raise AttributeError("DataPoint don't have " + name + " attribute")
     
     
     COMPARISON_MEMBER='t'

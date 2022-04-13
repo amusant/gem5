@@ -26,6 +26,10 @@ from optee_cluster import *
 from optee_args import *
 from optee_system import *
 from contextlib import redirect_stderr
+from optee_cachecheck import *
+import code
+import readline
+readline.parse_and_bind("tab: complete")
 
 in_roi=False
 def reset_root():
@@ -134,6 +138,28 @@ def handle_GBD_MONITOR(message,root,args):
             else:
                 print("debug flag",f,"don't exist")
             continue
+        m=re.search("^interact",c)
+        if m:
+            try:
+                code.interact(local=locals())
+            except SystemExit:
+                pass
+            continue
+        m=re.search("^dumpCache:",c)
+        if m:
+            cache=None
+            m=re.search("^dumpCache:(\d+),(\d+),(.+)",c)
+            if m:
+                cluster_i=int(m.group(1))
+                cpu_i=int(m.group(2))
+                cache_member=m.group(3)
+                cache=root.system._clusters[cluster_i].cpus[cpu_i].__getattr__(cache_member)
+            else:
+                m=re.search("^dumpCache:(\d+),(.+)",c)
+                cluster_i=int(m.group(1))
+                cache_member=m.group(2)
+                cache=root.system._clusters[cluster_i].__getattr__(cache_member)
+            dump_and_filter_cache(cache)
         m=re.search("^checkpoint:(\w+)",c)
         if m:
             name=m.group(1)

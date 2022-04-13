@@ -101,7 +101,7 @@ TARGET_DISK_SIZE=128M
 #User configuration 
 #*********************************************************************
 CPU_COUNT?=4
-CPU_TYPE=hpi
+CPU_TYPE=O3
 
 #*****************************************************
 #GEM5
@@ -110,7 +110,7 @@ CONFIG_FILE=optee_main.py
 GEM5_OPTIONS= -v --outdir=m5out/$(CPU_TYPE)/
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
-GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake
+GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch,GDBAll
 ROI_DEBUG_FLAGS= IsaFake,Faults
 
 CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu $(CPU_TYPE)
@@ -287,6 +287,7 @@ system/semihosting/Image: $(TFA_PRODUCTS)
 #***********************************************
 #BOOTPOINT (quiet boot)
 #***********************************************
+bootpoint :$(BOOTPOINT)
 $(BOOTPOINT): #system/semihosting/devtree.dtb system/semihosting/Image
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --build-bootpoint
 #**********************************************
