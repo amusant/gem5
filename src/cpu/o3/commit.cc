@@ -1101,17 +1101,7 @@ Commit::commitInsts()
                     assert(!thread[tid]->noSquashFromTC &&
                            !thread[tid]->trapPending);
                     
-                    if(head_inst->isLoad() || head_inst->isStore()){
-                        BaseMMU::Mode mode=(head_inst->isLoad()?
-                            BaseMMU::Read : BaseMMU::Write);
-                        //real instruction PC :head_inst->pcState().instAddr()
-                        // but it's already to late when we are here
-                        //so we are using  pc[tid].instAddr(); that will be triggered just below
-                        thread[tid]->mmuWatchList.service(
-                            head_inst->effAddr,head_inst->physEffAddr, 
-                            head_inst->effSize, mode, pc[tid].instAddr(),
-                            thread[tid]->getTC());
-                    }
+                    
                     do {
                         oldpc = pc[tid].instAddr();
                         thread[tid]->pcEventQueue.service(
@@ -1292,6 +1282,16 @@ Commit::commitHead(const DynInstPtr &head_inst, unsigned inst_num)
         generateTrapEvent(tid, inst_fault);
         return false;
     }
+    //Instructions here can not have Faulted 
+    if(head_inst->isLoad() || head_inst->isStore()){
+        BaseMMU::Mode mode=(head_inst->isLoad()?
+                BaseMMU::Read : BaseMMU::Write);
+        //real instruction PC :head_inst->pcState().instAddr()
+        thread[tid]->mmuWatchList.service(
+            head_inst->effAddr,head_inst->physEffAddr, 
+            head_inst->effSize, mode, head_inst->pcState().nextInstAddr(),
+            thread[tid]->getTC());
+                    }
 
     updateComInstStats(head_inst);
 

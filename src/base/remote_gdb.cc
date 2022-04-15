@@ -189,9 +189,8 @@ class HardBreakpoint : public PCEvent
     process(ThreadContext *tc) override
     {
         DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
-
-        if (tc == gdb->tc)
-            gdb->trap(tc->contextId(), SIGTRAP);
+        //if (tc == gdb->tc)
+        gdb->trap(tc->contextId(), SIGTRAP);
     }
 };
 
@@ -201,10 +200,11 @@ class HardWatchpoint : public MMUWatchPoint
     class WatchBreakpoint : public PCEvent
     {
         BaseRemoteGDB *gdb;
+        HardWatchpoint * wtchpt;
         public:
-         WatchBreakpoint(BaseRemoteGDB *_gdb, PCEventScope *s, Addr pc)
+         WatchBreakpoint(BaseRemoteGDB *_gdb, PCEventScope *s, HardWatchpoint * _wtchpt,Addr pc)
             : PCEvent(s, "WatchBreakPoint Event", pc),
-            gdb(_gdb)
+            gdb(_gdb),wtchpt(_wtchpt)
         {
             DPRINTF(GDBMisc, "creating watchpoint breakpoint at %#x\n", evpc);
         }
@@ -215,8 +215,14 @@ class HardWatchpoint : public MMUWatchPoint
         process(ThreadContext *tc) override
         {
             DPRINTF(GDBMisc, "handling watchpoint breakpoint at %#x\n", pc());
+            //if (tc == gdb->tc)
+            wtchpt->bkpt=nullptr;//anticipating the delete after the trap, 
+            //detaching the breakpoint from the watchpoint avoiding any deletion that would comme because of it
             gdb->trap(tc->contextId(), SIGTRAP);
             delete this;
+        }
+        ~WatchBreakpoint(){ 
+            wtchpt->bkpt=nullptr;
         }
         };
     BaseRemoteGDB *gdb;
@@ -242,11 +248,12 @@ class HardWatchpoint : public MMUWatchPoint
     {
         Addr laddr=(virtAddr)?vaddr:paddr;
         if(AddrRange(laddr,laddr+size).intersects(addrRange()) && ((mode&triggering_access)!=0)){
-            DPRINTF(GDBMisc, "handling hardware watchpoint at %#x\n", addr());
+            DPRINTF(GDBMisc, "handling hardware watchpoint at addr=%#x triggered at pc=%#x(%#x)\n", addr(),pc,tc->instAddr());
             if(!bkpt){
-                bkpt = new WatchBreakpoint(this->gdb, (PCEventScope*)tc, pc);
+                bkpt = new WatchBreakpoint(this->gdb, (PCEventScope*)tc,this, pc);
             }else if(bkpt->pc()!=pc){
-                bkpt->remove();
+                delete bkpt;//automatically removes it from its scope
+                bkpt = new WatchBreakpoint(this->gdb, (PCEventScope*)tc,this, pc);
             }
             return true;
         }
@@ -254,7 +261,7 @@ class HardWatchpoint : public MMUWatchPoint
     }
     ~HardWatchpoint(){
         if(bkpt)
-            bkpt->remove();
+            delete bkpt;//automatically removes it from its scope
     }
 };
 namespace {
@@ -590,7 +597,7 @@ BaseRemoteGDB::selectThreadContext(ContextID id)
     auto it = threads.find(id);
     if (it == threads.end())
         return false;
-
+    DPRINTF(GDBMisc, "Changing thread context %i -> %i\n",(tc)?tc->contextId():-1,id);
     tc = it->second;
     // Update the register cache for the new thread context, if there is one.
     if (regCachePtr)
@@ -611,7 +618,7 @@ BaseRemoteGDB::trap(ContextID id, int signum)
 
     if (tc->contextId() != id) {
         if (!selectThreadContext(id))
-            return;
+            return;//thread id is invalid
     }
 
     DPRINTF(GDBMisc, "trap: PC=%s\n", tc->pcState());
@@ -624,7 +631,7 @@ BaseRemoteGDB::trap(ContextID id, int signum)
         send("OK");
     } else {
         // Tell remote host that an exception has occurred.
-        send("S%02x", signum);
+        send("T%02xthread:%x;", signum,id+1);
     }
 
     processCommands(signum);
@@ -667,7 +674,7 @@ BaseRemoteGDB::getbyte()
     uint8_t b;
     if (::read(fd, &b, sizeof(b)) == sizeof(b))
         return b;
-    DPRINTF(GDBMisc,"getbyte error=%i",errno);
+    DPRINTF(GDBMisc,"getbyte error=%i\n",errno);
     throw BadClient("Couldn't read data from debugger.");
 }
 
@@ -799,7 +806,7 @@ BaseRemoteGDB::processCommands(int signum)
             detach();
             break;
         } catch (Unsupported &e) {
-            DPRINTF(GDBMisc,"Unsupported function. Sending an empty response");
+            DPRINTF(GDBMisc,"Unsupported function. Sending an empty response\n");
             send("");
         } catch (CmdError &e) {
             send(e.error);
@@ -1015,6 +1022,7 @@ BaseRemoteGDB::checkBpLen(size_t len)
     return true;
 }
 
+
 bool
 BaseRemoteGDB::cmdUnsupported(GdbCommand::Context &ctx)
 {
@@ -1024,10 +1032,11 @@ BaseRemoteGDB::cmdUnsupported(GdbCommand::Context &ctx)
 }
 
 
+
 bool
 BaseRemoteGDB::cmdSignal(GdbCommand::Context &ctx)
 {
-    send("S%02x", ctx.type);
+    send("T%02xthread:%x;", ctx.type,tc->contextId()+1);
     return true;
 }
 
@@ -1122,9 +1131,10 @@ BaseRemoteGDB::cmdSetThread(GdbCommand::Context &ctx)
         if (!any && tid != tc->contextId()) {
             if (!selectThreadContext(tid))
                 throw CmdError("E04");
-            // Line up on an instruction boundary in the new thread.
             threadSwitching = true;
             trapEvent.id(tid);
+            // Line up on an instruction boundary in the new thread.
+            DPRINTF(GDBMisc, "Scheduling thread change %i\n",tid);
             scheduleInstCommitEvent(&trapEvent, 0);
             return false;
         }
@@ -1289,6 +1299,7 @@ std::map<std::string, BaseRemoteGDB::QuerySetCommand>
         BaseRemoteGDB::queryMap = {
     { "C", { &BaseRemoteGDB::queryC } },
     { "Rcmd", { &BaseRemoteGDB::queryRcmd} },
+    { "Attached", { &BaseRemoteGDB::queryAttached} },
     { "Supported", { &BaseRemoteGDB::querySupported, ";" } },
     { "Xfer", { &BaseRemoteGDB::queryXfer } },
     { "fThreadInfo", { &BaseRemoteGDB::queryFThreadInfo } },
@@ -1353,6 +1364,14 @@ BaseRemoteGDB::queryXfer(QuerySetCommand::Context &ctx)
     std::string encoded;
     encodeXferResponse(content, encoded, offset, length);
     send(encoded);
+}
+void BaseRemoteGDB::queryAttached(QuerySetCommand::Context &ctx){
+    std::string pid="";
+    if (!ctx.args.empty() && !ctx.args[0].empty()){
+         pid=ctx.args[0];
+    }
+    DPRINTF(GDBMisc, "QAttached : pid=%s\n",pid);
+    send("1");//The remote server attached to an existing process.
 }
 void BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
     std::string message=hexS2string(ctx.args[0]);

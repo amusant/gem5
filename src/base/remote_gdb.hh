@@ -145,6 +145,7 @@ class BaseGdbRegCache
 class BaseRemoteGDB
 {
     friend class HardBreakpoint;
+    friend class HardWatchpoint;
   public:
 
     /**
@@ -422,6 +423,7 @@ class BaseRemoteGDB
     void querySupported(QuerySetCommand::Context &ctx);
     void queryXfer(QuerySetCommand::Context &ctx);
     void queryRcmd(QuerySetCommand::Context &ctx);
+    void queryAttached(QuerySetCommand::Context &ctx);
 
     size_t threadInfoIdx = 0;
     void queryFThreadInfo(QuerySetCommand::Context &ctx);
