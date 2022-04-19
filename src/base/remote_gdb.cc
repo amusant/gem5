@@ -672,9 +672,16 @@ uint8_t
 BaseRemoteGDB::getbyte()
 {
     uint8_t b;
-    if (::read(fd, &b, sizeof(b)) == sizeof(b))
-        return b;
-    DPRINTF(GDBMisc,"getbyte error=%i\n",errno);
+    int res;
+    //Allow read to fail if it was interrupted by a signal (EINTR).
+    errno = 0;
+    while ((res=::read(fd, &b, sizeof(b)))>0 || errno==EINTR){
+        if (res==sizeof(b))
+            return b;
+        DPRINTF(GDBMisc,"getbyte fail. retrying error=%i res=%i\n",errno,res);
+        errno = 0;
+    }
+    DPRINTF(GDBMisc,"getbyte error=%i res=%i\n",errno,res);
     throw BadClient("Couldn't read data from debugger.");
 }
 
@@ -1302,6 +1309,7 @@ std::map<std::string, BaseRemoteGDB::QuerySetCommand>
     { "Attached", { &BaseRemoteGDB::queryAttached} },
     { "Supported", { &BaseRemoteGDB::querySupported, ";" } },
     { "Xfer", { &BaseRemoteGDB::queryXfer } },
+    { "Symbol", { &BaseRemoteGDB::querySymbol  ,":" } },
     { "fThreadInfo", { &BaseRemoteGDB::queryFThreadInfo } },
     { "sThreadInfo", { &BaseRemoteGDB::querySThreadInfo } },
 };
@@ -1365,6 +1373,12 @@ BaseRemoteGDB::queryXfer(QuerySetCommand::Context &ctx)
     encodeXferResponse(content, encoded, offset, length);
     send(encoded);
 }
+void
+BaseRemoteGDB::querySymbol(QuerySetCommand::Context &ctx)
+{
+    send("OK");//The target does not need to look up any (more) symbols. 
+}
+
 void BaseRemoteGDB::queryAttached(QuerySetCommand::Context &ctx){
     std::string pid="";
     if (!ctx.args.empty() && !ctx.args[0].empty()){

@@ -422,6 +422,7 @@ class BaseRemoteGDB
     void queryC(QuerySetCommand::Context &ctx);
     void querySupported(QuerySetCommand::Context &ctx);
     void queryXfer(QuerySetCommand::Context &ctx);
+    void querySymbol(QuerySetCommand::Context &ctx);
     void queryRcmd(QuerySetCommand::Context &ctx);
     void queryAttached(QuerySetCommand::Context &ctx);
 

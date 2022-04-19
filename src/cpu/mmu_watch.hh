@@ -45,8 +45,9 @@ class System;
 class MMUWatchScope;
 
 
-//MMU event are event that are triggered by MMU translation (they are not trigger by memory access
-/// because mmu access memory for multiple reasons that are not supposed to triggered watchpoint (ex: automatic table walking))
+//MMU watch point that are monitoring mmu translation and are triggered by access to a specific range
+/// because mmu access memory for multiple reasons that are not supposed to triggered watchpoint 
+//(ex: automatic table walking))
 class MMUWatchPoint
 {
   protected:
@@ -99,7 +100,8 @@ class MMUWatchList : public MMUWatchScope
 
 
   protected:
-    Map addrMap;//TODO: structure exploration of the map using a range or an other method.
+    Map addrMap;//TODO: structure exploration of the map 
+    //using a range or an other method.
 
     bool doService(Addr vaddr,Addr paddr,size_t size,BaseMMU::Mode mode, 
       Addr pc,ThreadContext *tc);

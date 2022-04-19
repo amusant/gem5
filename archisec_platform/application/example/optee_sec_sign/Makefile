@@ -114,7 +114,7 @@ GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch,GDBAll
 ROI_DEBUG_FLAGS= IsaFake,Faults
 
 CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu $(CPU_TYPE)
-CONFIG_MEM_OPTIONS= --mem-type DDR3_1600_8x8  --mem-size 2GB 
+CONFIG_MEM_OPTIONS= --mem-type DDR3_1600_8x8  --mem-size 4GB 
 
 CONFIG_OPTIONS= --machine-type=VExpress_GEM5_Foundation \
 				--workload ArmTrustedFirmware\
@@ -304,6 +304,7 @@ clean:
 	$(RM) -fr bin
 	$(RM) -fr obj
 	$(RM) -fr m5out
+	$(RM) -fr system
 	$(RM) -f $(TARGET_DISK)
 	$(RM) -fr mnt
 

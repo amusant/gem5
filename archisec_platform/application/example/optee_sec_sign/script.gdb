@@ -161,3 +161,28 @@ print_next_i
 end
 thread $victim
 end
+
+define cache_dump
+    monitor dumpCache:0,l2
+end
+
+define test_leak_start_wnd
+tb bignum.c:2253
+
+end
+
+define test_leak_start_wnd
+tb bignum.c:2253
+
+end
+
+define test_leaks 
+set_log
+shell date
+#break montmul
+b bignum.c:2033
+commands
+echo "montmul"
+end
+bignum_progession
+end

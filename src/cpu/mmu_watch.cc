@@ -56,7 +56,7 @@ MMUWatchList::close(MMUWatchPoint* event)
     int removed = 0;
     for (iterator i =addrMap.begin(); i != addrMap.end(); i++) {
         if (*i == event) {
-            DPRINTF(MMUWatch, "MMU based event removed at %#x: %s\n",
+            DPRINTF(MMUWatch, "MMU watchpoint closed at %#x: %s\n",
                     event->addr(), event->descr());
             i = addrMap.erase(i);
             ++removed;
@@ -72,7 +72,7 @@ MMUWatchList::open(MMUWatchPoint *event)
 {
     addrMap.push_back(event);
 
-    DPRINTF(MMUWatch, "MMU watched list open for addr %#x: %s\n",
+    DPRINTF(MMUWatch, "MMU watchpoint opened for addr %#x: %s\n",
             event->addr(), event->descr());
 
     return true;
@@ -87,7 +87,7 @@ MMUWatchList::doService(Addr vaddr,Addr paddr,size_t size,BaseMMU::Mode mode,Add
     for (iterator i =addrMap.begin(); i != addrMap.end(); i++) {
         
             if((*i)->process(vaddr,paddr,size,mode,pc,tc)){
-                DPRINTF(MMUWatch, "mmu based event serviced at %#x: %s\n",
+                DPRINTF(MMUWatch, "MMU watchpoint serviced at %#x: %s\n",
                     (*i)->addrRange().start(), (*i)->descr());
                 ++serviced;
             }
@@ -104,7 +104,7 @@ MMUWatchList::dump() const
     const_iterator e = addrMap.end();
 
     for (; i != e; ++i)
-        cprintf("%d: event at %#x:%#x %s\n", curTick(), (*i)->addrRange().start(),
+        cprintf("%d: point at %#x:%#x %s\n", curTick(), (*i)->addrRange().start(),
                 (*i)->addrRange().end(),(*i)->descr());
 }
 
