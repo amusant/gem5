@@ -150,6 +150,7 @@
 #include "cpu/static_inst.hh"
 #include "cpu/thread_context.hh"
 #include "debug/GDBAll.hh"
+#include "debug/GDBPhysical.hh"
 #include "mem/port.hh"
 #include "mem/port_proxy.hh"
 #include "mem/se_translating_port_proxy.hh"
@@ -635,6 +636,17 @@ BaseRemoteGDB::trap(ContextID id, int signum)
     }
 
     processCommands(signum);
+}
+
+bool
+BaseRemoteGDB::sendMessage(std::string message)
+{
+    if (!attached)
+        return false;
+
+    DPRINTF(GDBMisc, "passing message ", message);
+    send("O"+string2hexS(message));// stop reply packet that can be sent at any time
+    return true;
 }
 
 void
@@ -1599,23 +1611,6 @@ BaseRemoteGDB::cmdSetHwBkpt(GdbCommand::Context &ctx)
     return true;
 }
 
-void
-BaseRemoteGDB::insertSoftWatch(Addr addr, size_t len,BaseMMU::Mode access)
-{
-    if (!checkBpLen(len))
-        throw BadClient("Invalid breakpoint length\n");
-
-    return insertHardWatch(addr, len,access);
-}
-
-void
-BaseRemoteGDB::removeSoftWatch(Addr addr, size_t len,BaseMMU::Mode access)
-{
-    if (!checkBpLen(len))
-        throw BadClient("Invalid watchpoint length.\n");
-
-    return removeHardWatch(addr, len,access);
-}
 
 void
 BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
@@ -1629,7 +1624,10 @@ BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
     HardWatchpoint *&bkpt = hardWatchMap[addr]; // create a watchpoint map
     if (bkpt == 0)
         bkpt = new HardWatchpoint(this, sys, AddrRange(addr,addr+len),access);
-
+    if(gem5::debug::GDBPhysical){
+        DPRINTF(GDBPhysical,"WatchPoint created as a physical watchpoint\n");
+        bkpt->virtAddr=false;
+    }
     bkpt->refcount++;
 }
 

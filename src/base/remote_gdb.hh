@@ -175,7 +175,7 @@ class BaseRemoteGDB
     bool selectThreadContext(ContextID id);
 
     void trap(ContextID id, int signum);
-
+    bool sendMessage(std::string message);
     /** @} */ // end of api_remote_gdb
 
     template <class GDBStub, class ...Args>
@@ -321,8 +321,6 @@ class BaseRemoteGDB
     void insertHardBreak(Addr addr, size_t len);
     void removeHardBreak(Addr addr, size_t len);
     //WatchPoint
-    void insertSoftWatch(Addr addr, size_t len,BaseMMU::Mode access);
-    void removeSoftWatch(Addr addr, size_t len,BaseMMU::Mode access);
     void insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access);
     void removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access);
 
