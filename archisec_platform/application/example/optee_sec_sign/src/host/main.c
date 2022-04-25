@@ -86,21 +86,16 @@ TEEC_Result open_keys(TEEC_Session* sess){
 	TEEC_Result res;
 	uint32_t eo;
 	memset(&op, 0, sizeof(op));
-	printf("Loading Keys from public.pem and private.pem\n");
+	printf("Loading Keys from private.pem\n");
 	FILE* priv_file=fopen("private.pem","r");
-	FILE* pub_file=fopen("public.pem","r");
 	RSA* rsa_priv = PEM_read_RSAPrivateKey(priv_file, NULL, NULL, NULL);
 	printf("file_read:%li>%li\n",(size_t)priv_file,(size_t)rsa_priv);
-	RSA* rsa_pub = PEM_read_RSA_PUBKEY(pub_file, NULL, NULL, NULL);
-	printf("file_read:%li>%li\n",(size_t)pub_file,(size_t)rsa_pub);
 
 	//printf("RSA_check_key:%li\n"RSA_check_key(rsa));
 	fclose(priv_file);
-	fclose(pub_file);
 	const BIGNUM* mod_bn=NULL,*priv_bn=NULL,*pub_bn=NULL;
 	//e is public,d is private
-	RSA_get0_key(rsa_priv, &mod_bn,NULL,&priv_bn);
-	RSA_get0_key(rsa_pub,NULL,&pub_bn,NULL);
+	RSA_get0_key(rsa_priv, &mod_bn,&pub_bn,&priv_bn);
 	size_t modulus_size=BN_num_bytes(mod_bn);
 	size_t public_size=BN_num_bytes(pub_bn);
 	size_t private_size=BN_num_bytes(priv_bn);

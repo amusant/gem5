@@ -74,12 +74,18 @@ int main(int argc, char* argv[]) {
    PpTask_prime_victim(ta,vic1,PP_TRUE);
    PpTask_prime_victim(ta,vic2,PP_TRUE);
    PpTask_prime_victim(ta,vic3,PP_TRUE);
-   //PpTask_prime_addr(ta,vic4,PP_TRUE);
+   //PpTask_prime_addr(ta,vic4,PP _TRUE);
    //PpTask_prime_addr(ta,vic5,PP_TRUE);
    //PpTask_prime_addr(ta,vic6,PP_TRUE);
    //m5_roi();
-    
-    while(!ready);
+    register size_t i=0;
+    while(!ready){
+        auto& a=array[i];
+        auto& ap=a();
+        ap.victim_addr=0xdeadbeef;
+        i+=10;
+        if(i>=array.size())i=0;
+    };
 
     main_attack();
    return 0;

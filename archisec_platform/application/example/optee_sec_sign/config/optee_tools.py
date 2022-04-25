@@ -145,6 +145,13 @@ def handle_GBD_MONITOR(message,root,args):
             except SystemExit:
                 pass
             continue
+        m=re.search("^i$",c)
+        if m:
+            try:
+                code.interact(local=locals())
+            except SystemExit:
+                pass
+            continue
         m=re.search("^dumpCache:",c)
         if m:
             cache=None
@@ -159,7 +166,8 @@ def handle_GBD_MONITOR(message,root,args):
                 cluster_i=int(m.group(1))
                 cache_member=m.group(2)
                 cache=root.system._clusters[cluster_i].__getattr__(cache_member)
-            dump_and_filter_cache(cache)
+            dump_and_filter_cache(cache,root)
+            continue
         m=re.search("^checkpoint:(\w+)",c)
         if m:
             name=m.group(1)

@@ -1,8 +1,11 @@
 # OP-TEE and arm Trusted firmware A
 This is a makefile with some configuration file that will automatically download optee-3.12 and build it with buildroot, trusted-firmware and linux.
 
-
-
+# Output
+The ``makefile`` script produce different output that are located in :
+* ``binaries`` for all binaries and bootrom.
+* ``disks`` for all disk images
+* ``semihosting`` for Linux and other things that use u-boot semihosting implementation to be dynamically updated.
 # Dependencies
 This script uses ``aarch64-linux-gnu-gcc`` and ``arm-linux-gnueabihf-gcc`` to build op-tee, linux and tfa.
 It probably require also  ``python-crypto`` and ``python3-crypto``.

@@ -31,4 +31,18 @@
  */
 #define TA_ACIPHER_CMD_LOAD_KEY		2
 
+
+/*
+  
+  * in	params[0].memref  pub
+  * in	params[1].memref  modulus
+ */
+#define TA_ACIPHER_CMD_LOAD_PUB_KEY		3
+
+/*
+  * in	params[0].memref  priv
+  * in	params[1].memref  modulus
+ */
+#define TA_ACIPHER_CMD_LOAD_PRIV_KEY		4
+
 #endif /* __ACIPHER_TA_H */

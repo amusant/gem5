@@ -166,14 +166,29 @@ define cache_dump
     monitor dumpCache:0,l2
 end
 
-define test_leak_start_wnd
-tb bignum.c:2253
 
+define test_leak_start_wnd
+b bignum.c:2253
+commands
+    monitor dumpCache:0,l2
+    c
+end
 end
 
-define test_leak_start_wnd
-tb bignum.c:2253
+define test_leak_end_wnd
+b bignum.c:2271
+commands
+    monitor dumpCache:0,l2
+    c
+end
+end
 
+define test_leak_montmul
+b bignum.c:2033
+commands
+    monitor dumpCache:0,l2
+    c
+end
 end
 
 define test_leaks 

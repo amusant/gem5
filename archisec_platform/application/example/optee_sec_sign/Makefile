@@ -101,7 +101,7 @@ TARGET_DISK_SIZE=128M
 #User configuration 
 #*********************************************************************
 CPU_COUNT?=4
-CPU_TYPE=O3
+CPU_TYPE=hpi
 
 #*****************************************************
 #GEM5
@@ -130,7 +130,7 @@ else
 endif
 ROI_LOG?=
 CONFIG_ROI=--roi-stdout=$(ROI_LOG)  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
-CONFIG_ROI_CHECKPOINT= --start-in-roi -$(CONFIG_ROI)
+CONFIG_ROI_CHECKPOINT= --start-in-roi $(CONFIG_ROI)
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
 CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT) $(CONFIG_ROI)
 CONFIG_FILE_PATH=$(CONFIG_FILE)
@@ -300,6 +300,12 @@ test_sign:$(TARGET_DISKS_DIR)/private.pem
 #**********************************************
 clean_m5out:
 	$(RM) -fr m5out/$(CPU_TYPE)
+clean_bin:
+	$(RM) -fr bin
+	$(RM) -fr obj
+clean_img:
+	$(RM) -fr system
+	$(RM) -fr mnt
 clean:
 	$(RM) -fr bin
 	$(RM) -fr obj
