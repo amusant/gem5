@@ -189,7 +189,8 @@ class HardBreakpoint : public PCEvent
     void
     process(ThreadContext *tc) override
     {
-        DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
+        if(gdb->attached)
+            DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
         //if (tc == gdb->tc)
         gdb->trap(tc->contextId(), SIGTRAP);
     }
@@ -456,8 +457,8 @@ std::map<Addr, HardWatchpoint *> hardWatchMap;
 BaseRemoteGDB::BaseRemoteGDB(System *_system, int _port) :
         incomingConnectionEvent(nullptr), incomingDataEvent(nullptr),
         _port(_port), fd(-1), sys(_system),
-        connectEvent(this), disconnectEvent(this), trapEvent(this),
-        singleStepEvent(*this)
+        connectEvent(this), disconnectEvent(this), trapEvent(this)
+        //,singleStepEvent(*this)
 {}
 
 BaseRemoteGDB::~BaseRemoteGDB()
@@ -616,13 +617,18 @@ BaseRemoteGDB::trap(ContextID id, int signum)
 {
     if (!attached)
         return;
+    
+    if (threadSwitching && tc->contextId() != id ) {
+        DPRINTF(GDBMisc,"illegal thread context id = %i, we are waiting for a Thread switch = %i", id,tc->contextId());
+        return;
+    }
 
     if (tc->contextId() != id) {
         if (!selectThreadContext(id))
             return;//thread id is invalid
     }
-
     DPRINTF(GDBMisc, "trap: PC=%s\n", tc->pcState());
+    
 
     clearSingleStep();
 
@@ -632,7 +638,7 @@ BaseRemoteGDB::trap(ContextID id, int signum)
         send("OK");
     } else {
         // Tell remote host that an exception has occurred.
-        send("T%02xthread:%x;", signum,id+1);
+        send("T%02xcore:%x;thread:%x;", signum,id+1,id+1);
     }
 
     processCommands(signum);
@@ -658,7 +664,7 @@ BaseRemoteGDB::incomingConnection(int revent)
     }
 
     if (revent & POLLIN) {
-        scheduleInstCommitEvent(&connectEvent, 0);
+        scheduleInstCommitEvent(&connectEvent, 0,tc);
     }
 }
 
@@ -673,10 +679,10 @@ BaseRemoteGDB::incomingData(int revent)
     if (revent & POLLIN) {
         trapEvent.type(SIGILL);
         trapEvent.id(tc->contextId());
-        scheduleInstCommitEvent(&trapEvent, 0);
+        scheduleInstCommitEvent(&trapEvent, 0,tc);
     } else if (revent & POLLNVAL) {
-        descheduleInstCommitEvent(&trapEvent);
-        scheduleInstCommitEvent(&disconnectEvent, 0);
+        descheduleInstCommitEvent(&trapEvent,tc);
+        scheduleInstCommitEvent(&disconnectEvent, 0,tc);
     }
 }
 
@@ -882,22 +888,47 @@ BaseRemoteGDB::write(Addr vaddr, size_t size, const char *data)
 void
 BaseRemoteGDB::singleStep()
 {
+    initNewSingnleStepEvent(tc);
+    auto& singleStepEvent=*singleStepEvents[tc->contextId()];
     if (!singleStepEvent.scheduled())
-        scheduleInstCommitEvent(&singleStepEvent, 1);
+        scheduleInstCommitEvent(&singleStepEvent, 1,tc);
     trap(tc->contextId(), SIGTRAP);
 }
+void
+BaseRemoteGDB::singleStep(ThreadContext* _tc)
+{
+    if(singleStepEvents[tc->contextId()]){
+        auto& singleStepEvent=*singleStepEvents[tc->contextId()];
+        if (!singleStepEvent.scheduled())
+            scheduleInstCommitEvent(&singleStepEvent, 1,_tc);
+        trap(_tc->contextId(), SIGTRAP);
+    }
+}
+void 
+BaseRemoteGDB::initNewSingnleStepEvent(ThreadContext* tc){
+    if(singleStepEvents[tc->contextId()]==nullptr)
+      singleStepEvents[tc->contextId()]=new EventFunctionWrapper([this,tc](){this->singleStep(tc);},"SingleStepEvent",false);
+}
+
 
 void
 BaseRemoteGDB::clearSingleStep()
 {
-    descheduleInstCommitEvent(&singleStepEvent);
+    for(auto ev=singleStepEvents.begin(); ev!=singleStepEvents.end();ev++){
+        if(ev->second){
+            auto& singleStepEvent=*(ev->second);
+            descheduleInstCommitEvent(&singleStepEvent,threads[ev->first]);
+        }
+    }
 }
 
 void
 BaseRemoteGDB::setSingleStep()
 {
+    initNewSingnleStepEvent(tc);
+    auto& singleStepEvent=*singleStepEvents[tc->contextId()];
     if (!singleStepEvent.scheduled())
-        scheduleInstCommitEvent(&singleStepEvent, 1);
+        scheduleInstCommitEvent(&singleStepEvent, 1,tc);
 }
 
 void
@@ -953,9 +984,9 @@ BaseRemoteGDB::removeHardBreak(Addr addr, size_t len)
 }
 
 void
-BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta)
+BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta,ThreadContext* _tc)
 {
-    if (delta == 0 && tc->status() != ThreadContext::Active) {
+    if (delta == 0 && _tc->status() != ThreadContext::Active) {
         // If delta is zero, we're just trying to wait for an instruction
         // boundary. If the CPU is not active, assume we're already at a
         // boundary without waiting for the CPU to eventually wake up.
@@ -963,15 +994,15 @@ BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta)
     } else {
         // Here "ticks" aren't simulator ticks which measure time, they're
         // instructions committed by the CPU.
-        tc->scheduleInstCountEvent(ev, tc->getCurrentInstCount() + delta);
+        _tc->scheduleInstCountEvent(ev, _tc->getCurrentInstCount() + delta);
     }
 }
 
 void
-BaseRemoteGDB::descheduleInstCommitEvent(Event *ev)
+BaseRemoteGDB::descheduleInstCommitEvent(Event *ev,ThreadContext* _tc)
 {
     if (ev->scheduled())
-        tc->descheduleInstCountEvent(ev);
+        _tc->descheduleInstCountEvent(ev);
 }
 
 std::map<char, BaseRemoteGDB::GdbCommand> BaseRemoteGDB::commandMap = {
@@ -1055,7 +1086,7 @@ BaseRemoteGDB::cmdUnsupported(GdbCommand::Context &ctx)
 bool
 BaseRemoteGDB::cmdSignal(GdbCommand::Context &ctx)
 {
-    send("T%02xthread:%x;", ctx.type,tc->contextId()+1);
+    send("T%02xcore:%x;", ctx.type,tc->contextId()+1);
     return true;
 }
 
@@ -1136,8 +1167,10 @@ BaseRemoteGDB::cmdSetThread(GdbCommand::Context &ctx)
     if (subcommand == 'c') {
         // We can only single step or continue all threads at once, since we
         // stop time itself and not individual threads.
-        if (!all)
+        if (!all && (tid != tc->contextId() || any)){//trying to lie to gdb
+            DPRINTF(GDBMisc,"illegal Hc command: tid=%i tc=%i all=%i,any=%i",tid,tc->contextId(),all,any);
             throw CmdError("E02");
+        }
     } else if (subcommand == 'g') {
         // We don't currently support reading registers, memory, etc, from all
         // threads at once. GDB may never ask for this, but if it does we
@@ -1154,7 +1187,7 @@ BaseRemoteGDB::cmdSetThread(GdbCommand::Context &ctx)
             trapEvent.id(tid);
             // Line up on an instruction boundary in the new thread.
             DPRINTF(GDBMisc, "Scheduling thread change %i\n",tid);
-            scheduleInstCommitEvent(&trapEvent, 0);
+            scheduleInstCommitEvent(&trapEvent, 0,tc);
             return false;
         }
     } else {
@@ -1524,6 +1557,9 @@ BaseRemoteGDB::cmdAsyncStep(GdbCommand::Context &ctx)
 bool
 BaseRemoteGDB::cmdStep(GdbCommand::Context &ctx)
 {
+    //QF:in certains cases we have to consider 
+    //we are doing a step-over breakpoint 
+    //which doesn't allow other thread ot interupt?
     if (ctx.len) {
         const char *p = ctx.data;
         Addr new_pc = hex2i(&p);

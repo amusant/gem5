@@ -304,16 +304,19 @@ class BaseRemoteGDB
     template <class T> void write(Addr addr, T data);
 
     // Single step.
+    void singleStep(ThreadContext* tc);
     void singleStep();
-    EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::singleStep> singleStepEvent;
-
+    using singleStepEvent_t=EventFunctionWrapper;
+    //EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::singleStep> singleStepEvent;
+    std::map<ContextID,singleStepEvent_t*> singleStepEvents;
+    void initNewSingnleStepEvent(ThreadContext* tc);
     void clearSingleStep();
     void setSingleStep();
 
     /// Schedule an event which will be triggered "delta" instructions later.
-    void scheduleInstCommitEvent(Event *ev, int delta);
+    void scheduleInstCommitEvent(Event *ev, int delta,ThreadContext* _tc);
     /// Deschedule an instruction count based event.
-    void descheduleInstCommitEvent(Event *ev);
+    void descheduleInstCommitEvent(Event *ev,ThreadContext* _tc);
 
     // Breakpoints.
     void insertSoftBreak(Addr addr, size_t len);
