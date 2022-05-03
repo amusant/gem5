@@ -20,7 +20,7 @@ cd /mnt/
 echo "lauching attack on /dev/ttyAMA2"
 /mnt/attack > /dev/ttyAMA2 &
 pidof attack | xargs taskset -p 0x2  #attack on thread 2
-
+sleep 0.1
 /mnt/main 1024 "test message" &
 pidof main | xargs taskset -p 0x4 # victim on thread 3
 #m5 exit

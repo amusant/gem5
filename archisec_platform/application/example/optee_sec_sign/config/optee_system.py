@@ -183,9 +183,10 @@ class OpteeSystem(ArmSystem):
                 # the disk image.
                 self.realview.vio[0].vio = VirtIOBlock(
                     image=create_cow_image(args.disk_image))
-            if args.secondary_disk:
-                self.realview.vio[1].vio = VirtIOBlock(
-                    image=RawDiskImage(image_file=args.secondary_disk))
+            if not args.dtb_gen:
+                if args.secondary_disk:
+                    self.realview.vio[1].vio = VirtIOBlock(
+                        image=RawDiskImage(image_file=args.secondary_disk))
             # Wire up the system's memory system
             self.connect()
                     # Add CPU clusters to the system

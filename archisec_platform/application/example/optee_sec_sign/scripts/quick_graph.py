@@ -127,7 +127,7 @@ for ax in axes:
     for k in result.keys():
         ax.scatter(result[k][0],result[k][id],[1],label=k)
         ax.margins(0)
-        ax.plot(key_waveform_t,key_waveform_y,label="key")
+        #ax.plot(key_waveform_t,key_waveform_y,label="key")
         ax.set_title(axis_title[id])
     ax.set_xticks(np.linspace(min(all_t), max(all_t)+1, 200))
     ax.legend()

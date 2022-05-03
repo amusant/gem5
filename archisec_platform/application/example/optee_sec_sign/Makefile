@@ -110,8 +110,8 @@ CONFIG_FILE=optee_main.py
 GEM5_OPTIONS= -v --outdir=m5out/$(CPU_TYPE)/
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
-GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch,GDBAll
-ROI_DEBUG_FLAGS= IsaFake,Faults
+GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch
+ROI_DEBUG_FLAGS= IsaFake,Faults,GDBAll
 
 CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu $(CPU_TYPE)
 CONFIG_MEM_OPTIONS= --mem-type DDR3_1600_8x8  --mem-size 4GB 
@@ -237,9 +237,9 @@ gdb_gem5_boot_q:
 #gem5 gdb debug
 #***************************************************************************
 gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
-	$(GEM5_CL) $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB)  $(CONFIG_RESTORE_CHECKPOINT)
+	$(GEM5_CL) $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB)  --build-bootpoint
 gdb_gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
-	gdb  -ex 'dir $(GEM5_PATH)' --args $(GEM5_DBG_CL)  $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB)
+	gdb  -ex 'dir $(GEM5_PATH)' --args $(GEM5_DBG_CL)  $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB) --build-bootpoint
 tee_gdb: 
 	$(GDB) $(GDB_FLAGS) $(TFA_DIR)/optee_os/out/arm/core/tee.elf -ex 'target remote localhost:7000'
 

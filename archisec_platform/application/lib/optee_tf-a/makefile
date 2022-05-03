@@ -110,7 +110,7 @@ binaries/u-boot.bin: u-boot u-boot.config
 #trusted-firmware
 #****************************************************************
 trusted-firmware-a:
-	git clone https://git.trustedfirmware.org/TF-A/trusted-firmware-a.git -b v2.3
+	git clone https://git.trustedfirmware.org/TF-A/trusted-firmware-a.git -b v2.6
 
 TFA_OPTEE_FLAG:=BL32=../binaries/tee-header_v2.bin\
 	 BL32_EXTRA1=../binaries/tee-pager_v2.bin \
@@ -126,7 +126,9 @@ binaries/bl1.bin binaries/fip.bin: trusted-firmware-a binaries/u-boot.bin binari
 	 LOG_LEVEL=40\
      PLAT=fvp \
 	 DEBUG=1 \
-	 EL3_EXCEPTION_HANDLING=0\
+	 EL3_EXCEPTION_HANDLING=0 \
+	 ENABLE_SVE_FOR_NS=1 \
+	 ENABLE_SVE_FOR_SWD=1 \
      BL33=../binaries/u-boot.bin \
 	 $(TFA_OPTEE_FLAG) \
      -C trusted-firmware-a all fip
@@ -250,7 +252,7 @@ optee_benchmark:
 optee_test:
 	git clone https://github.com/OP-TEE/optee_test -b 3.12.0
 optee_os/out/arm/export-ta_arm64 optee_os/out/arm/export-ta_arm32  binaries/tee.bin: optee_os
-	$(MAKE) -C optee_os clean
+	$(MAKE) -C optee_os clean O=out/arm
 	$(MAKE) -C optee_os \
     CFG_ARM64_core=y \
     CFG_TEE_BENCHMARK=y \
@@ -260,8 +262,8 @@ optee_os/out/arm/export-ta_arm64 optee_os/out/arm/export-ta_arm32  binaries/tee.
     CROSS_COMPILE_core=$(CROSS_COMPILE_64) \
     CROSS_COMPILE_ta_arm32=$(CROSS_COMPILE_32) \
     CROSS_COMPILE_ta_arm64=$(CROSS_COMPILE_64) \
-	CFG_WITH_VFP=n \
-	CFG_TA_FLOAT_SUPPORT=n \
+	CFG_WITH_VFP=y \
+	CFG_TA_FLOAT_SUPPORT=y \
     DEBUG=1 \
     CFG_WITH_ARM_TRUSTED_FW=y \
     O=out/arm PLATFORM=vexpress-fvp
@@ -302,6 +304,11 @@ clean_sources:
 	$(RM) -rf optee_os
 	$(RM) -rf optee_test
 	$(RM) -rf optee_benchmark
+clean_bootrom: 
+	$(RM) -rf binaries
+	$(RM) -rf disks
+	$(RM) -rf semihosting
+	$(RM) -rf export
 clean_build: 
 	$(RM) -rf binaries
 	$(RM) -rf disks

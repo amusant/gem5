@@ -15,7 +15,8 @@ H_LIB_LIST=$(HOST_LIBS) $(H_ARCHI_LIBS)
 H_INCLUDE_DIR+=inc include/ host $(addsuffix /include,$(H_LIB_DIR)) $(addsuffix /inc,$(H_LIB_DIR)) 
 H_SRC_DIR=src/host/
 H_SRC_LIST_C=$(wildcard $(H_SRC_DIR)/*.c) $(wildcard $(H_SRC_DIR)/*/*.c) $(wildcard $(H_SRC_DIR)*/*/*.c) $(wildcard $(H_SRC_DIR)/*/*/*/*.c)
-H_OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(H_SRC_LIST_C)))
+H_SRC_LIST_CXX=$(wildcard $(H_SRC_DIR)/*.cpp) $(wildcard $(H_SRC_DIR)/*/*.cpp) $(wildcard $(H_SRC_DIR)*/*/*.cpp) $(wildcard $(H_SRC_DIR)/*/*/*/*.cpp)
+H_OBJ_LIST=$(patsubst %.c,%.o,$(patsubst src/%,obj/%,$(H_SRC_LIST_C))) $(patsubst %.cpp,%.o,$(patsubst src/%,obj/%,$(H_SRC_LIST_CXX)))
 H_OBJ_LD_LIST=$(H_OBJ_LIST)
 H_DEP=$(wildcard $(addsuffix /*,$(H_INCLUDE_DIR)))
 H_COMMON_DEP =host.mk
@@ -55,3 +56,7 @@ lib/%.a: phony_rule
 obj/%.o: src/%.c $(H_COMMON_DEP) $(H_DEP)
 	$(MKDIR) -p $(dir $@)
 	$(CC) $(CFLAGS) $(DEFINE) -o $@ -c $< 
+
+obj/%.o: src/%.cpp $(H_COMMON_DEP) $(H_DEP)
+	$(MKDIR) -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(DEFINE) -o $@ -c $< 
