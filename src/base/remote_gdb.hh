@@ -70,6 +70,8 @@
 namespace gem5
 {
 
+
+
 class System;
 class ThreadContext;
 
@@ -147,6 +149,11 @@ class BaseRemoteGDB
     friend class HardBreakpoint;
     friend class HardWatchpoint;
   public:
+  //
+  virtual int getAttachSIG() {return SIGSTOP;};
+  virtual int getBreakSIG(){return SIGILL;}
+  virtual int getStepSIG(){return SIGTRAP;}
+  virtual int getWatchSIG() {return SIGTRAP;}
 
     /**
      * @ingroup api_remote_gdb
@@ -174,7 +181,7 @@ class BaseRemoteGDB
     void replaceThreadContext(ThreadContext *_tc);
     bool selectThreadContext(ContextID id);
 
-    void trap(ContextID id, int signum);
+    void trap(ContextID id, int signum,const char* stopReason="");
     bool sendMessage(std::string message);
     /** @} */ // end of api_remote_gdb
 
@@ -266,6 +273,7 @@ class BaseRemoteGDB
      */
     bool attached = false;
     bool threadSwitching = false;
+    bool singleStepping = false;
 
     System *sys;
 
@@ -291,8 +299,11 @@ class BaseRemoteGDB
         void type(int t) { _type = t; }
         void id(ContextID id) { _id = id; }
         void process() { gdb->trap(_id, _type); }
-    } trapEvent;
-
+    };
+    //one trap event per thread
+    std::map<ContextID,TrapEvent*> trapEvents;
+    TrapEvent& getTrapEvent(ContextID id);
+    void scheduleTrapEvent(ContextID id,int type,int delta);
     /*
      * The interface to the simulated system.
      */
@@ -306,10 +317,10 @@ class BaseRemoteGDB
     // Single step.
     void singleStep(ThreadContext* tc);
     void singleStep();
-    using singleStepEvent_t=EventFunctionWrapper;
+    using SingleStepEvent=EventFunctionWrapper;
     //EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::singleStep> singleStepEvent;
-    std::map<ContextID,singleStepEvent_t*> singleStepEvents;
-    void initNewSingnleStepEvent(ThreadContext* tc);
+    std::map<ContextID,SingleStepEvent*> singleStepEvents;
+    SingleStepEvent& getSingleStepEvent(ThreadContext* tc);
     void clearSingleStep();
     void setSingleStep();
 
@@ -324,7 +335,7 @@ class BaseRemoteGDB
     void insertHardBreak(Addr addr, size_t len);
     void removeHardBreak(Addr addr, size_t len);
     //WatchPoint
-    void insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access);
+    void insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access,const char* SRfmt);
     void removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access);
 
     /*

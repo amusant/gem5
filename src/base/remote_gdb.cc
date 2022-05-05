@@ -192,7 +192,7 @@ class HardBreakpoint : public PCEvent
         if(gdb->attached)
             DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
         //if (tc == gdb->tc)
-        gdb->trap(tc->contextId(), SIGTRAP);
+        gdb->trap(tc->contextId(), gdb->getBreakSIG(),"hwbreak:");
     }
 };
 
@@ -204,10 +204,12 @@ class HardWatchpoint : public MMUWatchPoint
         BaseRemoteGDB *gdb;
         HardWatchpoint * wtchpt;
         public:
+        char stopReason[32];
          WatchBreakpoint(BaseRemoteGDB *_gdb, PCEventScope *s, HardWatchpoint * _wtchpt,Addr pc)
             : PCEvent(s, "WatchBreakPoint Event", pc),
             gdb(_gdb),wtchpt(_wtchpt)
         {
+            stopReason[0]=0;
             DPRINTF(GDBMisc, "creating watchpoint breakpoint at %#x\n", evpc);
         }
 
@@ -216,11 +218,12 @@ class HardWatchpoint : public MMUWatchPoint
         void
         process(ThreadContext *tc) override
         {
-            DPRINTF(GDBMisc, "handling watchpoint breakpoint at %#x\n", pc());
+            DPRINTF(GDBMisc, "handling watchpoint breakpoint at %#x r:%s\n", pc(),stopReason);
             //if (tc == gdb->tc)
             wtchpt->bkpt=nullptr;//anticipating the delete after the trap, 
             //detaching the breakpoint from the watchpoint avoiding any deletion that would comme because of it
-            gdb->trap(tc->contextId(), SIGTRAP);
+            
+            gdb->trap(tc->contextId(), gdb->getWatchSIG(),stopReason);
             delete this;
         }
         ~WatchBreakpoint(){ 
@@ -234,6 +237,7 @@ class HardWatchpoint : public MMUWatchPoint
   public:
     int refcount;
     bool virtAddr=true;
+    const char* stopReasonFmt=nullptr;
 
   public:
     HardWatchpoint(BaseRemoteGDB *_gdb, MMUWatchScope *s, AddrRange addrRange,
@@ -257,6 +261,8 @@ class HardWatchpoint : public MMUWatchPoint
                 delete bkpt;//automatically removes it from its scope
                 bkpt = new WatchBreakpoint(this->gdb, (PCEventScope*)tc,this, pc);
             }
+            if(stopReasonFmt)
+                    snprintf(bkpt->stopReason,32,stopReasonFmt,laddr);
             return true;
         }
         return false;
@@ -457,7 +463,8 @@ std::map<Addr, HardWatchpoint *> hardWatchMap;
 BaseRemoteGDB::BaseRemoteGDB(System *_system, int _port) :
         incomingConnectionEvent(nullptr), incomingDataEvent(nullptr),
         _port(_port), fd(-1), sys(_system),
-        connectEvent(this), disconnectEvent(this), trapEvent(this)
+        connectEvent(this), disconnectEvent(this) 
+        //,trapEvent(this)
         //,singleStepEvent(*this)
 {}
 
@@ -613,13 +620,21 @@ BaseRemoteGDB::selectThreadContext(ContextID id)
 // makes sense to use POSIX errno values, because that is what the
 // gdb/remote.c functions want to return.
 void
-BaseRemoteGDB::trap(ContextID id, int signum)
+BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
 {
     if (!attached)
         return;
-    
+    if(singleStepping && tc->contextId() != id){
+        DPRINTF(GDBMisc,"illegal thread context id = %i, we are singleStepping in %i\n", id,tc->contextId());
+        //rescheduling the trap
+        scheduleTrapEvent(id,signum,0);
+        return;
+    }
+
     if (threadSwitching && tc->contextId() != id ) {
-        DPRINTF(GDBMisc,"illegal thread context id = %i, we are waiting for a Thread switch = %i", id,tc->contextId());
+        DPRINTF(GDBMisc,"illegal thread context id = %i, we are waiting for a Thread switch = %i\n", id,tc->contextId());
+        //rescheduling the trap
+        scheduleTrapEvent(id,signum,0);
         return;
     }
 
@@ -638,10 +653,17 @@ BaseRemoteGDB::trap(ContextID id, int signum)
         send("OK");
     } else {
         // Tell remote host that an exception has occurred.
-        send("T%02xcore:%x;thread:%x;", signum,id+1,id+1);
+        if(strlen(stopReason)>0)
+            send("T%02xcore:%x;thread:%x;%s;", signum,id+1,id+1,stopReason);
+        else
+            send("T%02xcore:%x;thread:%x;", signum,id+1,id+1);
     }
 
     processCommands(signum);
+    if (strcmp(stopReason,"hwbreak:")!=0){
+        singleStepping=false;//we do not need to enforce uninterruptible singlestep
+    }
+
 }
 
 bool
@@ -650,7 +672,7 @@ BaseRemoteGDB::sendMessage(std::string message)
     if (!attached)
         return false;
 
-    DPRINTF(GDBMisc, "passing message ", message);
+    DPRINTF(GDBMisc, "passing message %s\n", message);
     send("O"+string2hexS(message));// stop reply packet that can be sent at any time
     return true;
 }
@@ -671,13 +693,14 @@ BaseRemoteGDB::incomingConnection(int revent)
 void
 BaseRemoteGDB::incomingData(int revent)
 {
+    TrapEvent& trapEvent=getTrapEvent(tc->contextId());
     if (trapEvent.scheduled()) {
         warn("GDB trap event has already been scheduled!");
         return;
     }
 
     if (revent & POLLIN) {
-        trapEvent.type(SIGILL);
+        trapEvent.type(getAttachSIG());
         trapEvent.id(tc->contextId());
         scheduleInstCommitEvent(&trapEvent, 0,tc);
     } else if (revent & POLLNVAL) {
@@ -888,28 +911,44 @@ BaseRemoteGDB::write(Addr vaddr, size_t size, const char *data)
 void
 BaseRemoteGDB::singleStep()
 {
-    initNewSingnleStepEvent(tc);
-    auto& singleStepEvent=*singleStepEvents[tc->contextId()];
+    auto& singleStepEvent=getSingleStepEvent(tc);
     if (!singleStepEvent.scheduled())
         scheduleInstCommitEvent(&singleStepEvent, 1,tc);
-    trap(tc->contextId(), SIGTRAP);
+    trap(tc->contextId(), getStepSIG());
 }
 void
 BaseRemoteGDB::singleStep(ThreadContext* _tc)
 {
-    if(singleStepEvents[tc->contextId()]){
-        auto& singleStepEvent=*singleStepEvents[tc->contextId()];
-        if (!singleStepEvent.scheduled())
-            scheduleInstCommitEvent(&singleStepEvent, 1,_tc);
-        trap(_tc->contextId(), SIGTRAP);
-    }
+    auto& singleStepEvent=getSingleStepEvent(_tc);
+    if (!singleStepEvent.scheduled())
+        scheduleInstCommitEvent(&singleStepEvent, 1,_tc);
+    trap(_tc->contextId(), getStepSIG());
+    
+}
+BaseRemoteGDB::SingleStepEvent&
+BaseRemoteGDB::getSingleStepEvent(ThreadContext* tc){
+    SingleStepEvent*& ev=singleStepEvents[tc->contextId()];
+    if(ev==nullptr)
+      ev=new EventFunctionWrapper([this,tc](){this->singleStep(tc);},"SingleStepEvent",false);
+    return *ev;
+}
+BaseRemoteGDB::TrapEvent&
+BaseRemoteGDB::getTrapEvent(ContextID id){
+    TrapEvent*& ev=trapEvents[id];
+    if(ev==nullptr)
+      ev=new TrapEvent(this);
+    ev->id(id);
+    return *ev;
 }
 void 
-BaseRemoteGDB::initNewSingnleStepEvent(ThreadContext* tc){
-    if(singleStepEvents[tc->contextId()]==nullptr)
-      singleStepEvents[tc->contextId()]=new EventFunctionWrapper([this,tc](){this->singleStep(tc);},"SingleStepEvent",false);
+BaseRemoteGDB::scheduleTrapEvent(ContextID id,int type,int delta){
+    TrapEvent& ev = getTrapEvent(id);
+    ThreadContext* _tc=threads[id];
+    panic_if(_tc==nullptr, "Unknown context id :%i",id);
+    ev.type(type);
+    if(!ev.scheduled())
+        scheduleInstCommitEvent(&ev, delta,_tc);
 }
-
 
 void
 BaseRemoteGDB::clearSingleStep()
@@ -920,15 +959,16 @@ BaseRemoteGDB::clearSingleStep()
             descheduleInstCommitEvent(&singleStepEvent,threads[ev->first]);
         }
     }
+    singleStepping=false;
 }
 
 void
 BaseRemoteGDB::setSingleStep()
 {
-    initNewSingnleStepEvent(tc);
-    auto& singleStepEvent=*singleStepEvents[tc->contextId()];
+    auto& singleStepEvent=getSingleStepEvent(tc);
     if (!singleStepEvent.scheduled())
         scheduleInstCommitEvent(&singleStepEvent, 1,tc);
+    singleStepping=true;
 }
 
 void
@@ -1168,7 +1208,7 @@ BaseRemoteGDB::cmdSetThread(GdbCommand::Context &ctx)
         // We can only single step or continue all threads at once, since we
         // stop time itself and not individual threads.
         if (!all && (tid != tc->contextId() || any)){//trying to lie to gdb
-            DPRINTF(GDBMisc,"illegal Hc command: tid=%i tc=%i all=%i,any=%i",tid,tc->contextId(),all,any);
+            DPRINTF(GDBMisc,"illegal Hc command: tid=%i tc=%i all=%i,any=%i\n",tid,tc->contextId(),all,any);
             throw CmdError("E02");
         }
     } else if (subcommand == 'g') {
@@ -1184,7 +1224,8 @@ BaseRemoteGDB::cmdSetThread(GdbCommand::Context &ctx)
             if (!selectThreadContext(tid))
                 throw CmdError("E04");
             threadSwitching = true;
-            trapEvent.id(tid);
+            TrapEvent& trapEvent=getTrapEvent(tid);
+            //trapEvent.id(tid);
             // Line up on an instruction boundary in the new thread.
             DPRINTF(GDBMisc, "Scheduling thread change %i\n",tid);
             scheduleInstCommitEvent(&trapEvent, 0,tc);
@@ -1499,7 +1540,7 @@ BaseRemoteGDB::cmdQueryVar(GdbCommand::Context &ctx)
 std::vector<std::string>
 BaseRemoteGDB::availableFeatures() const
 {
-    return {};
+    return {"hwbreak+"};
 };
 
 bool
@@ -1631,13 +1672,13 @@ BaseRemoteGDB::cmdSetHwBkpt(GdbCommand::Context &ctx)
         insertHardBreak(addr, len);
         break;
       case GdbWriteWp:
-        insertHardWatch(addr, len,BaseMMU::Write);
+        insertHardWatch(addr, len,BaseMMU::Write,"watch:%x");
         break;
       case GdbReadWp:
-        insertHardWatch(addr, len,BaseMMU::Read);
+        insertHardWatch(addr, len,BaseMMU::Read,"rwatch:%x");
         break;
       case GdbAccWp:
-        insertHardWatch(addr, len,BaseMMU::Read_Write);
+        insertHardWatch(addr, len,BaseMMU::Read_Write,"awatch:%x");
         break;
       default: // unknown
         throw Unsupported();
@@ -1649,7 +1690,7 @@ BaseRemoteGDB::cmdSetHwBkpt(GdbCommand::Context &ctx)
 
 
 void
-BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
+BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access,const char* SRfmt)
 {
     if (!checkBpLen(len))
         throw BadClient("Invalid watchpoint length\n");
@@ -1658,8 +1699,10 @@ BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
             addr,len,access);
 
     HardWatchpoint *&bkpt = hardWatchMap[addr]; // create a watchpoint map
-    if (bkpt == 0)
+    if (bkpt == 0){
         bkpt = new HardWatchpoint(this, sys, AddrRange(addr,addr+len),access);
+        bkpt->stopReasonFmt=SRfmt;
+    }
     if(gem5::debug::GDBPhysical){
         DPRINTF(GDBPhysical,"WatchPoint created as a physical watchpoint\n");
         bkpt->virtAddr=false;

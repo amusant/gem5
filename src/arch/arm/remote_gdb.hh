@@ -62,6 +62,13 @@ namespace ArmISA
 
 class RemoteGDB : public BaseRemoteGDB
 {
+  public:
+  //specific value for ARM
+  int getAttachSIG() override{return 17;/*SIGSTOP*/};
+  int getBreakSIG() override{return 7;/*SIGEMT;*/}
+  int getStepSIG() override{return 5;/*SIGTRAP;*/}
+  int getWatchSIG() override{return 4;/*SIGILL;*/}
+ 
   protected:
     bool acc(Addr addr, size_t len);
 
@@ -123,7 +130,9 @@ class RemoteGDB : public BaseRemoteGDB
     std::vector<std::string>
     availableFeatures() const
     {
-        return {"qXfer:features:read+"};
+        std::vector<std::string> features=BaseRemoteGDB::availableFeatures();
+        features.push_back("qXfer:features:read+");
+        return features;
     };
     bool getXferFeaturesRead(const std::string &annex, std::string &output);
 };
