@@ -624,24 +624,22 @@ BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
 {
     if (!attached)
         return;
-    if(singleStepping && tc->contextId() != id){
-        DPRINTF(GDBMisc,"illegal thread context id = %i, we are singleStepping in %i\n", id,tc->contextId());
-        //rescheduling the trap
-        scheduleTrapEvent(id,signum,0);
-        return;
-    }
-
-    if (threadSwitching && tc->contextId() != id ) {
-        DPRINTF(GDBMisc,"illegal thread context id = %i, we are waiting for a Thread switch = %i\n", id,tc->contextId());
-        //rescheduling the trap
-        scheduleTrapEvent(id,signum,0);
-        return;
-    }
-
-    if (tc->contextId() != id) {
+    if(tc->contextId() != id ){
+        if(singleStepping || threadSwitching){
+            DPRINTF(GDBMisc,"illegal thread context id = %i, expected %i %s",
+                id,tc->contextId(),(singleStepping?"single stepping": "thread switching"));
+            //dropping the trap we can't reschedule it
+            //it would not be detected as the right breakpoint
+            if(strcmp(stopReason,"hwbreak:")==0)return;
+            scheduleTrapEvent(id,signum,1);
+            return;
+        }
+        //Changing current thread
         if (!selectThreadContext(id))
             return;//thread id is invalid
     }
+
+
     DPRINTF(GDBMisc, "trap: PC=%s\n", tc->pcState());
     
 
@@ -660,10 +658,6 @@ BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
     }
 
     processCommands(signum);
-    if (strcmp(stopReason,"hwbreak:")!=0){
-        singleStepping=false;//we do not need to enforce uninterruptible singlestep
-    }
-
 }
 
 bool
