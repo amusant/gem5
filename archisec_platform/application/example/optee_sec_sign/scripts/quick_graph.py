@@ -11,7 +11,7 @@ import multiprocessing as mp
 #Leaving ROI @  8653303192000
 
 
-OUTPUT_FILE="m5out/hpi/output.log"
+OUTPUT_FILE="m5out/sub1/output.log"
 GDB_FILE="res/gdb14.txt"
 
 

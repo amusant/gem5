@@ -1,43 +1,68 @@
-# Linux on aarch64 with optee
+
+# Attack on OPTEE secure sign
+
 This script automatically compile a linux program and it's trusted application using everything inside the ``src`` folder, then it launched it automatically on aarch64-linux using gem5.
-It uses a provided ``optee_bm.py`` as configuration.
+It uses the provided ``optee_main.py`` (and its sub-part in ``config/``) as a configuration.
+
 # Dependencies
+
 This example uses ``aarch64-none-linux-gnu-gcc`` for compiling the target binary.
 
 This example also uses ``mke2fs`` to build image 
 
 This example also use the OP-TEE trusted firmware that can be built using the lib ``optee_tf-a``:
 you can build it by using :
-    
     cd ../../lib/optee_tf-a/
     make
 # Building 
-You can use the default make commands to build this example :
-    
+
+You can use the default make commands to build this example:
     make
 # Makefile : 
-There are 4 make file:
+
+There are 4 make files:
+
 - ``Makefile`` : it's the main makefile that handle gem5 configuration and main configuration of the project
-- ``h_make`` : It's the makefile for building the host (victim) running on linux
-- ``a_make`` : it's the makefile for building the attack running on linux
+- ``host.mk`` : It's the makefile for building the host (victim) running on linux
+- ``attack.mk`` : it's the makefile for building the attack running on linux
 - ``ta_mk/sub.mk`` and ``ta_mk/Makefile`` which are both used to build the TA and are mostly configured through the main ``Makefile`` for the project.
 
+# Folders:
+
+The example is composed of the following folders:
+
+- ``config``: contains the gem5 configuration files that are split in different parts
+- ``res`` : this is where results are stored (this folder is ignored by git)
+- ``obj`` : contains object files for building binaries
+- ``obj`` : contains library files for building binaries
+- ``bin`` : contains the target binaries
+- ``system`` : this is the system folder need by gem5 (it contains the ``semihosting`` folder used by u-boot)
+- ``ta_mk`` : makefile dir for the Trusted Application (contains specific sources for making the TA)
+- ``mnt`` : folder that will become the root of the secondary disk (which is mounted on ``/mnt`` in the simulation)
+- ``scripts`` : contains python scripts that interact with the simulation or process its results.
 
 # Sources
-Source are located in ``src/`` :
-- ``src/host `` : Source for building Host on linux
+
+Sources are located in ``src/`` or ``include/`` :
+
+- ``src/host `` : Source for building Host on Linux
 - ``src/attack `` : Source for building the Attack
-- ``src/ta ``: Source for building the Trusted application
+- ``src/ta `` : Source for building the Trusted application
+- ``include/`` : Common include files (included in the 3 targets)
+- ``include/attack`` : Include files for the attack.
+- ``include/host`` : Include files for the host/victim
+
 # Cleanup
 To clean the repository you can use :
 
     make clean
 
 # Launching the example
+
 You can automatically launch the example using :
 
     make gem5_q
-On next call boot will be skipped using checkpoint.
+On next call boot will be skipped using a checkpoint.
 
 You can automatically launch from the start (though the full boot):
 
@@ -65,4 +90,4 @@ Most of the configuration has to be done in ``Makefile`` they are however other 
    0x6062498 => 0x478 => 0x440 => [(0x440+i)//64 for i in range(0,0xf000,0x1000)]
 
 # Contact
-> Quentin Forciol : <quentin.forcioli@telecom-paris.fr>
+> Quentin Forcioli : <quentin.forcioli@telecom-paris.fr>

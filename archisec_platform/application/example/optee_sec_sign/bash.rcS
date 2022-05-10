@@ -19,10 +19,10 @@ cd /mnt/
 #ensure consitent result for the attack
 echo "lauching attack on /dev/ttyAMA2"
 /mnt/attack > /dev/ttyAMA2 &
-pidof attack | xargs taskset -p 0x2  #attack on thread 2
+pidof attack | xargs taskset -p 0x4  #attack on thread 3
 sleep 0.1
 /mnt/main 1024 "test message" &
-pidof main | xargs taskset -p 0x4 # victim on thread 3
+pidof main | xargs taskset -p 0x1 # victim on thread 1
 #m5 exit
 
 #roi

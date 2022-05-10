@@ -13,7 +13,7 @@ import multiprocessing as mp
 from datapoint import *
 import extract
 
-def raw():
+def draw():
     print("drawing big figure")
     #first figure
     print(max(extract.all_i))
@@ -31,7 +31,7 @@ def raw():
         ax.scatter([r_k.t for r_k in extract.result[k]],[r_k.av for r_k in extract.result[k]],[1],label=k)
         ax.margins(0)
     ax.legend(loc='upper left')
-    size_inch=60
+    size_inch=80
     ax.set_xticks(np.linspace(min(extract.all_t), max(extract.all_t)+1, size_inch))
 
     print("saving figure")

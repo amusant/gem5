@@ -8,6 +8,7 @@ import importlib
 import synchro
 import dataset
 import raw
+import store
 
 def reload_module(module):
     importlib.reload(module)

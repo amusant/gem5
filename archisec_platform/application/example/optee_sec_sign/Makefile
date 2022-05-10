@@ -106,11 +106,12 @@ CPU_TYPE=hpi
 #*****************************************************
 #GEM5
 #*****************************************************
+M5OUT_DIR?=m5out/$(CPU_TYPE)/
 CONFIG_FILE=optee_main.py
-GEM5_OPTIONS= -v --outdir=m5out/$(CPU_TYPE)/
+GEM5_OPTIONS= -v --outdir=$(M5OUT_DIR)
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
-GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch
+GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch,GDBAll
 ROI_DEBUG_FLAGS= IsaFake,Faults,GDBAll
 
 CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu $(CPU_TYPE)
@@ -123,10 +124,10 @@ CONFIG_OPTIONS= --machine-type=VExpress_GEM5_Foundation \
 				--disk-image=$(ROOT_DISK) --secondary-disk=$(TARGET_DISK)
 
 CONFIG_OPTIONS_GDB= --param 'system.workload.wait_for_remote_gdb = True' 
-ifeq (,$(wildcard m5out/$(CPU_TYPE)/cpt.*))
+ifeq (,$(wildcard $(M5OUT_DIR)/cpt.*))
 	CONFIG_RESTORE_CHECKPOINT=--from-bootpoint
 else
-	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard m5out/$(CPU_TYPE)/cpt.*) --roi-stdout=roi.log
+	CONFIG_RESTORE_CHECKPOINT=--restore=$(wildcard $(M5OUT_DIR)/cpt.*) --roi-stdout=roi.log
 endif
 ROI_LOG?=
 CONFIG_ROI=--roi-stdout=$(ROI_LOG)  --roi-debug-flags=$(ROI_DEBUG_FLAGS)
@@ -134,11 +135,12 @@ CONFIG_ROI_CHECKPOINT= --start-in-roi $(CONFIG_ROI)
 CONFIG_AUTO_SHELL=--readfile=bash.rcS
 CONFIG_AUTO_OPTIONS= $(CONFIG_AUTO_SHELL) $(CONFIG_RESTORE_CHECKPOINT) $(CONFIG_ROI)
 CONFIG_FILE_PATH=$(CONFIG_FILE)
-CHECKPOINT_DIR=$(wildcard m5out/$(CPU_TYPE)/cpt.*) 
+CHECKPOINT_DIR=$(wildcard $(M5OUT_DIR)/cpt.*) 
 BOOTPOINT=m5out/boot/bootpoint/m5.cpt
 #***************************************************************************
 #GDB
 #***************************************************************************
+GDB_PORT?=7000
 BOOT_SYMBOL_FILES= $(TFA_DIR)/optee_os/out/arm/core/tee.elf $(TFA_DIR)/trusted-firmware-a/build/fvp/debug/bl2/bl2.elf\
  $(TFA_DIR)/trusted-firmware-a/build/fvp/debug/bl1/bl1.elf $(TFA_DIR)/trusted-firmware-a/build/fvp/debug/bl31/bl31.elf\
   $(TFA_DIR)/trusted-firmware-a/build/fvp/debug/bl2u/bl2u.elf $(TFA_DIR)/linux/vmlinux $(TFA_DIR)/u-boot/u-boot
@@ -200,6 +202,8 @@ m5term2:
 	$(GEM5_PATH)/util/term/m5term 3458
 m5term_tee:
 	$(GEM5_PATH)/util/term/m5term 3457
+m5term_port:
+	$(GEM5_PATH)/util/term/m5term $(PORT)
 #***************************************************************************				 
 #gem5
 #***************************************************************************
@@ -241,7 +245,7 @@ gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
 gdb_gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
 	gdb  -ex 'dir $(GEM5_PATH)' --args $(GEM5_DBG_CL)  $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB) --build-bootpoint
 tee_gdb: 
-	$(GDB) $(GDB_FLAGS) $(TFA_DIR)/optee_os/out/arm/core/tee.elf -ex 'target remote localhost:7000'
+	$(GDB) $(GDB_FLAGS) $(TFA_DIR)/optee_os/out/arm/core/tee.elf -ex 'target remote localhost:$(GDB_PORT)'
 
 #***************************************************************************************************
 #Targets Disk,Host,TA and attack
@@ -299,7 +303,7 @@ test_sign:$(TARGET_DISKS_DIR)/private.pem
 #cleaning
 #**********************************************
 clean_m5out:
-	$(RM) -fr m5out/$(CPU_TYPE)
+	$(RM) -fr $(M5OUT_DIR)
 clean_bin:
 	$(RM) -fr bin
 	$(RM) -fr obj

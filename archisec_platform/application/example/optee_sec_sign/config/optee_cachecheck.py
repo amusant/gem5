@@ -1,9 +1,9 @@
 #This file only gole is to check and log 
 
 victims= [
-    0x6061b40,
-    0x6062440,
-    0x6062540,
+    0x6062740,
+    0x6063080,
+    0x6063180,
 ]
 
 import re
