@@ -19,7 +19,7 @@ BOOL _test_and_set(volatile char* ptr){
 } 
 //return TRUE if succeeded
 BOOL char_atomic_set(volatile char* ptr,unsigned char value){
-	uchar tmp,failled=0;
+	uchar failled=0;
 	__asm volatile("DSB SY\n ISB\n");
 	do{
 		STLRB(value,ptr);

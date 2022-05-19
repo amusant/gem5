@@ -77,7 +77,7 @@ class ExampleRunner(AutoBuildingRun):
         self.L2Assoc=8
         self.cpu=2
         self.env=os.environ.copy()
-        self.cpu_type="MinorCPU"
+        self.cpu_type="TimingSimpleCPU"
         self.pw=0xff00f0ca
 
 if __name__ == "__main__":

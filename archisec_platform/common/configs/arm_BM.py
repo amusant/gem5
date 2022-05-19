@@ -41,7 +41,7 @@ class Cache_Config:
     L1D=L1_DCache#L1_DCache#ex5_big.L1D
     L2=L2Cache#L2Cache#ex5_big.L2
 #DerivO3CPU(),TimingSimpleCPU(),MinorCPU()]
-CPU_Config=MinorCPU
+CPU_Config=TimingSimpleCPU
 class WalkCache(Cache_Config.WalkCache):
     tag_latency = 4
     data_latency = 4
@@ -442,9 +442,9 @@ def post():
          print(a.peer.simobj)
          if(hasattr(a.peer.simobj,"ranges")):
             for r in a.peer.simobj.ranges:
-                print(hex(long(r.start)) +":"+hex(long(r.end)))
+                print(hex(int(r.start)) +":"+hex(int(r.end)))
          elif(hasattr(a.peer.simobj,"range")):
-            print(hex(long(a.peer.simobj.range.start)) +":"+hex(long(a.peer.simobj.range.end)))
+            print(hex(int(a.peer.simobj.range.start)) +":"+hex(int(a.peer.simobj.range.end)))
          else:
             print(a.peer.simobj.__dict__)
      else:

@@ -1,6 +1,6 @@
 #include "kernel/stream.h"
 
-#define EOF 'EOF'
+//#define EOF 'EOF'
 bStream_t* bStream_init(bStream_t* st,bStream_close_t close,void* params){
     PHY_ASSIGN(st->params,0);
     st->getc = NULL;
@@ -9,12 +9,12 @@ bStream_t* bStream_init(bStream_t* st,bStream_close_t close,void* params){
     st->puts = NULL;
     st->flush= NULL;
     st->close= close;
-    st->stream_id=NULL;
-    st->stream_type=NULL;
+    st->stream_id=0;
+    st->stream_type=0;
     st->stream_name=NULL;
     st->lock=(mutex_t)INIT_MUTEX;
     st->buff.v=NULL;
-    st->buff_size=NULL;
+    st->buff_size=0;
     return st;
 }
 void bStream_lock(bStream_t* st){
@@ -42,7 +42,7 @@ char* bStream_gets(bStream_t* st,char* str,int num){
         return st->gets(str,num,PHY_(st,params));//return str on success
     }else if(st && st->getc && VALID(str) && num>0){//read char until newline is found
         int i=0;
-        for(i;i < num; i++){
+        for(;i < num; i++){
             if((str[i]=st->getc(PHY_(st,params)))=='\n'){
                 i++;
                 break;

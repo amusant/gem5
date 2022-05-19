@@ -59,8 +59,8 @@ bContext_storage_t* bKernel_secure_monitor(bContext_storage_t* ctx,bException_ha
             /*SWITCH SMC possible command (maybe folow OPTEE specification*/
             /*if legitime => put current context in*/ 
             /* doing thing according to parameters (also following OPTEE specification)*/
+        return ctx;
+        }
     return ctx;
-}
-
 
 }

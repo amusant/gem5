@@ -82,7 +82,7 @@ void buffer_printf(char* buffer, size_t n, const char* format, ...)
 	va_list args;
 	va_start(args, format);
 	size_t len =vsnprintf(buffer, n,format , args);
-	gem5_print(UART0_BASE,buffer, len);
+	gem5_print((unsigned char*)UART0_BASE,buffer, len);
     va_end(args);
 }
 
@@ -91,7 +91,7 @@ void buffer_uart(volatile unsigned char* UART,char* buffer, size_t n, const char
 	va_list args;
 	va_start(args, format);
 	size_t len = vsnprintf(buffer, n, format, args);
-	gem5_print(UART,buffer, len);
+	gem5_print((unsigned char*)UART,buffer, len);
 	va_end(args);
 }
 
@@ -100,7 +100,7 @@ void buffer_printf_unsafe(char* buffer, size_t n, const char* format, ...)
 	va_list args;
 	va_start(args, format);
 	size_t len = vsnprintf(buffer, n, format, args);
-	naked_gem5_print(UART0_BASE,buffer, len);
+	naked_gem5_print((unsigned char*)UART0_BASE,buffer, len);
 	va_end(args);
 }
 
@@ -109,7 +109,7 @@ void buffer_uart_unsafe(volatile unsigned char* UART, char* buffer, size_t n, co
 	va_list args;
 	va_start(args, format);
 	size_t len = vsnprintf(buffer, n, format, args);
-	naked_gem5_print(UART, buffer, len);
+	naked_gem5_print((unsigned char*)UART, buffer, len);
 	va_end(args);
 }
 /*
@@ -244,7 +244,7 @@ void print_duration(void(*fun)(void*), void* param) {
 	t1 = arm_v8_get_timing();
 	fun(param);
 	t2 = arm_v8_get_timing();
-	printf("duration=%lli\n", t2 - t1);
+	printf("duration=%li\n", t2 - t1);
 }
 
 

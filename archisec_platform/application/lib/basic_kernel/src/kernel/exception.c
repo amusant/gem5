@@ -208,6 +208,9 @@ void f();\
 "MOV SP,x30\n"/*SP restored (-> PSTATE)*/\
 "LDR x30 ,[sp,#-8]\n"/*x30 (PSTATE (0)<= PC(-8) <= SP(-16) <= X30(-24))*/\
 "eret");
+void uart_puts(char*);
+void uart_put_reg(size_t);
+
 void register_state(){
 	uart_puts("test\n");
 	uart_put_reg(GET_SREG(SPSR_EL1));
@@ -639,14 +642,16 @@ void bContext_storage_info(bContext_storage_t* ctx){
 }
 esr_t bException_syndrome(){
 	switch(GET_EL()){
-		case 1:
-			return (esr_t)GET_SREG(ELR_EL1);
-		break;
+		
 		case 2:
 			return (esr_t)GET_SREG(ELR_EL2);
 		break;
 		case 3:
 			return (esr_t)GET_SREG(ELR_EL3);
+		break;
+		default:
+		case 1:
+			return (esr_t)GET_SREG(ELR_EL1);
 		break;
 	}
 }

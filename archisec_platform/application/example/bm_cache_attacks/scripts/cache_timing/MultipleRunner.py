@@ -91,7 +91,7 @@ class MultipleRunner(AutoBuildingRun):
         self.env=os.environ.copy()
         self.run_count=run_count
         self.pw=0xff00f0ca
-        self.cpu_type="MinorCPU"
+        self.cpu_type="TimingSimpleCPU"
     def __del__(self):
         self.clean()
         if hasattr(self,"sub_runs"):

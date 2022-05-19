@@ -128,8 +128,8 @@ clean_bin/%:
 	$(RM) -f $(subst clean_, ,$@)
 	$(RM) -f $(addprefix lib,$(notdir $@))
 clean: $(addprefix clean_,$(OBJ_LIST)) $(addprefix clean_,$(wildcard bin/*)) 
-	$(RM) -fr bin
-	$(RM) -fr obj
+	$(RM) -rf bin
+	$(RM) -rf obj
 
 
 	

@@ -112,7 +112,7 @@ int main(int argc,char* argv[]) {
 
 
 void fl_rl_victim_sync(uint64_t cw_passw) {
-	
+	printf("synchronous victim\n");
 	int password[N_PASSW];
 	decompress_password(cw_passw,password);
 	set_event(&attack_event);
@@ -150,6 +150,7 @@ void fl_rl_victim_sync(uint64_t cw_passw) {
 }
 void fl_rl_attack_sync() 
 {
+	printf("synchronous attack\n");
 	zero_path_addr = LD_SYM(sync_zero_path);
 	set_event(&victim_event);
 	wait_for_event(&attack_event,1);//meeting point
@@ -184,6 +185,7 @@ mutex_t uart_mutex=INIT_MUTEX;
 //#define DEBUG_ASYNC_ATTACK
 void fl_rl_attack_async() 
 {
+	printf("asynchronous attack\n");
 	uint64_t one_tab[SIZE_N];
 	uint64_t zero_tab[SIZE_N];
 	uint64_t common_tab[SIZE_N];
@@ -319,6 +321,7 @@ void fl_rl_attack_async()
 
 
 void fl_rl_victim_async(uint64_t cw_passw) {
+printf("asynchronous victim\n");
   int password[N_PASSW];
   int message[N_PASSW];
   int destination[N_PASSW];

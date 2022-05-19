@@ -61,7 +61,7 @@ if(IS_CACHE_ON()){\
 
 #define STXRB(reg,addr,failled) {\
 if(IS_CACHE_ON()){\
-  asm volatile("stxrb %w[f],%w[r],[%[ad]]\n":[f]"=r"(failled):[ad]"r"(addr),[r]"r"(reg):);\
+  asm volatile("stxrb w1,%w[r],[%[ad]]\n MOV %w[f],w1":[f]"=r"(failled):[ad]"r"(addr),[r]"r"(reg):"w1");\
 }else{\
   asm volatile("strb %w[r],[%[ad]]\n"::[r]"r"(reg),[ad]"r"(addr):);\
   failled=0;\

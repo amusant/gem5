@@ -39,11 +39,11 @@ void init_CPU0(void* DTB_addr,void* kernel_pos);
 void init_CPUn(void* kernel_pos);
 void _start_ns();
 void call_first_function();
-__asm(".align 4\n exception_table_el3:");
-EXECPTION_TABLE0(all_exception_EL3, all_exception_EL3, all_exception_EL3, all_exception_EL3);
-EXECPTION_TABLE0(all_exception_EL3, all_exception_EL3, all_exception_EL3, all_exception_EL3);
-EXECPTION_TABLE0(all_exception_EL3, all_exception_EL3, all_exception_EL3, all_exception_EL3);
-EXECPTION_TABLE0(all_exception_EL3, all_exception_EL3, all_exception_EL3, all_exception_EL3);
+//__asm(".align 4\n exception_table_el3:");
+//EXECPTION_TABLE0(all_exception_EL3, all_exception_EL3, all_exception_EL3, all_exception_EL3);
+//EXECPTION_TABLE0(all_exception_EL3, all_exception_EL3, all_exception_EL3, all_exception_EL3);
+//EXECPTION_TABLE0(all_exception_EL3, all_exception_EL3, all_exception_EL3, all_exception_EL3);
+//EXECPTION_TABLE0(all_exception_EL3, all_exception_EL3, all_exception_EL3, all_exception_EL3);
 
 //tricking gem5 to believe that is a valid kernel
 void panic(){
