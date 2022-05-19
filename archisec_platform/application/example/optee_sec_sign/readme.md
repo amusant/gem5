@@ -79,7 +79,7 @@ If you change the architecture and or you face problem with the checkpoint. You 
     make clean_m5out
 
 # Debugging 
-You can also debug everything that is not dynamically loaded : Trusted firmware, OP-TEE, U-boot and Linux :
+You can also debug everything that is not dynamically loaded: Trusted firmware, OP-TEE, U-boot and Linux
     make tee_gdb
 
 # Trusted application
@@ -88,6 +88,31 @@ Most of the configuration has to be done in ``Makefile`` they are however other 
 - The ``TA_BINARY`` From the ``Makefile`` have to agree with the ``TA_UUID`` define from ``ta_mk/user_ta_header_defines.h`` 
 # Attacking
    0x6062498 => 0x478 => 0x440 => [(0x440+i)//64 for i in range(0,0xf000,0x1000)]
+## foreign line
+
+    0x8eb6e2740:2
+    >>> addr_list[-1]
+    0x802f3180:24486
+    >>> addr_list[-2]
+    0x6092740:2908
+    >>> addr_list[-3]
+    0x6093080:1555
+    >>> addr_list[-4]
+    0x80643080:1100
+    >>> addr_list[-4]
+    KeyboardInterrupt
+    >>> addr_list[-5]
+    0x802e2740:948
+    >>> addr_list[-6]
+    0x802a3180:769
+    >>> addr_list[-7]
+    0x6093180:680
+    >>> addr_list[-8]
+    0x8f9cf2740:610
+    >>> addr_list[-9]
+    0x803e3080:504
+    >>> 
+
 
 # Contact
 > Quentin Forcioli : <quentin.forcioli@telecom-paris.fr>

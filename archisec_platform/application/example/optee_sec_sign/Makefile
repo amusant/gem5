@@ -101,7 +101,7 @@ TARGET_DISK_SIZE=128M
 #User configuration 
 #*********************************************************************
 CPU_COUNT?=4
-CPU_TYPE=hpi
+CPU_TYPE?=hpi
 
 #*****************************************************
 #GEM5
@@ -111,8 +111,8 @@ CONFIG_FILE=optee_main.py
 GEM5_OPTIONS= -v --outdir=$(M5OUT_DIR)
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
 GEM5_RELEASE_FLAGS=--debug-flags=Exec
-GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch,GDBAll
-ROI_DEBUG_FLAGS= IsaFake,Faults,GDBAll
+GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch
+ROI_DEBUG_FLAGS= IsaFake,Faults
 
 CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu $(CPU_TYPE)
 CONFIG_MEM_OPTIONS= --mem-type DDR3_1600_8x8  --mem-size 4GB 

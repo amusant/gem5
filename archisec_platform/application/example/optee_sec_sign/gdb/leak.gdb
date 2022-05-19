@@ -1,9 +1,26 @@
 source gdb/include.gdb
 
+set $leak_on_probe_on=0
+
 define cache_dump
     monitor dumpCache:0,l2
 end
 
+define callibrateCacheCheck
+    monitor callibrateCacheCheck:0,l2
+end
+
+define calliCache
+    tb *0x448000
+    commands
+        monitor callibrateCacheCheck:0,l2
+        si
+    end
+end
+
+define cache_check
+    monitor cacheCheck:0,l2
+end
 
 define test_leak_start_wnd
     b bignum.c:2253
@@ -30,14 +47,27 @@ define test_leak_montmul
 end
 
 define test_leak_on_attack
-    #breakpoint at the start of PpTask_probe
+    if $leak_on_probe_on == 0
+        #breakpoint at the start of PpTask_probe
+        tb *0x448000
+        commands
+            cache_check
+            cont
+        end
+    end
+    c
+end
+
+define leak_on_probe
+    set $leak_on_probe_on=1
     tb *0x448000
     commands
-        monitor dumpCache:0,l2
+        cache_check
+        leak_on_probe
         cont
     end
-    cont
 end
+
 
 #breaking on window entry (state=2)
 define entry_leak
@@ -84,6 +114,7 @@ end
 define set_leak_log
     shell rm gdb_leak.log
     set logging file gdb_leak.log
+    set logging overwrite
     set logging on 
     show logging
 end
@@ -94,5 +125,7 @@ define setup_leaks
     shell date
     montmul_leak
     entry_leak
+    #exit_leak
+    leak_on_probe
     bignum_progession
 end

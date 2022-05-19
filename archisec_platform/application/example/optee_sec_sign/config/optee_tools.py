@@ -168,6 +168,38 @@ def handle_GBD_MONITOR(message,root,args):
                 cache=root.system._clusters[cluster_i].__getattr__(cache_member)
             dump_and_filter_cache(cache,root)
             continue
+        m=re.search("^callibrateCacheCheck",c)
+        if m:
+            cache=None
+            m=re.search("^callibrateCacheCheck:(\d+),(\d+),(.+)",c)
+            if m:
+                cluster_i=int(m.group(1))
+                cpu_i=int(m.group(2))
+                cache_member=m.group(3)
+                cache=root.system._clusters[cluster_i].cpus[cpu_i].__getattr__(cache_member)
+            else:
+                m=re.search("^callibrateCacheCheck:(\d+),(.+)",c)
+                cluster_i=int(m.group(1))
+                cache_member=m.group(2)
+                cache=root.system._clusters[cluster_i].__getattr__(cache_member)
+            callibrate_cachecheck(cache,root)
+            continue
+        m=re.search("^cacheCheck",c)
+        if m:
+            cache=None
+            m=re.search("^cacheCheck:(\d+),(\d+),(.+)",c)
+            if m:
+                cluster_i=int(m.group(1))
+                cpu_i=int(m.group(2))
+                cache_member=m.group(3)
+                cache=root.system._clusters[cluster_i].cpus[cpu_i].__getattr__(cache_member)
+            else:
+                m=re.search("^cacheCheck:(\d+),(.+)",c)
+                cluster_i=int(m.group(1))
+                cache_member=m.group(2)
+                cache=root.system._clusters[cluster_i].__getattr__(cache_member)
+            cachecheck(cache,root)
+            continue
         m=re.search("^checkpoint:(\w+)",c)
         if m:
             name=m.group(1)
