@@ -1,4 +1,5 @@
 import os
+import shutil
 import m5
 from m5.util import addToPath
 from m5.objects import *
@@ -56,6 +57,10 @@ def run(args):
                 msg=exit_msg.split(":",1)[1]
                 if handle_GBD_MONITOR(msg,root,args):
                     sys.exit(event.getCode())
+            elif "CacheFilter" in exit_msg:
+                print(exit_msg)
+                root.system.workload.sendToGdb(exit_msg+"\n")
+                root.system.workload.triggerGDB(0,0,"",0);
             else:
                 print(exit_msg, "@", m5.curTick() ,"with",event.getCode())
                 sys.exit(event.getCode())
@@ -80,7 +85,11 @@ def main():
         args.readfile="m5out/boot/readfile"
         m5.options.outdir="m5out/boot"
         m5.core.setOutputDir(m5.options.outdir)
-
+    elif os.path.exists(args.readfile):
+        #readfile copy phase
+        shutil.copy(args.readfile,m5.options.outdir+"/readfile")
+        args.readfile=m5.options.outdir+"/readfile"
+    
     root = Root(full_system=True,sim_quantum=1)
     root.system = OpteeSystem(args)
     root.apply_config(args.param)

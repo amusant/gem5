@@ -156,7 +156,20 @@ class BaseCache(ClockedObject):
     tag_state_file = Param.String("","file in which tag")
     @cxxMethod
     def dumpCacheTags(self):
-        """return CacheTags"""
+        """return CacheTags: str"""
+        pass
+    @cxxMethod
+    def registerFilter(self,line_addr):
+        """register a filter that trigger a simulation exit when the specified line is received in the cache
+        Args:
+            line_addr (int): address for line to filter
+        """        
+        pass
+    @cxxMethod
+    def unregisterFilter(self,line_addr):
+        """unregister a line from the filter
+        Args:
+            line_addr (int): address for line to filter"""
         pass
 
 class Cache(BaseCache):

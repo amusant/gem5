@@ -9,6 +9,7 @@ import synchro
 import dataset
 import raw
 import store
+import correlate
 
 def reload_module(module):
     importlib.reload(module)

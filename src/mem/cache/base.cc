@@ -65,6 +65,7 @@
 #include "params/WriteAllocator.hh"
 #include "sim/cur_tick.hh"
 
+
 namespace gem5
 {
 
@@ -1171,7 +1172,7 @@ BaseCache::access(PacketPtr pkt, CacheBlk *&blk, Cycles &lat,
 
     DPRINTF(Cache, "%s for %s %s\n", __func__, pkt->print(),
             blk ? "hit " + blk->print() : "miss");
-    updateCacheView(true);
+    notifyCacheEvent(nullptr);
     if (pkt->req->isCacheMaintenance()) {
         // A cache maintenance operation is always forwarded to the
         // memory below even if the block is found in dirty state.
@@ -1296,7 +1297,7 @@ BaseCache::access(PacketPtr pkt, CacheBlk *&blk, Cycles &lat,
 
         updateBlockData(blk, pkt, has_old_data);
         DPRINTF(Cache, "%s new state is %s\n", __func__, blk->print());
-        updateCacheView();
+        notifyCacheEvent(blk);
         incHitCount(pkt);
 
         // When the packet metadata arrives, the tag lookup will be done while
@@ -1372,7 +1373,7 @@ BaseCache::access(PacketPtr pkt, CacheBlk *&blk, Cycles &lat,
 
         updateBlockData(blk, pkt, has_old_data);
         DPRINTF(Cache, "%s new state is %s\n", __func__, blk->print());
-        updateCacheView();
+        notifyCacheEvent(blk);
         incHitCount(pkt);
 
         // When the packet metadata arrives, the tag lookup will be done while
@@ -1515,7 +1516,7 @@ BaseCache::handleFill(PacketPtr pkt, CacheBlk *blk, PacketList &writebacks,
 
     DPRINTF(Cache, "Block addr %#llx (%s) moving from %s to %s\n",
             addr, is_secure ? "s" : "ns", old_state, blk->print());
-    updateCacheView();
+    notifyCacheEvent(blk);
     // if we got new data, copy it in (checking for a read response
     // and a response that has data is the same in the end)
     if (pkt->isRead()) {
@@ -1578,7 +1579,7 @@ BaseCache::allocateBlock(const PacketPtr pkt, PacketList &writebacks)
 
     // Insert new block at victimized entry
     tags->insertBlock(pkt, victim);
-    updateCacheView();
+    notifyCacheEvent(victim);
     // If using a compressor, set compression data. This must be done after
     // insertion, as the compression bit may be set.
     if (compressor) {
@@ -2420,6 +2421,8 @@ std::string BaseCache::dumpCacheTags(){
     return tags->print();
 }
 
+
+
 void
 BaseCache::updateCacheView(bool only_if_update_pending){
     
@@ -2449,6 +2452,49 @@ BaseCache::updateCacheView(bool only_if_update_pending){
         }
     }
 }
+
+bool BaseCache::registerFilter(Addr addr){
+    if(std::find(filterList.begin(),filterList.end(),addr)==filterList.end()){
+        filterList.push_back(addr);
+        return true;
+    }else{
+        return false;
+    }
+}
+bool BaseCache::unregisterFilter(Addr addr){
+    auto target=std::find(filterList.begin(),filterList.end(),addr);
+    if(target!=filterList.end()){
+        //found the filter to remove
+        filterList.erase(target);
+        return true;
+    }else{
+        return false;
+    }
+}
+void BaseCache::applyCacheFilter(CacheBlk* blk){
+    for(auto f : filterList){
+        //if the filter tag correspond to the blk tag
+        if(tags->extractTag(f)==blk->getTag()){
+            //filter is trigger
+            Tick when = curTick();
+            if(last_filter_trigger!=when){
+                std::ostringstream ss;
+                last_filter_trigger=when;
+                ss <<"CacheFilter:"<<name()<<":"<< std::hex << f;
+                exitSimLoop( ss.str(), 0, when, 0, true);
+
+            }
+        }
+    }
+}
+
+void BaseCache::notifyCacheEvent(CacheBlk* blk){
+
+    if(blk != nullptr)
+        applyCacheFilter(blk);
+    updateCacheView(blk==nullptr);//if no cacheblk are provided it means that we only want commit pending update
+}
+
 
 ///////////////
 //

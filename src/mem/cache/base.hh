@@ -1359,8 +1359,23 @@ class BaseCache : public ClockedObject
      */
     
     void updateCacheView(bool only_if_update_pending=false);
+    /**
+     * @brief This function centralize all event that should be trigger when cache is updated
+     * 
+     * @param updated_blk blk that got updated (if nullptr the function will check if there are event that have postponed update pending)
+     */
+    void notifyCacheEvent(CacheBlk* updated_blk=nullptr);
     std::string dumpCacheTags();
+    
+    private:
+    std::vector<Addr> filterList;
+    Tick last_filter_trigger=0;
+    void applyCacheFilter(CacheBlk* blk);
 
+    public:
+    bool registerFilter(Addr addr);
+    bool unregisterFilter(Addr addr);
+    
     /**
      * Serialize the state of the caches
      *

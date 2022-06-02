@@ -9,6 +9,7 @@ from matplotlib import cm
 from matplotlib.colors import ListedColormap, LinearSegmentedColormap
 import matplotlib.ticker as ticker
 import multiprocessing as mp
+import os
 
 from datapoint import *
 OUTPUT_FILE="res/output41.log"
@@ -21,10 +22,13 @@ GDB_FILE="res/gdb41.log"
 #window start
 #special
 #addr 
-def override_files(n):
+def select_files(n):
     global OUTPUT_FILE,GDB_FILE
-    OUTPUT_FILE="res/output"+n+".log"
-    GDB_FILE="res/gdb"+n+".log"
+    output_file="res/output"+str(n)+".log"
+    gdb_file="res/gdb"+str(n)+".log"
+    if(os.path.exists(output_file) and os.path.exists(gdb_file)):
+        OUTPUT_FILE=output_file
+        GDB_FILE=gdb_file
 
 def print_files():
     global OUTPUT_FILE,GDB_FILE
@@ -34,11 +38,16 @@ def extract():
     global OUTPUT_FILE,GDB_FILE
     do(OUTPUT_FILE,GDB_FILE)
 
+def do_n(n):
+    select_files(str(n))
+    global OUTPUT_FILE,GDB_FILE
+    do(OUTPUT_FILE,GDB_FILE)
 
 def do(outfile,gdbfile):
     global quit_ow_point_x,quit_iw_point_x
     global after_iw_point_x,after_iw_point_y,after_ow_point_x,after_ow_point_y
-    global all_t,all_y,all_i,all_p,special_list,result
+    global all_t,all_y,all_i,special_list,result
+    global all_p # type: list[DataPoint]
     global sw_list,sw_list_info,ew_list,ew_list_info
     global special_point_x,special_point_y
     global window_start_x,window_start_y
@@ -57,7 +66,7 @@ def do(outfile,gdbfile):
     all_t=[]
     all_y=[]
     all_i=[]
-    all_p=[]
+    all_p=[]# type: list[DataPoint]
     special_list=[]
 
     r_i=re.compile("i=>.* = (\d+)")
@@ -145,6 +154,7 @@ def do(outfile,gdbfile):
                     new_p.y=220
                     new_p.av=220
                     new_p.addr="special"
+                    new_p.setSpecial()
                     print("find",p.i)
                     special_point_x.append(p.t)
                     special_point_y.append(p.y)

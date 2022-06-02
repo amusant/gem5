@@ -25,7 +25,7 @@ There are 4 make files:
 - ``Makefile`` : it's the main makefile that handle gem5 configuration and main configuration of the project
 - ``host.mk`` : It's the makefile for building the host (victim) running on linux
 - ``attack.mk`` : it's the makefile for building the attack running on linux
-- ``ta_mk/sub.mk`` and ``ta_mk/Makefile`` which are both used to build the TA and are mostly configured through the main ``Makefile`` for the project.
+- ``ta_mk/sub.mk`` and ``ta_mk/Makefile``are both used to build the TA and are mostly configured through the main ``Makefile`` for the project.
 
 # Folders:
 
@@ -87,7 +87,15 @@ Most of the configuration has to be done in ``Makefile`` they are however other 
 - ``ta_mk/user_ta_header_defines.h`` contains information that are stored inside the application header and describe how the TA is loaded.
 - The ``TA_BINARY`` From the ``Makefile`` have to agree with the ``TA_UUID`` define from ``ta_mk/user_ta_header_defines.h`` 
 # Attacking
-   0x6062498 => 0x478 => 0x440 => [(0x440+i)//64 for i in range(0,0xf000,0x1000)]
+I use these line to dissassemble the victim and search for good victim lines:
+
+    aarch64-none-elf-objdump -S ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf --disassemble=mbedtls_mpi_exp_mod
+    aarch64-none-elf-objdump -S ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf --disassemble=mbedtls_mpi_montmul
+
+Current victim candidate :
+* 0x6062780 (0x6062740)
+* 0x6063180
+* 0x6063080
 ## foreign line
 
     0x8eb6e2740:2
@@ -112,6 +120,15 @@ Most of the configuration has to be done in ``Makefile`` they are however other 
     >>> addr_list[-9]
     0x803e3080:504
     >>> 
+
+## Idée de script :
+
+ne pas lancer l'attaque: Utiliser le cache flush depuis gdb pour faire une pseudo attack qui scan les ligne de cache à chaque event pour trouver de bone victimes :
+
+* Elle sont absente au event autres
+* Elle sont dans les bonnes espaces (0x600000)
+
+prospect
 
 
 # Contact

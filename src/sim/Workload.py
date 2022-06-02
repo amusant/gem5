@@ -38,7 +38,21 @@ class Workload(SimObject):
         "Wait for a remote GDB connection");
     @cxxMethod
     def sendToGdb(self,message):
-        """send a message to the GDB client"""
+        """send a message to the GDB client
+        Args:
+            message (str): message to send
+        """        
+        
+        pass
+    @cxxMethod
+    def triggerGDB(self,signal,ctx_id,stopReason,skipped_inst):
+        """ trigger a GDB trap event with the indicated parameters
+        Args:
+            signal (int): signal code (SIGKILL,SIGTRAP, ...)
+            ctx_id (int): context id (generally equivalent to thread id)
+            stopReason (str): "stop reason (see GDB remote protocol documentation)"
+            skipped_inst (int): number of instruction to skip
+        """         
         pass
     
 class KernelWorkload(Workload):

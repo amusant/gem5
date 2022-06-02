@@ -1,6 +1,8 @@
 import os
 import shutil
 import extract
+GDB_FILE="attack_gdb.log"
+
 def copy(src,n,allow_overwrite=False):
     outputfile_name=f"res/output{n}.log"
     gdb_name=f"res/gdb{n}.log"
@@ -17,19 +19,19 @@ def copy(src,n,allow_overwrite=False):
     if not os.path.exists(source_outputname):
         print(source_outputname,"(source) doesn't exist")
         return False
-    if not os.path.exists("gdb.log"):
-        print("gdb.log doesn't exist")
+    if not os.path.exists(GDB_FILE):
+        print(GDB_FILE,"doesn't exist")
         return False
-    shutil.copy("gdb.log",gdb_name)
-    print("copied gdb.log to",gdb_name)
+    shutil.copy(GDB_FILE,gdb_name)
+    print("copied",GDB_FILE,"to",gdb_name)
     shutil.copy(source_outputname,outputfile_name)
     print("copied",source_outputname,"to",outputfile_name)
     return True
 
 def copy_upd(src,n):
     copy(src,n)
-    extract.override_files(str(n))
+    extract.select_files(str(n))
     
 def copy_upd_OW(src,n):
     copy(src,n,True)
-    extract.override_files(str(n))
+    extract.select_files(str(n))

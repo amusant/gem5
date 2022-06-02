@@ -39,7 +39,7 @@ RM = rm
 MV= mv
 RMDIR= rmdir
 MKDIR= mkdir
-PWD=$(shell pwd)
+PWD=$(realpath $(shell pwd))
 
 #*************************************************************
 GEM5_PYTHONPATH = $(realpath $(GEM5_PATH)/configs/)
@@ -65,7 +65,7 @@ CC_DEFINE =
 #****************************************************************
 #OPTEE-TF-A
 #****************************************************************
-TFA_DIR:= ../../lib/optee_tf-a/
+TFA_DIR:= $(realpath ../../lib/optee_tf-a/)
 export M5_PATH = $(TFA_DIR):$(COMMON_SYSTEM):$(EXAMPLE_SYSTEM)
 TEEC_EXPORT=$(TFA_DIR)//out-br/staging/usr
 TA_DEV_KIT_DIR=$(TFA_DIR)/optee_os/out/arm/export-ta_arm64
@@ -145,7 +145,7 @@ BOOT_SYMBOL_FILES= $(TFA_DIR)/optee_os/out/arm/core/tee.elf $(TFA_DIR)/trusted-f
  $(TFA_DIR)/trusted-firmware-a/build/fvp/debug/bl1/bl1.elf $(TFA_DIR)/trusted-firmware-a/build/fvp/debug/bl31/bl31.elf\
   $(TFA_DIR)/trusted-firmware-a/build/fvp/debug/bl2u/bl2u.elf $(TFA_DIR)/linux/vmlinux $(TFA_DIR)/u-boot/u-boot
    
-BOOT_SYMBOL_DIR=$(TFA_DIR)/optee_os $(TFA_DIR)/trusted-firmware-a $(TFA_DIR)/u-boot
+BOOT_SYMBOL_DIR=$(TFA_DIR)/optee_os $(TFA_DIR)/trusted-firmware-a $(TFA_DIR)/u-boot $(PWD)/gdb
 GEM5_GDB_FLAGS=--debug-flags=Faults,ITS,Interrupt,GIC,Semihosting,CFI
 GDB_FLAGS= -ex 'set confirm off'  $(addprefix -ex 'dir ,$(addsuffix ',$(BOOT_SYMBOL_DIR)))\
 	$(subst >, ,$(addprefix -ex 'add-symbol-file ,$(addsuffix ',$(BOOT_SYMBOL_FILES)))) \
@@ -245,7 +245,7 @@ gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
 gdb_gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
 	gdb  -ex 'dir $(GEM5_PATH)' --args $(GEM5_DBG_CL)  $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB) --build-bootpoint
 tee_gdb: 
-	$(GDB) $(GDB_FLAGS) $(TFA_DIR)/optee_os/out/arm/core/tee.elf -ex 'target remote localhost:$(GDB_PORT)'
+	cd $(M5OUT_DIR) && $(GDB) $(GDB_FLAGS) $(TFA_DIR)/optee_os/out/arm/core/tee.elf -ex 'set $$gdb_port=$(GDB_PORT)' -ex 'eval "target remote localhost:%u",$$gdb_port'
 
 #***************************************************************************************************
 #Targets Disk,Host,TA and attack

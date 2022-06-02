@@ -46,15 +46,18 @@ class ExampleRunner(AutoBuildingRun):
         #RUN GEM5
         cpu_out=open(self.directory+"/cpu_out.log","w+")
         cpu_err=open(self.directory+"/cpu_err.log","w+")
-
+        error_code=-1
         print("running simulation for cpu=",self.cpu," pw=",hex(self.pw)," L2Size=",self.L2Size," L2Assoc=",self.L2Assoc," cpu_type=",self.cpu_type)
         print("Attack output in :",self.directory+"/"+self.output_file)
-        subprocess.run(args=[self.gem5_line,self.script,"--bin="+self.bin,"--auto_exit","--full_system", "--caches","--cpu_type=" +str(self.cpu_type),
-        "--cpu="+str(self.cpu),"--boot_args= -password "+str(hex(self.pw)), "--auto","--L2_size="+str(self.L2Size),"--L2_assoc="+str(self.L2Assoc)],
-        stdout=cpu_out,stderr=cpu_err,cwd=self.directory,env=self.env) 
+        while error_code!=0:
+            print("starting compute for "+self.directory)
+            return_state=subprocess.run(args=[self.gem5_line,self.script,"--bin="+self.bin,"--auto_exit","--full_system", "--caches","--cpu_type=" +str(self.cpu_type),
+            "--cpu="+str(self.cpu),"--boot_args= -password "+str(hex(self.pw)), "--auto","--L2_size="+str(self.L2Size),"--L2_assoc="+str(self.L2Assoc)],
+            stdout=cpu_out,stderr=cpu_err,cwd=self.directory,env=self.env) 
+            error_code=return_state.returncode
+            print("end of compute for "+self.directory,"=>",error_code)
         cpu_out.close()
         cpu_err.close()
-        print("end of compute for "+self.directory)
     def clean(self):
         os.remove(self.directory+"/cpu_out.log")
         os.remove(self.directory+"/cpu_err.log")

@@ -62,6 +62,7 @@ class ExampleRun:
             self.run_data[0]=zero
             self.run_data[1]=one
             self.run_data[2]=common
+            print("runs data extracted :",self.directory,"(",type(self.run_data),")")
     def extract_from_run_data(self):
         self.run_data=np.loadtxt(self.directory+"/run_data")
         self.run_data=np.transpose(self.run_data)

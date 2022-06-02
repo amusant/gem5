@@ -6,6 +6,8 @@
 #include "pp.h"
 
 #define CACHE_ALIGNED __attribute__((aligned (16384)))
+#define CACHE_ALIGNED2 __attribute__((aligned (8192)))
+#define REALIGNING_SKIP __asm("b 1f\n .align 14\n 1:");
 
 CACHE_ALIGNED bsize_t PpSize_to_bsize(size_t s){
     return log2l(s);
@@ -74,13 +76,16 @@ CACHE_ALIGNED inline PpTime_t PpTask_delta_time(PpTask_t* pp_ta,int i){
 }
 
 
+
 CACHE_ALIGNED void PpTask_comp_stepindex(PpTask_t* pp_ta,PpVictim_t* victim,PpBool_t force_dir_pos){
     size_t index_mask=PpCacheInfo_index_mask(&(pp_ta->info));
     size_t assoc=pp_ta->info.assoc;
     size_t index_unknown=PpBsize_to_size(
             pp_ta->info.line_bsize+pp_ta->info.index_bsize- pp_ta->info.pageoffset_bsize
             );//account for the part of the index we can't know because of virtual addressing
+    
     if(victim->probe_dir==PP_DIR_POS || force_dir_pos){//Positive Direction
+        REALIGNING_SKIP;
         switch(victim->state){
             case PP_VICTIM_TR_UKN:
             case PP_VICTIM_VIRT:
@@ -100,6 +105,7 @@ CACHE_ALIGNED void PpTask_comp_stepindex(PpTask_t* pp_ta,PpVictim_t* victim,PpBo
             break;
         }
     }else{//negative/reverse direction
+            REALIGNING_SKIP;
             switch(victim->state){
                 case PP_VICTIM_TR_UKN:
                 case PP_VICTIM_VIRT:

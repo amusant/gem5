@@ -11,16 +11,20 @@ echo "second script call";
 echo "mounting /dev/vdb on /mnt"
 mount /dev/vdb /mnt -o sync
 #*********************************************
+#preparating victim
 xtest --install-ta /mnt/ta
-#
-#roi
 cd /mnt/
 
+
+#@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
 #ensure consitent result for the attack
 echo "lauching attack on /dev/ttyAMA2"
 /mnt/attack > /dev/ttyAMA2 &
 pidof attack | xargs taskset -p 0x4  #attack on thread 3
 sleep 0.1
+#@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+#lauching victim victim
 /mnt/main 1024 "test message" &
 pidof main | xargs taskset -p 0x1 # victim on thread 1
 #m5 exit

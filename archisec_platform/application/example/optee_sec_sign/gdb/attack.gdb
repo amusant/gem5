@@ -1,8 +1,9 @@
 source gdb/include.gdb
 
 define set_log
-    shell rm gdb.log
-    set logging file gdb.log
+    set logging off 
+    shell rm attack_gdb.log
+    set logging file attack_gdb.log
     set logging on 
     show logging
 end
@@ -18,7 +19,7 @@ end
 
 define print_next_i_f
     #breakpoint at the start of PpTask_probe
-    tb *0x448000
+    tb *0x450000
     commands
         print_curr_i
         cont
@@ -66,7 +67,7 @@ define nblimbs_break
 end
 
 
-define break_montmul
+define attack_montmul
     b bignum.c:2033
     commands
     echo montmul => 
@@ -78,7 +79,7 @@ end
 define setup_sym
     symbol-file 
     add-symbol-file ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
-    thread $victim
+    #thread $victim
     b rsa_exptmod.c:101
 end
 
@@ -86,18 +87,19 @@ define auto
     set pagination off
     symbol-file 
     add-symbol-file ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
-    thread $victim
+    #thread $victim
     tb rsa_exptmod.c:101
     commands
         setup_bn
+        echo "auto attack process"
     end
 end
 
 define setup_bn
     set_log
     shell date
-    break_montmul
-    temp_bn_break
+    attack_montmul
+    attack_wnd_entry
     bignum_progession
     tb bignum.c:2213
     commands
@@ -119,5 +121,5 @@ define setup_bn
         echo end exp_mod :\n
         print_next_i
     end
-    thread $victim
+    #thread $victim
 end

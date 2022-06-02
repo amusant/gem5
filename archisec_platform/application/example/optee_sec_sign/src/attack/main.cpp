@@ -57,7 +57,7 @@ int main(int argc, char* argv[]) {
    ta=PpTask_init(&ci);
    ta->aberrant_ct=300;
    //PpTask_t* ta=PpTask_init(&ci,0x60624C0,PP_VICTIM_PHYS);
-   vic1=PpVictim_init(0x6062740,PP_VICTIM_PHYS);//start of mont mul
+   vic1=PpVictim_init(0x6062780,PP_VICTIM_PHYS);//start of mont mul
    vic2=PpVictim_init(0x6063080,PP_VICTIM_PHYS);//before the continue when skipping zero (start of window)
    vic3=PpVictim_init(0x6063180,PP_VICTIM_PHYS);//after the window computing (during the Wbits dependant multiplication) (end of window)
    //montmut 0x6061ba4(0x6061b80) -> 0x6061c50 (0x6061c40) -> 0x6061c24 (0x6061c00) 

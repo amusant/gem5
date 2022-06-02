@@ -94,7 +94,7 @@ class ML_Extracter(ExtracterBase):
         runs=[self.run_instantiate(self.dir_run_pw(pw)) for pw in self.pw_set]
         self.run_results=[]
         i=0
-        THREAD_COUNT=30
+        THREAD_COUNT=10
         for j in range(0,len(runs),THREAD_COUNT):
             upper_bound=min(j+THREAD_COUNT,len(runs))
             print("batch [",j,":",upper_bound,"/",len(runs),"]")
@@ -105,7 +105,14 @@ class ML_Extracter(ExtracterBase):
                 i+=1
             for r in runs[j:j+THREAD_COUNT]:
                 r.isFinished()
-                self.run_results.append(r.run_data)
+                if(type(r.run_data)!=type(None)):
+                    if len(self.run_results)==0 or len(r.run_data[0])==len(self.run_results[-1][0]):
+                        self.run_results.append(r.run_data)
+                    else:
+                        exit(1)
+                else:
+                        exit(1)
+                
                 r.remove_dir()
         self.clean_build()
     

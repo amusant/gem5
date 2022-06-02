@@ -137,7 +137,7 @@ class MySystem(ArmSystem):
         self.voltage_domain = VoltageDomain(voltage="1.0V")
         self.realview = VExpress_GEM5_V2()
 
-        self.vncserver = VncServer()
+        self.vncserver = VncServer(port = 60000)
 
         self.iobus = IOXBar()
         self.bridge = Bridge(delay='50ns')

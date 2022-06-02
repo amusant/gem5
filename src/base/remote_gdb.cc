@@ -631,7 +631,7 @@ BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
             //dropping the trap we can't reschedule it
             //it would not be detected as the right breakpoint
             if(strcmp(stopReason,"hwbreak:")==0)return;
-            scheduleTrapEvent(id,signum,1);
+            scheduleTrapEvent(id,signum,1,std::string(stopReason));
             return;
         }
         //Changing current thread
@@ -670,6 +670,8 @@ BaseRemoteGDB::sendMessage(std::string message)
     send("O"+string2hexS(message));// stop reply packet that can be sent at any time
     return true;
 }
+
+
 
 void
 BaseRemoteGDB::incomingConnection(int revent)
@@ -820,7 +822,7 @@ BaseRemoteGDB::processCommands(int signum)
     GdbCommand::Context cmd_ctx;
     cmd_ctx.type = signum;
     std::vector<char> data;
-
+    rCmdCallCount=0;
     for (;;) {
         try {
             recv(data);
@@ -935,11 +937,12 @@ BaseRemoteGDB::getTrapEvent(ContextID id){
     return *ev;
 }
 void 
-BaseRemoteGDB::scheduleTrapEvent(ContextID id,int type,int delta){
+BaseRemoteGDB::scheduleTrapEvent(ContextID id,int type,int delta,std::string stopReason){
     TrapEvent& ev = getTrapEvent(id);
     ThreadContext* _tc=threads[id];
     panic_if(_tc==nullptr, "Unknown context id :%i",id);
     ev.type(type);
+    ev.stopReason(stopReason);
     if(!ev.scheduled())
         scheduleInstCommitEvent(&ev, delta,_tc);
 }
@@ -1473,6 +1476,7 @@ void BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
     Tick when = curTick();
     exitSimLoop("GDB_MONITOR:"+ message, 0, when, 0, true);
     send(ctx.args[0]+string2hexS("\n"));
+    rCmdCallCount+=1;
 }
 void
 BaseRemoteGDB::queryFThreadInfo(QuerySetCommand::Context &ctx)

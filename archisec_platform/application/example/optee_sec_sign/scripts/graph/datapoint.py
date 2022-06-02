@@ -10,6 +10,7 @@ class DataPoint:
     av=0
     sec=0
     def __init__(self,average=None,match=None,addr=None,i=None,t=None,ma=None,av=None,sec=None):
+        self.special=False
         if match is not None:
             self.addr=match.group(2)
             self.i=int(match.group(1))
@@ -55,6 +56,13 @@ class DataPoint:
                 return False
     def isAddr(self):
             return DataPoint.IS_ADDR(self.addr)
+    def isLabel(self):
+            return not DataPoint.isAddr(self)
+    #Special is used to ignore label that only contains info about progress of the algorithm
+    def setSpecial(self,val=True):
+            self.special=val
+    def isSpecial(self):
+            return self.special
     def __getattr__(self,name):
             if name=='x':
                 return self.t

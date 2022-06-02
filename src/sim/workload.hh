@@ -90,6 +90,8 @@ class Workload : public SimObject
     // Once trapping into GDB is no longer a special case routed through the
     // system object, this helper can be removed.
     bool trapToGdb(int signal, ContextID ctx_id);
+    
+    bool triggerGDB(int signal,ContextID ctx_id,std::string stopReason="",int skipped_inst=0);
     bool sendToGdb(std::string message);
 
     virtual void registerThreadContext(ThreadContext *tc);

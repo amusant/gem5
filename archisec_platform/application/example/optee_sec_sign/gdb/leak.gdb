@@ -11,7 +11,7 @@ define callibrateCacheCheck
 end
 
 define calliCache
-    tb *0x448000
+    tb *0x450000
     commands
         monitor callibrateCacheCheck:0,l2
         si
@@ -21,6 +21,8 @@ end
 define cache_check
     monitor cacheCheck:0,l2
 end
+
+
 
 define test_leak_start_wnd
     b bignum.c:2253
@@ -49,7 +51,7 @@ end
 define test_leak_on_attack
     if $leak_on_probe_on == 0
         #breakpoint at the start of PpTask_probe
-        tb *0x448000
+        tb *0x450000
         commands
             cache_check
             cont
@@ -60,7 +62,7 @@ end
 
 define leak_on_probe
     set $leak_on_probe_on=1
-    tb *0x448000
+    tb *0x450000
     commands
         cache_check
         leak_on_probe
@@ -111,17 +113,17 @@ define auto_leak
     end
 end
 
-define set_leak_log
-    shell rm gdb_leak.log
-    set logging file gdb_leak.log
+
+define set_leak_log #$arg0
+    shell rm $arg0
+    set logging file $arg0
     set logging overwrite
     set logging on 
     show logging
 end
 
-
 define setup_leaks 
-    set_leak_log
+    set_leak_log gdb_leak.log
     shell date
     montmul_leak
     entry_leak

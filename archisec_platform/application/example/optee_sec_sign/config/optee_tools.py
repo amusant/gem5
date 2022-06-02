@@ -119,6 +119,20 @@ def checkpoint_restore(ckpt_dir):
         m5._drain_manager.preCheckpointRestore()
         obj.loadState(ckpt)
     print("Checkpoint restored")
+def disableAttack():
+    file=open(m5.options.outdir+"/readfile","r")
+    lines=file.readlines()
+    attack_zone=False
+    for i in range(len(lines)):
+        if lines[i][0:3]=="#@@":
+            attack_zone=not attack_zone
+            continue
+        if attack_zone:
+            lines[i]="#"+lines[i]
+    file.close()
+    file=open(m5.options.outdir+"/readfile","w+")
+    file.write("".join(lines))
+    file.close()
 
 #return True tp quit
 def handle_GBD_MONITOR(message,root,args):
@@ -151,6 +165,28 @@ def handle_GBD_MONITOR(message,root,args):
                 code.interact(local=locals())
             except SystemExit:
                 pass
+            continue
+        
+        m=re.search("^disableAttack$",c)
+        if m:
+            disableAttack()
+            continue
+        m=re.search("^dumpCacheRaw:",c)
+        if m:
+            cache=None
+            m=re.search("^dumpCacheRaw:(\d+),(\d+),(.+)",c)
+            if m:
+                cluster_i=int(m.group(1))
+                cpu_i=int(m.group(2))
+                cache_member=m.group(3)
+                cache=root.system._clusters[cluster_i].cpus[cpu_i].__getattr__(cache_member)
+            else:
+                m=re.search("^dumpCacheRaw:(\d+),(.+)",c)
+                cluster_i=int(m.group(1))
+                cache_member=m.group(2)
+                cache=root.system._clusters[cluster_i].__getattr__(cache_member)
+            #dumping cache
+            dump_cache(cache,root)
             continue
         m=re.search("^dumpCache:",c)
         if m:

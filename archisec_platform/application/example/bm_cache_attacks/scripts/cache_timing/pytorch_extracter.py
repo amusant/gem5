@@ -68,6 +68,7 @@ class NN_Extracter(ML_Extracter):
             return v
     def learn_model(self):
         i_n=len(self.run_results[0])
+        print([[len(a) for a in self.run_results[i]] for i in range(len(self.run_results))])
         self.run_results=np.array(self.run_results,dtype=np.float32)
         #lin=3
         #Lout=1=> 3+2*padding-(kernel_size-1)-1=0
@@ -205,7 +206,7 @@ class NN_Extracter(ML_Extracter):
 if __name__ == "__main__":
     #test procedure
 
-    e=NN_Extracter("res/cnn_exmaple1.save",pw=None,cpu=2,args=None)
+    e=NN_Extracter("res/cnn_exmaple3.save",pw=None,cpu=2,args=None)
     e.prepare()
     if(not e.isReady()):
         e.generate_dataset(3000)

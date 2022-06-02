@@ -180,7 +180,8 @@ class BaseRemoteGDB
     void addThreadContext(ThreadContext *_tc);
     void replaceThreadContext(ThreadContext *_tc);
     bool selectThreadContext(ContextID id);
-
+    //schedule a trap event with this properties
+    void scheduleTrapEvent(ContextID id,int type,int delta,std::string stopReason);
     void trap(ContextID id, int signum,const char* stopReason="");
     bool sendMessage(std::string message);
     /** @} */ // end of api_remote_gdb
@@ -274,6 +275,7 @@ class BaseRemoteGDB
     bool attached = false;
     bool threadSwitching = false;
     bool singleStepping = false;
+    int rCmdCallCount=0;
 
     System *sys;
 
@@ -290,20 +292,22 @@ class BaseRemoteGDB
       protected:
         int _type;
         ContextID _id;
+        std::string _stopReason="";
         BaseRemoteGDB *gdb;
-
       public:
         TrapEvent(BaseRemoteGDB *g) : gdb(g)
         {}
 
         void type(int t) { _type = t; }
         void id(ContextID id) { _id = id; }
-        void process() { gdb->trap(_id, _type); }
+        void stopReason(std::string stopReason) {_stopReason = stopReason;}
+        void stopReason(const char* stopReason) {_stopReason = std::string(stopReason);}
+        void process() { gdb->trap(_id, _type, _stopReason.c_str()); }
     };
     //one trap event per thread
     std::map<ContextID,TrapEvent*> trapEvents;
     TrapEvent& getTrapEvent(ContextID id);
-    void scheduleTrapEvent(ContextID id,int type,int delta);
+    
     /*
      * The interface to the simulated system.
      */
