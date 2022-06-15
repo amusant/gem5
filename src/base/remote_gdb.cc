@@ -658,6 +658,8 @@ BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
     }
 
     processCommands(signum);
+    //if (strcmp(stopReason,"hwbreak:")!=0)
+    //    singleStepping=false;//only protecting stepping over breakpoint
 }
 
 bool
@@ -1598,7 +1600,7 @@ BaseRemoteGDB::cmdStep(GdbCommand::Context &ctx)
 {
     //QF:in certains cases we have to consider 
     //we are doing a step-over breakpoint 
-    //which doesn't allow other thread ot interupt?
+    //which doesn't allow other thread to interupt?
     if (ctx.len) {
         const char *p = ctx.data;
         Addr new_pc = hex2i(&p);

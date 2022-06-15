@@ -2,11 +2,12 @@ import extract
 from datapoint import DataPoint
 import numpy as np
 import matplotlib.pyplot as plt
+import sampling
 
 def correlate():
     global label_cor
     label_cor=sort(extract.all_p)
-    draw(label_cor)
+    draw_lab(label_cor)
 def ressample_sum(min_t,max_t,y_vec_dict):
     x_vec=np.arange(min_t,max_t+1)
     y_vec_dict_out={}
@@ -17,6 +18,50 @@ def ressample_sum(min_t,max_t,y_vec_dict):
                 raise ValueError(f"invalid index:{(p.t-min_t)}!={p.t}")
             y_vec_dict_out[k][p.t-min_t]+=p.y
     return x_vec,y_vec_dict_out
+
+SIZE_INCH=80
+
+def ressample_point(points:list[DataPoint]):
+    min_t=None
+    max_t=None
+    for p in points:
+        if type(max_t)!=type(None):
+            if p.t>max_t:
+                max_t=p.t
+        else:
+             max_t=p.t
+        if type(min_t)!=type(None):
+            if p.t<min_t:
+                min_t=p.t
+        else:
+             min_t=p.t
+    print(min_t,max_t)
+    x_vec=np.arange(min_t,max_t)
+    y_vecs={}
+    j=0
+    i=0
+    while i < len(x_vec):
+        if x_vec[i]==points[j].t:
+                print("p:",j,"/",len(points),"x:",i,"/",len(x_vec),end='\r')
+                if points[j].isAddr():
+                    if not points[j].addr in y_vecs.keys():
+                        y_vecs[points[j].addr]=np.zeros(len(x_vec))
+                    y_vecs[points[j].addr][i]=points[j].y
+                if len(points)<=j:
+                    break
+        if points[j].t<=x_vec[i]:
+            j+=1
+        else:
+            i+=1
+    mu, sig = 0, 10000 # mean and standard deviation
+    def gaussian(x, mu, sig):
+        return np.exp(-np.power(x - mu, 2.) / (2 * np.power(sig, 2.)))
+    gauss_x=np.arange(-10*sig,10*sig)
+    gauss_y=gaussian(gauss_x,mu,sig)
+    for k in y_vecs.keys():
+        y_vecs[k]=np.convolve(y_vecs[k],gauss_y,mode='same')
+    return x_vec,y_vecs
+        
 
 def control_group(labels,points,horizon):
     lab_id=1
@@ -44,6 +89,36 @@ def control_group(labels,points,horizon):
     return out_labels
 
 def sort(all_p : list[DataPoint]):
+    HORIZON=1000000
+    labels=[p for p in all_p if p.isLabel()]
+    points=[p for p in all_p if p.isAddr()]
+    point_x,point_ys=sampling.sample(points,5000,10000)
+    labels=[l for l in labels if not l.isSpecial()]
+    control=control_group(labels,points,HORIZON)
+    labels+=control
+    label_cor={}
+        
+    #
+    for l in labels:
+        x_indices=np.where(abs(point_x-l.x)<HORIZON)
+        for k in point_ys.keys():
+            x_view=point_x[x_indices]
+            y_view=point_ys[k][x_indices]
+            if not l.name in label_cor.keys():
+                x_view-=int(np.mean(x_view))#centering
+                label_cor[l.name]=[x_view,{}]# x_vec,y_vec
+            if not k in label_cor[l.name][1].keys():
+                label_cor[l.name][1][k]=y_view
+            else:
+                if len(label_cor[l.name][1][k])==len(y_view):
+                    label_cor[l.name][1][k]+=y_view
+                else:
+                    print("illegal size:",len(y_view),len(label_cor[l.name][1][k]))
+                    label_cor[l.name][1][k][0:len(y_view)]+=y_view
+    
+    return label_cor
+
+def sort2(all_p : list[DataPoint]):
     HORIZON=10000
     labels=[p for p in all_p if p.isLabel()]
     points=[p for p in all_p if p.isAddr()]
@@ -78,7 +153,41 @@ def sort(all_p : list[DataPoint]):
         label_cor[k].append(new_dict)
     return label_cor
 
-def draw(label_cor):
+def draw_lab(label_cor):
+    fig_count=len(label_cor.keys())
+    
+    fig1,axes=plt.subplots(fig_count,1)
+    
+    #sorting point by address
+
+    i=0
+    size_inch=50
+    for l in label_cor.keys():
+        print("label:",l)
+        ax=axes[i]
+        x_vec=label_cor[l][0]
+        y_vec_dict=label_cor[l][1]
+        for k in y_vec_dict.keys():
+            print("keys:",k)
+            y_vec=y_vec_dict[k]
+            ax.plot(x_vec,y_vec,"-",label=k)
+        ax.margins(0)
+        ax.legend(loc='upper left')
+        min_t=min(x_vec)
+        max_t=max(x_vec)
+        print(min_t,max_t)
+        ax.set_xticks(np.linspace(min_t, max_t, size_inch))
+        ax.set_title(l)
+        i+=1
+
+    print("saving figure : res/correl.jpg")
+    fig1.set_size_inches(size_inch, 20, forward=False)
+
+    #fig1.set_tight_layout(True)
+    fig1.savefig("res/correl.jpg",dpi=800,bbox_inches='tight',pad_inches=0)
+    return
+
+def draw_lab2(label_cor):
     """
     draw label_cor
     Args:
@@ -119,7 +228,7 @@ def draw(label_cor):
         
     size_inch=80
     i=0
-    mu, sig = 0, 100 # mean and standard deviation
+    mu, sig = 0, 1000 # mean and standard deviation
     def gaussian(x, mu, sig):
         return np.exp(-np.power(x - mu, 2.) / (2 * np.power(sig, 2.)))
     

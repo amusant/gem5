@@ -140,7 +140,7 @@ def recompute_window(all_p,name):
     ax[1].set_xticks(np.linspace(0, max_t, 100))
     ax[0].set_title("in window")
     ax[1].set_title("out window")
-    print("saving figure")
+    print("saving figure","res/"+name+".png")
     fig2.set_size_inches(100, 8.5, forward=False)
     fig2.savefig("res/"+name+".png",dpi=250,bbox_inches='tight',pad_inches=0)
     plt.close(fig2)

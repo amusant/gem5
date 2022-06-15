@@ -1,4 +1,4 @@
-source gdb/include.gdb
+source include.gdb
 
 define set_log
     set logging off 
@@ -13,7 +13,7 @@ end
 define print_curr_i
     #thread $attack
     echo i=>
-    p $x26
+    p $x27
     #thread $victim
 end
 
@@ -78,7 +78,7 @@ end
 
 define setup_sym
     symbol-file 
-    add-symbol-file ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
+    add-symbol-file ../../../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
     #thread $victim
     b rsa_exptmod.c:101
 end
@@ -86,7 +86,7 @@ end
 define auto
     set pagination off
     symbol-file 
-    add-symbol-file ../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
+    add-symbol-file ../../../../lib/optee_tf-a//optee_os/out/arm/core/tee.elf
     #thread $victim
     tb rsa_exptmod.c:101
     commands

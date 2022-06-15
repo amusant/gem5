@@ -81,6 +81,7 @@ def raw_to_cnnSet(data):
     
     
 def learn(data:list):#list of pair out_vec,x_vec
+    global model
     torch.set_num_threads(10)
     data_cp=data.copy()
     for i in range(len(data_cp)):

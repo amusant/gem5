@@ -243,6 +243,10 @@ def handle_GBD_MONITOR(message,root,args):
             m5.checkpoint(os.path.join(cpt_dir))
             print("checkpoint taken")
             continue
+        m=re.search("^exit:(\w+)",c)
+        if m:
+            exit(int(m.group(1)))
+            continue
         m=re.search("^restore:(\w+)",c)
         if m:#doesn't work
             name=m.group(1)

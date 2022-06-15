@@ -2,9 +2,7 @@
 
 #ifndef ARM_V8_TIMING_H
 #define ARM_V8_TIMING_H
-#ifndef asm 
-#define asm __asm
-#endif 
+
 #include <stdint.h>
 #include "memory.h"
 
