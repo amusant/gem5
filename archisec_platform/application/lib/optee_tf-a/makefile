@@ -295,6 +295,19 @@ export: optee_client/out/export optee_os/out/arm/export-ta_arm64 optee_os/out/ar
 	mkdir export/client_arm64
 	cp -rf optee_client/out/export/usr/lib export/client_arm64/lib
 	cp -rf optee_client/out/export/usr/include export/client_arm64/include
+
+sources:linux buildroot trusted-firmware-a u-boot optee_client optee_os optee_test optee_benchmark
+dependancies-ubuntu:
+	sudo apt-get install android-tools-adb android-tools-fastboot autoconf \
+        automake bc bison build-essential ccache cscope curl device-tree-compiler \
+        expect flex ftp-upload gdisk  libattr1-dev libcap-dev \
+        libfdt-dev libftdi-dev libglib2.0-dev libhidapi-dev libncurses5-dev \
+        libpixman-1-dev libssl-dev libtool make \
+        mtools netcat python-crypto python3-crypto python-pyelftools \
+        python3-pycryptodome python3-pyelftools python3-serial \
+        rsync unzip uuid-dev xdg-utils xterm xz-utils zlib1g-dev
+
+
 clean_sources: 
 	$(RM) -rf linux
 	$(RM) -rf buildroot
