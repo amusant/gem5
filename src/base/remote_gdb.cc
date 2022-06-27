@@ -131,6 +131,8 @@
 
 #include <sys/signal.h>
 #include <unistd.h>
+#include <sys/time.h>
+#include <sys/select.h>
 
 #include <cassert>
 #include <csignal>
@@ -186,19 +188,20 @@ class HardBreakpoint : public PCEvent
 
     const std::string name() const override { return gdb->name() + ".hwbkpt"; }
 
-    void
+    bool
     process(ThreadContext *tc) override
     {
         if(gdb->attached)
             DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
         //if (tc == gdb->tc)
-        gdb->trap(tc->contextId(), gdb->getBreakSIG(),"hwbreak:");
+        return gdb->trap(tc->contextId(), gdb->getBreakSIG(),"hwbreak:");
     }
 };
 
 class HardWatchpoint : public MMUWatchPoint
 {
   private:
+    //this is the breakpoint that is setup by the watchpoint
     class WatchBreakpoint : public PCEvent
     {
         BaseRemoteGDB *gdb;
@@ -215,7 +218,7 @@ class HardWatchpoint : public MMUWatchPoint
 
         const std::string name() const override { return gdb->name() + ".wtbkpt"; }
 
-        void
+        bool
         process(ThreadContext *tc) override
         {
             DPRINTF(GDBMisc, "handling watchpoint breakpoint at %#x r:%s\n", pc(),stopReason);
@@ -223,7 +226,7 @@ class HardWatchpoint : public MMUWatchPoint
             wtchpt->bkpt=nullptr;//anticipating the delete after the trap, 
             //detaching the breakpoint from the watchpoint avoiding any deletion that would comme because of it
             
-            gdb->trap(tc->contextId(), gdb->getWatchSIG(),stopReason);
+            return gdb->trap(tc->contextId(), gdb->getWatchSIG(),stopReason);
             delete this;
         }
         ~WatchBreakpoint(){ 
@@ -619,27 +622,27 @@ BaseRemoteGDB::selectThreadContext(ContextID id)
 // present, but might eventually become meaningful. (XXX) It might
 // makes sense to use POSIX errno values, because that is what the
 // gdb/remote.c functions want to return.
-void
+bool
 BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
 {
     if (!attached)
-        return;
+        return false;
     if(tc->contextId() != id ){
         if(singleStepping || threadSwitching){
             DPRINTF(GDBMisc,"illegal thread context id = %i, expected %i %s",
                 id,tc->contextId(),(singleStepping?"single stepping": "thread switching"));
             //dropping the trap we can't reschedule it
             //it would not be detected as the right breakpoint
-            if(strcmp(stopReason,"hwbreak:")==0)return;
-            scheduleTrapEvent(id,signum,1,std::string(stopReason));
-            return;
+            if(strcmp(stopReason,"hwbreak:"))
+                scheduleTrapEvent(id,signum,1,std::string(stopReason));
+            return false;
         }
         //Changing current thread
         if (!selectThreadContext(id))
-            return;//thread id is invalid
+            return false;//thread id is invalid
     }
-
-
+    //reseting pipeline staling state
+    pipelineStalling=false;
     DPRINTF(GDBMisc, "trap: PC=%s\n", tc->pcState());
     
 
@@ -650,16 +653,18 @@ BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
         // Tell GDB the thread switch has completed.
         send("OK");
     } else {
-        // Tell remote host that an exception has occurred.
-        if(strlen(stopReason)>0)
-            send("T%02xcore:%x;thread:%x;%s;", signum,id+1,id+1,stopReason);
-        else
-            send("T%02xcore:%x;thread:%x;", signum,id+1,id+1);
+        if(signum>0){
+            // Tell remote host that an exception has occurred.
+            if(strlen(stopReason)>0)
+                send("T%02xcore:%x;thread:%x;%s;", signum,id+1,id+1,stopReason);
+            else
+                send("T%02xcore:%x;thread:%x;", signum,id+1,id+1);
+        }
     }
 
     processCommands(signum);
-    //if (strcmp(stopReason,"hwbreak:")!=0)
-    //    singleStepping=false;//only protecting stepping over breakpoint
+    DPRINTF(GDBMisc,"Resuming execution after trap\n");
+    return pipelineStalling;
 }
 
 bool
@@ -707,21 +712,39 @@ BaseRemoteGDB::incomingData(int revent)
     }
 }
 
+//allowing get byte to timeout
 uint8_t
-BaseRemoteGDB::getbyte()
+BaseRemoteGDB::getbyte(bool can_fail)
 {
     uint8_t b;
-    int res;
+    int res,retval;
     //Allow read to fail if it was interrupted by a signal (EINTR).
     errno = 0;
-    while ((res=::read(fd, &b, sizeof(b)))>0 || errno==EINTR){
-        if (res==sizeof(b))
-            return b;
-        DPRINTF(GDBMisc,"getbyte fail. retrying error=%i res=%i\n",errno,res);
-        errno = 0;
+    //preparing fd_sets
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(fd, &rfds);
+    //
+    struct timeval tv;
+    tv.tv_sec = 5; 
+    tv.tv_usec = 0;
+
+
+    //we only set up a timeout if we can fail
+    while ((retval=::select(fd+1, &rfds, NULL, NULL, (can_fail)?&tv:0) )>0|| errno==EINTR){
+            res=::read(fd, &b, sizeof(b));
+            if (res==sizeof(b))
+                return b;
+            DPRINTF(GDBMisc,"getbyte fail. retrying error=%i res=%i\n",errno,res);
+            errno = 0;
+            if(res==0)break;//
     }
-    DPRINTF(GDBMisc,"getbyte error=%i res=%i\n",errno,res);
-    throw BadClient("Couldn't read data from debugger.");
+    DPRINTF(GDBMisc,"getbyte timeout or error=%i retval=%i\n",errno,retval);
+    
+    if(can_fail)
+        return GDBEnd;//if failing we return GDBEnd
+    else
+        throw BadClient("Couldn't read data from debugger.");
 }
 
 void
@@ -750,8 +773,10 @@ BaseRemoteGDB::recv(std::vector<char>& bp)
         // track of the check sum.
         while (true) {
             c = getbyte();
-            if (c == GDBEnd)
-                break;
+            if (c == GDBEnd){
+                    break;
+            }
+
             c &= 0x7f;
             csum += c;
             bp.push_back(c);
@@ -776,6 +801,8 @@ BaseRemoteGDB::recv(std::vector<char>& bp)
                 bp.erase(begin, std::next(begin, 3));
             }
             break;
+        }else{
+             DPRINTF(GDBRecv, "Checksum failed\n");
         }
         // Otherwise, report that there was a mistake.
         putbyte(GDBBadP);
@@ -1399,13 +1426,14 @@ std::map<std::string, BaseRemoteGDB::QuerySetCommand>
     { "sThreadInfo", { &BaseRemoteGDB::querySThreadInfo } },
 };
 
-void
+bool 
 BaseRemoteGDB::queryC(QuerySetCommand::Context &ctx)
 {
     send("QC%x", encodeThreadId(tc->contextId()));
+    return true;
 }
 
-void
+bool
 BaseRemoteGDB::querySupported(QuerySetCommand::Context &ctx)
 {
     std::ostringstream oss;
@@ -1416,9 +1444,10 @@ BaseRemoteGDB::querySupported(QuerySetCommand::Context &ctx)
     for (const auto& feature : availableFeatures())
         oss << ';' << feature;
     send(oss.str());
+    return true;
 }
 
-void
+bool
 BaseRemoteGDB::queryXfer(QuerySetCommand::Context &ctx)
 {
     auto split = splitAt(ctx.args.at(0), ":");
@@ -1457,37 +1486,47 @@ BaseRemoteGDB::queryXfer(QuerySetCommand::Context &ctx)
     std::string encoded;
     encodeXferResponse(content, encoded, offset, length);
     send(encoded);
+    return true;
 }
-void
+bool
 BaseRemoteGDB::querySymbol(QuerySetCommand::Context &ctx)
 {
     send("OK");//The target does not need to look up any (more) symbols. 
+    return true;
 }
 
-void BaseRemoteGDB::queryAttached(QuerySetCommand::Context &ctx){
+bool
+BaseRemoteGDB::queryAttached(QuerySetCommand::Context &ctx)
+{
     std::string pid="";
     if (!ctx.args.empty() && !ctx.args[0].empty()){
          pid=ctx.args[0];
     }
     DPRINTF(GDBMisc, "QAttached : pid=%s\n",pid);
     send("1");//The remote server attached to an existing process.
+    return true;
 }
-void BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
+bool
+BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
     std::string message=hexS2string(ctx.args[0]);
     DPRINTF(GDBMisc, "Rcmd Quert: %s => %s\n", ctx.args[0],message);
-    Tick when = curTick();
-    exitSimLoop("GDB_MONITOR:"+ message, 0, when, 0, true);
+    //Tick when = curTick();
+    exitSimLoopNow("GDB_MONITOR:"+ message, 0, 0, true);
+    scheduleTrapEvent(tc->contextId(),-1,0,"");
     send(ctx.args[0]+string2hexS("\n"));
+    pipelineStalling=true;//stalling pipeline
     rCmdCallCount+=1;
+    return false;
 }
-void
+bool
 BaseRemoteGDB::queryFThreadInfo(QuerySetCommand::Context &ctx)
 {
     threadInfoIdx = 0;
     querySThreadInfo(ctx);
+    return true;
 }
 
-void
+bool
 BaseRemoteGDB::querySThreadInfo(QuerySetCommand::Context &ctx)
 {
     if (threadInfoIdx >= threads.size()) {
@@ -1498,6 +1537,7 @@ BaseRemoteGDB::querySThreadInfo(QuerySetCommand::Context &ctx)
         std::advance(it, threadInfoIdx++);
         send("m%x", encodeThreadId(it->second->contextId()));
     }
+    return true;
 }
 
 bool
@@ -1530,9 +1570,8 @@ BaseRemoteGDB::cmdQueryVar(GdbCommand::Context &ctx)
         }
     }
 
-    (this->*(query.func))(qctx);
 
-    return true;
+    return (this->*(query.func))(qctx);//now query can also stop trap
 }
 
 

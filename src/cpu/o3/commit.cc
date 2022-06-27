@@ -1104,8 +1104,10 @@ Commit::commitInsts()
                     
                     do {
                         oldpc = pc[tid].instAddr();
-                        thread[tid]->pcEventQueue.service(
-                                oldpc, thread[tid]->getTC());
+                        if(thread[tid]->pcEventQueue.service(
+                                oldpc, thread[tid]->getTC())){
+                                    count++;//An event want us to stop the tick/commit
+                                };
                         count++;
                     } while (oldpc != pc[tid].instAddr());
                     if (count > 1) {

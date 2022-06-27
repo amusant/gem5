@@ -278,16 +278,21 @@ optee_client/out/export: optee_client
 	cmake -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc -DCMAKE_INSTALL_PREFIX=optee_client/install/ -Hoptee_client -Boptee_client/build
 	$(MAKE) -C optee_client CROSS_COMPILE=aarch64-linux-gnu-
 	$(MAKE) -C optee_client CROSS_COMPILE=aarch64-linux-gnu- install
-#sudo apt-get install android-tools-adb android-tools-fastboot autoconf \
-#        automake bc bison build-essential ccache cscope curl device-tree-compiler \
-#        expect flex ftp-upload gdisk  libattr1-dev libcap-dev \
-#        libfdt-dev libftdi-dev libglib2.0-dev libhidapi-dev libncurses5-dev \
-#        libpixman-1-dev libssl-dev libtool make \
-#        mtools netcat python-crypto python3-crypto python-pyelftools \
-#        python3-pycryptodome python3-pyelftools python3-serial \
-#        rsync unzip uuid-dev xdg-utils xterm xz-utils zlib1g-dev\
+
+#dependancies
+depedancies-apt:
+	sudo apt-get install android-tools-adb android-tools-fastboot autoconf \
+        automake bc bison build-essential ccache cscope curl device-tree-compiler \
+        expect flex ftp-upload gdisk  libattr1-dev libcap-dev \
+        libfdt-dev libftdi-dev libglib2.0-dev libhidapi-dev libncurses5-dev \
+        libpixman-1-dev libssl-dev libtool make \
+        mtools netcat python-crypto python3-crypto python-pyelftools \
+        python3-pycryptodome python3-pyelftools python3-serial \
+        rsync unzip uuid-dev xdg-utils xterm xz-utils zlib1g-dev
 #this last one are not available under ubuntu 20.4 but they don't seem to be needed for the build to work:
 #sudo apt-get install iasl python-serial 
+
+
 export: optee_client/out/export optee_os/out/arm/export-ta_arm64 optee_os/out/arm/export-ta_arm32
 	mkdir export
 	cp -rf optee_os/out/arm/export-ta_arm32 export/

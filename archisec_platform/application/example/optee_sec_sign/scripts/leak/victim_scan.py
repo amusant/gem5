@@ -1,4 +1,5 @@
 import re
+from types import NoneType
 import numpy as np
 class AddrIter:
     def __init__(self,addr):
@@ -36,57 +37,83 @@ def compute_setlist(addr_list):
             set_list[id].incr(a.iter)
     return set_list
 
-def compute_scan(filename):
-    class VictimScan:
-        def get_contender(self,addr):
-                return [a for a in self.addr_list if a.set==addr.set and str(a)!=str(addr)]
-        def get_foreign_contender(self,addr):
-                return [a for a in self.addr_list if a.set==addr.set and str(a)!=str(addr) and "0x6" not in a]
-        def __init__(self,filename):
-            file=open(filename,"r")
-            self.addr_list=[]
-            self.set_list=[]
-            self.set_list_filtered=[]
-            entry=0
-            for l in file.readlines():
+class VictimScan:
+    """
+         addr_list
+         set_list:list of set with a counter of hit
+         set_list_filtered:list of set filtered
+    """
+    def get_contender(self,addr):
+             return [a for a in self.addr_list if a.set==addr.set and str(a)!=str(addr)]
+    def get_foreign_contender(self,addr):
+             return [a for a in self.addr_list if a.set==addr.set and str(a)!=str(addr) and "0x6" not in a]
+    def __init__(self,filename):
+         file=open(filename,"r")
+         self.addr_list=[]
+         self.set_list=[]
+         self.set_list_filtered=[]
+         entry=0
+         for l in file.readlines():
+             m=re.search("^\tAddr: (0x[a-f|\d]*).+ set: (0x[a-f|\d]*)",l)
+             if m:
+                 i=m.group(1)#addr
+                 s=m.group(2)#set
+                 if not i in self.addr_list:
+                     self.addr_list.append(AddrIter(i))
+                     self.addr_list[-1].set=m.group(2)
+                 else:
+                     ind=self.addr_list.index(i)
+                     self.addr_list[ind].incr()
+                 #set lists
+                 if not s in self.set_list:
+                     self.set_list.append(AddrIter(s))
+                     self.set_list[-1].entry=entry
+                 else:
+                     ind=self.set_list.index(s)
+                     if self.set_list[ind].entry!=entry:
+                         self.set_list[ind].incr()
+                     self.set_list[ind].entry=entry
+                 if "0x6" in i:
+                     if not s in self.set_list_filtered:
+                         self.set_list_filtered.append(AddrIter(s))
+                         self.set_list_filtered[-1].entry=entry
+                     else:
+                         ind=self.set_list_filtered.index(s)
+                         if self.set_list_filtered[ind].entry!=entry:
+                             self.set_list_filtered[ind].incr()
+                         self.set_list_filtered[ind].entry=entry
+             m=re.search("^dumpCacheRaw:0,l2",l)
+             if m:
+                 entry+=1
+                 print("entry:",entry)
+             
+         self.entry_count=entry
+         self.set_list.sort(reverse=True)
+         self.addr_list.sort(reverse=True)
+         self.addr_list_filtered=[a for a in self.addr_list if "0x6" in a.addr]
+         self.set_list_filtered.sort(reverse=True)
+         
+    def generate_vectors(self):
+        vectors=[]
+        with open(filename,"r") as f:
+            vec=[0]*1024#1024 sets
+            for l in f.readlines():
+                m=re.search("^dumpCacheRaw:",l)
+                if m:
+                    if type(vec)!=NoneType:
+                        vectors.append(vec)
+                    vec=[0]*1024
+                m=re.search("^no valid tags",l)
+                if m:
+                    vec=None
                 m=re.search("^\tAddr: (0x[a-f|\d]*).+ set: (0x[a-f|\d]*)",l)
                 if m:
-                    i=m.group(1)#addr
-                    s=m.group(2)#set
-                    if not i in self.addr_list:
-                        self.addr_list.append(AddrIter(i))
-                        self.addr_list[-1].set=m.group(2)
-                    else:
-                        ind=self.addr_list.index(i)
-                        self.addr_list[ind].incr()
-                    #set lists
-                    if not s in self.set_list:
-                        self.set_list.append(AddrIter(s))
-                        self.set_list[-1].entry=entry
-                    else:
-                        ind=self.set_list.index(s)
-                        if self.set_list[ind].entry!=entry:
-                            self.set_list[ind].incr()
-                        self.set_list[ind].entry=entry
-                    if "0x6" in i:
-                        if not s in self.set_list_filtered:
-                            self.set_list_filtered.append(AddrIter(s))
-                            self.set_list_filtered[-1].entry=entry
-                        else:
-                            ind=self.set_list_filtered.index(s)
-                            if self.set_list_filtered[ind].entry!=entry:
-                                self.set_list_filtered[ind].incr()
-                            self.set_list_filtered[ind].entry=entry
-                m=re.search("^dumpCacheRaw:0,l2",l)
-                if m:
-                    entry+=1
-                    print("entry:",entry)
-                
-            self.entry_count=entry
-            self.set_list.sort(reverse=True)
-            self.addr_list.sort(reverse=True)
-            self.addr_list_filtered=[a for a in self.addr_list if "0x6" in a.addr]
-            self.set_list_filtered.sort(reverse=True)
+                    addr=int(m.group(1),16)
+                    cset=m.groupe(2)
+                    vec[cset]=1
+        return vectors
+
+def compute_scan(filename):      
     return VictimScan(filename)
 
 SCAN_FOLDER="m5out/victim-scan/"
