@@ -182,7 +182,8 @@ class BaseRemoteGDB
     bool selectThreadContext(ContextID id);
     //schedule a trap event with this properties
     void scheduleTrapEvent(ContextID id,int type,int delta,std::string stopReason);
-    void trap(ContextID id, int signum,const char* stopReason="");
+    //trap can return true if it want the current tick/commit to be canceled (stalling the pipeline)
+    bool trap(ContextID id, int signum,const char* stopReason="");
     bool sendMessage(std::string message);
     /** @} */ // end of api_remote_gdb
 
@@ -247,7 +248,8 @@ class BaseRemoteGDB
     int fd;
 
     // Transfer data to/from GDB.
-    uint8_t getbyte();
+    //can_fail allow getbyte to fail (it will return in this case GDBEnd (maybe producing an unwanted command))
+    uint8_t getbyte(bool can_fail=false);
     void putbyte(uint8_t b);
 
     void recv(std::vector<char> &bp);
@@ -275,6 +277,8 @@ class BaseRemoteGDB
     bool attached = false;
     bool threadSwitching = false;
     bool singleStepping = false;
+
+    bool pipelineStalling=false;//set to true if a function want to stall the pipeline for one cycle
     int rCmdCallCount=0;
 
     System *sys;
@@ -422,8 +426,8 @@ class BaseRemoteGDB
 
             Context(const std::string &_name) : name(_name) {}
         };
-
-        using Func = void (BaseRemoteGDB::*)(Context &ctx);
+        // return True to continue and False to stop trap and resume execution
+        using Func = bool (BaseRemoteGDB::*)(Context &ctx);
 
         const char * const argSep;
         const Func func;
@@ -435,16 +439,16 @@ class BaseRemoteGDB
 
     static std::map<std::string, QuerySetCommand> queryMap;
 
-    void queryC(QuerySetCommand::Context &ctx);
-    void querySupported(QuerySetCommand::Context &ctx);
-    void queryXfer(QuerySetCommand::Context &ctx);
-    void querySymbol(QuerySetCommand::Context &ctx);
-    void queryRcmd(QuerySetCommand::Context &ctx);
-    void queryAttached(QuerySetCommand::Context &ctx);
+    bool queryC(QuerySetCommand::Context &ctx);
+    bool querySupported(QuerySetCommand::Context &ctx);
+    bool queryXfer(QuerySetCommand::Context &ctx);
+    bool querySymbol(QuerySetCommand::Context &ctx);
+    bool queryRcmd(QuerySetCommand::Context &ctx);
+    bool queryAttached(QuerySetCommand::Context &ctx);
 
     size_t threadInfoIdx = 0;
-    void queryFThreadInfo(QuerySetCommand::Context &ctx);
-    void querySThreadInfo(QuerySetCommand::Context &ctx);
+    bool queryFThreadInfo(QuerySetCommand::Context &ctx);
+    bool querySThreadInfo(QuerySetCommand::Context &ctx);
 
   protected:
     ThreadContext *context() { return tc; }

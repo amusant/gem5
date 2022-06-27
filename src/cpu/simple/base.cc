@@ -118,16 +118,19 @@ BaseSimpleCPU::BaseSimpleCPU(const BaseSimpleCPUParams &p)
     }
 }
 
-void
+bool
 BaseSimpleCPU::checkPcEventQueue()
 {
     Addr oldpc, pc = threadInfo[curThread]->thread->instAddr();
     do {
         oldpc = pc;
-        threadInfo[curThread]->thread->pcEventQueue.service(
-                oldpc, threadContexts[curThread]);
+        if (threadInfo[curThread]->thread->pcEventQueue.service(
+                oldpc, threadContexts[curThread])){
+                    return true;
+                }
         pc = threadInfo[curThread]->thread->instAddr();
     } while (oldpc != pc);
+    return false;
 }
 void
 BaseSimpleCPU::checkMmuWatchList(RequestPtr req, BaseMMU::Mode mode)

@@ -36,7 +36,7 @@
 namespace gem5
 {
 
-void
+bool
 SkipFuncBase::process(ThreadContext *tc)
 {
     [[maybe_unused]] TheISA::PCState oldPC = tc->pcState();
@@ -45,6 +45,7 @@ SkipFuncBase::process(ThreadContext *tc)
 
     DPRINTF(PCEvent, "skipping %s: pc = %s, newpc = %s\n", description,
             oldPC, tc->pcState());
+    return false;
 }
 
 } // namespace gem5

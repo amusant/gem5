@@ -34,6 +34,8 @@ RANLIB      = $(CROSS_COMPILE)ranlib$(SUFFIX)
 GDB 		= $(CROSS_COMPILE)gdb$(SUFFIX)
 GCC_LIB_DIR		 = $(CROSS_COMPILE:-=)/libc 
 
+
+HOST_GDB= gdb
 CP= cp
 RM = rm
 MV= mv
@@ -47,8 +49,10 @@ GEM5_PATH?=$(realpath $(PWD)/../../../../)
 
 
 GEM5 = build/ARM/gem5.opt
-GEM5_DBG_CL=$(GEM5_PATH)/build/ARM/gem5.debug
+GEM5_DBG = build/ARM/gem5.debug
+GEM5_DBG_CL=$(GEM5_PATH)/$(GEM5_DBG)
 GEM5_CL=$(GEM5_PATH)/$(GEM5)
+GEM5_CL=$(GEM5_DBG_CL) 
 #*************************************************************
 
 DEFAULT_PYTHONPATH=$(realpath $(PWD)/../../../common/configs/):$(GEM5_PYTHONPATH)
@@ -110,8 +114,8 @@ M5OUT_DIR?=m5out/$(CPU_TYPE)/
 CONFIG_FILE=optee_main.py
 GEM5_OPTIONS= -v --outdir=$(M5OUT_DIR)
 GEM5_DEBUG_FLAGS= --debug-flags=Exec,PMUVerbose,Faults,Arm,Cache
-GEM5_RELEASE_FLAGS=--debug-flags=Exec
-GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch
+GEM5_RELEASE_FLAGS=--debug-flags=Exec,GDBAll
+GEM5_QUIET_FLAGS= --dot-config=config.dot --debug-flags=IsaFake,MMUWatch,GDBAll,PCEvent
 ROI_DEBUG_FLAGS= IsaFake,Faults
 
 CONFIG_CPUS_OPTIONS= --num-cores $(CPU_COUNT) --cpu-freq 1GHz --cpu $(CPU_TYPE)
@@ -234,19 +238,23 @@ gem5_boot:  required_to_run $(TARGET_DISK)
 	$(GEM5_CL) $(GEM5_RELEASE_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --build-bootpoint
 gem5_boot_q:  required_to_run $(TARGET_DISK)
 	$(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --build-bootpoint
-gdb_gem5_boot_q:
-	gdb  -ex 'dir $(GEM5_PATH)' --args $(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --build-bootpoint
 
 #***************************************************************************				 
 #gem5 gdb debug
 #***************************************************************************
+gdb_gem5_boot_q:
+	$(HOST_GDB)  -ex 'dir $(GEM5_PATH)'  --args $(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) --build-bootpoint
+gdb_gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
+	$(HOST_GDB)  -ex 'dir $(GEM5_PATH)' --args $(GEM5_DBG_CL)  $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB) --build-bootpoint
+gdb_gem5_q:  system_semihosting $(TARGET_DISK)
+	$(HOST_GDB)  -ex 'dir $(GEM5_PATH)' --args $(GEM5_CL) $(GEM5_QUIET_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_AUTO_OPTIONS)
+#***************************************************************************
+#Application GDB
+#***************************************************************************
 gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
 	$(GEM5_CL) $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB)  --build-bootpoint
-gdb_gem5_boot_gdb:  system_semihosting $(TARGET_DISK)
-	gdb  -ex 'dir $(GEM5_PATH)' --args $(GEM5_DBG_CL)  $(GEM5_GDB_FLAGS) $(GEM5_OPTIONS) $(CONFIG_FILE_PATH) $(CONFIG_OPTIONS) $(CONFIG_OPTIONS_GDB) --build-bootpoint
 tee_gdb: 
 	cd $(M5OUT_DIR) && $(GDB) $(GDB_FLAGS) $(TFA_DIR)/optee_os/out/arm/core/tee.elf -ex 'set $$gdb_port=$(GDB_PORT)' -ex 'eval "target remote localhost:%u",$$gdb_port'
-
 #***************************************************************************************************
 #Targets Disk,Host,TA and attack
 #***************************************************************************************************

@@ -85,7 +85,8 @@ class BaseSimpleCPU : public BaseCPU
 
     const RegIndex zeroReg;
 
-    void checkPcEventQueue();
+    //checkPcEventQueue return true, if ane Event want the CPU tick to be reset
+    bool checkPcEventQueue();
     void checkMmuWatchList(RequestPtr req, BaseMMU::Mode mode);
     void swapActiveThread();
 

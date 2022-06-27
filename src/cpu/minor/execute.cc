@@ -851,7 +851,8 @@ Execute::tryPCEvents(ThreadID thread_id)
     Addr oldPC;
     do {
         oldPC = thread->instAddr();
-        cpu.threads[thread_id]->pcEventQueue.service(oldPC, thread);
+        if(cpu.threads[thread_id]->pcEventQueue.service(oldPC, thread))
+            num_pc_event_checks++;
         num_pc_event_checks++;
     } while (oldPC != thread->instAddr());
 
