@@ -2,7 +2,7 @@
 #compatibility mode for windows and linux
 #*******************************************************
 ARCH          ?= aarch64
-CROSS_COMPILE ?= aarch64-linux-gnu-
+CROSS_COMPILE ?= aarch64-none-linux-gnu-
 SUFFIX:=
 test:= $(shell $(CROSS_COMPILE)gcc.exe --version 2>/dev/null)
 ifdef test

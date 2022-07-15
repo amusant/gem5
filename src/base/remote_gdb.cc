@@ -645,6 +645,9 @@ BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
     pipelineStalling=false;
     DPRINTF(GDBMisc, "trap: PC=%s\n", tc->pcState());
     
+    if (strcmp("monitor_return",stopReason)==0){
+        send(string2hexS("Monitor return\n"));
+    }    
 
     clearSingleStep();
 
@@ -1052,7 +1055,7 @@ BaseRemoteGDB::removeHardBreak(Addr addr, size_t len)
 void
 BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta,ThreadContext* _tc)
 {
-    if (delta == 0 && _tc->status() != ThreadContext::Active) {
+    if (delta == 0 && _tc->status() != ThreadContext::Active && !pipelineStalling) {
         // If delta is zero, we're just trying to wait for an instruction
         // boundary. If the CPU is not active, assume we're already at a
         // boundary without waiting for the CPU to eventually wake up.
@@ -1506,14 +1509,26 @@ BaseRemoteGDB::queryAttached(QuerySetCommand::Context &ctx)
     send("1");//The remote server attached to an existing process.
     return true;
 }
+
+void
+BaseRemoteGDB::MonitorCallEvent::process(){
+    {
+        //schedule a trap event
+        gdb.scheduleTrapEvent(id,-1,0,"monitor_return");
+        //gdb.send(string2hexS("Monitor Call\n"));
+        GlobalSimLoopExitEvent::process();
+    }                
+}
+BaseRemoteGDB::MonitorCallEvent::~MonitorCallEvent(){
+    warn("Monitor call global event deleted");
+}
+
 bool
 BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
     std::string message=hexS2string(ctx.args[0]);
     DPRINTF(GDBMisc, "Rcmd Quert: %s => %s\n", ctx.args[0],message);
     //Tick when = curTick();
-    exitSimLoopNow("GDB_MONITOR:"+ message, 0, 0, true);
-    scheduleTrapEvent(tc->contextId(),-1,0,"");
-    send(ctx.args[0]+string2hexS("\n"));
+    new MonitorCallEvent(*this,tc->contextId(),"GDB_MONITOR:"+ message, 0);
     pipelineStalling=true;//stalling pipeline
     rCmdCallCount+=1;
     return false;

@@ -59,6 +59,7 @@
 #include "cpu/mmu_watch.hh"
 #include "sim/debug.hh"
 #include "sim/eventq.hh"
+#include "sim/sim_events.hh"
 
 /*
  * This file implements a client for the GDB remote serial protocol as
@@ -185,8 +186,7 @@ class BaseRemoteGDB
     //trap can return true if it want the current tick/commit to be canceled (stalling the pipeline)
     bool trap(ContextID id, int signum,const char* stopReason="");
     bool sendMessage(std::string message);
-    /** @} */ // end of api_remote_gdb
-
+    /** @} */ // end of api_remote_gdb}
     template <class GDBStub, class ...Args>
     static BaseRemoteGDB *
     build(Args... args)
@@ -290,7 +290,18 @@ class BaseRemoteGDB
 
     EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::connect> connectEvent;
     EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::detach>  disconnectEvent;
-
+    class MonitorCallEvent : public GlobalSimLoopExitEvent
+    {
+      BaseRemoteGDB& gdb;
+      ContextID id;
+      public: 
+      MonitorCallEvent(BaseRemoteGDB& gdb,ContextID id,const std::string &_cause,
+                  int code): 
+                  GlobalSimLoopExitEvent(_cause,code), gdb(gdb),id(id)
+                  {};
+      void process() override;
+      ~MonitorCallEvent() override;
+    };
     class TrapEvent : public Event
     {
       protected:
