@@ -48,10 +48,10 @@ def control_group(labels,points,horizon):
     return out_labels
 
 def sort(all_p : list[DataPoint]):
-    HORIZON=1000000
+    HORIZON=2000000
     labels=[p for p in all_p if p.isLabel()]
     points=[p for p in all_p if p.isAddr()]
-    point_x,point_ys=sampling.sample(points,5000,20000)
+    point_x,point_ys=sampling.sample(points,5000,50000)
     labels=[l for l in labels if not l.isSpecial()]
     control=control_group(labels,points,HORIZON)
     labels+=control
@@ -85,7 +85,7 @@ def draw_lab(label_cor):
     #sorting point by address
 
     i=0
-    size_inch=50
+    size_inch=20
     for l in label_cor.keys():
         print("label:",l)
         ax=axes[i]

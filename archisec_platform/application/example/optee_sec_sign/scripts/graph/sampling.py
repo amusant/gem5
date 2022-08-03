@@ -37,7 +37,7 @@ def gaussian_filter(y_vecs,x_vec,sigma,delta):
     gauss_y=gaussian(gauss_x)
     for k in y_vecs.keys():
         y_vecs[k]=np.convolve(y_vecs[k],gauss_y,mode='same')
-    x_vec-=gauss_delay
+    #x_vec-=gauss_delay
     return x_vec,y_vecs
 
 def sample(points:list[DataPoint],delta,sigma=None):
