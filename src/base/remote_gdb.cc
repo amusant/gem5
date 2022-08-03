@@ -1356,21 +1356,11 @@ BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
             new_ctx.cmd = &(cmd_it->second);
 
             return (this->*(new_ctx.cmd->func))(new_ctx);
-                
-    } catch (BadClient &e) {
-            if (e.warning)
-                warn(e.warning);
-            detach();
-    } catch (Unsupported &e) {
-            send("");
+    //catching errors: we don't need to catch anything else 
+    //as it will be handled by processCommands
     } catch (CmdError &e) {
             send(e.error);
-    } catch (std::exception &e) {
-            panic("Unrecognized GDB exception: %s", e.what());
-    } catch (...) {
-            panic("Unrecognized GDB exception.");
     }
-
     return false;
 }
 

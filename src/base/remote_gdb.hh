@@ -379,6 +379,7 @@ class BaseRemoteGDB
 
         GdbCommand(const char *_name, Func _func) : name(_name), func(_func) {}
     };
+    static std::map<char, GdbCommand> commandMap;
     struct GdbMultiLetterCommand
     {
       public:
@@ -399,7 +400,7 @@ class BaseRemoteGDB
         GdbMultiLetterCommand(const char *_name, Func _func) : name(_name), func(_func) {}
     };
 
-    static std::map<char, GdbCommand> commandMap;
+    
     static std::map<std::string, GdbMultiLetterCommand> multiLetterMap;
 
     bool cmdUnsupported(GdbCommand::Context &ctx);
