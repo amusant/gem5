@@ -232,6 +232,19 @@ digit2i(char c)
         return -1;
 }
 
+//convert a string to a hex encoded string
+std::string
+string2hexS(std::string in)
+{
+   std::string out="";
+   for (auto ch : in){
+       char temp[3]="  ";
+        std::snprintf(temp,3,"%02hhx",ch);
+        out.append(temp);
+   }
+   return out;
+}
+
 // Convert the low 4 bits of an integer into an hex digit.
 char
 i2digit(int n)
@@ -917,7 +930,10 @@ void
 BaseRemoteGDB::sendSPacket(int errnum){
        send("S%02x",errnum);
 }
-
+void
+BaseRemoteGDB::sendOPacket(const std::string message){
+   send("O"+string2hexS(message));
+}
 void
 BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta)
 {
