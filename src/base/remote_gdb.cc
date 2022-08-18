@@ -934,14 +934,16 @@ BaseRemoteGDB::sendTPacket(int errnum, ContextID id,
     const std::string& stopReason)
 {
     if (!stopReason.empty()){
-        send("T%02xcore:%x;thread:%x;%s;", errnum,id+1,id+1,stopReason);
+        send("T%02xcore:%x;thread:%x;%s;", convSignumForArch(errnum),
+            id+1,id+1,stopReason);
     }else{
-        send("T%02xcore:%x;thread:%x;", errnum,id+1,id+1);
+        send("T%02xcore:%x;thread:%x;", convSignumForArch(errnum),
+            id+1,id+1);
     }
 }
 void
 BaseRemoteGDB::sendSPacket(int errnum){
-       send("S%02x",errnum);
+       send("S%02x",convSignumForArch(errnum));
 }
 void
 BaseRemoteGDB::sendOPacket(const std::string message){

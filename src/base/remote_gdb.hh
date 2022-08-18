@@ -188,7 +188,11 @@ class BaseRemoteGDB
         else
             return nullptr;
     }
-
+  protected:
+    //convert the signum to the right version for current architecture
+    virtual int convSignumForArch(int signum){
+      return signum;
+    }
   private:
     /*
      * Connection to the external GDB.

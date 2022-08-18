@@ -116,7 +116,8 @@ class RemoteGDB : public BaseRemoteGDB
 
     AArch32GdbRegCache regCache32;
     AArch64GdbRegCache regCache64;
-
+  protected:
+  int convSignumForArch(int signum) override;
   public:
     RemoteGDB(System *_system, int _port);
     BaseGdbRegCache *gdbRegs() override;
@@ -128,6 +129,7 @@ class RemoteGDB : public BaseRemoteGDB
     };
     bool getXferFeaturesRead(const std::string &annex,
                              std::string &output) override;
+
 };
 
 } // namespace ArmISA
