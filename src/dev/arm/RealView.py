@@ -1042,7 +1042,8 @@ Memory map:
 
    0x40000000-0x7fffffff: Ext. AXI: Used as PCI memory
 
-   0x80000000-X: DRAM
+   0x80000000-0x100000000: DRAM1
+   0x880000000-X: DRAM2
 
 Interrupts:
       0- 15: Software generated interrupts (SGIs)
@@ -1084,8 +1085,11 @@ Interrupts:
 
     """
 
-    # Everything above 2GiB is memory
-    _mem_regions = [ AddrRange('2GiB', size='510GiB') ]
+    # Everything above 2GiB is memory (but it is split in two part)
+    _mem_regions = [
+                    AddrRange(0x80000000, size='2GiB'),
+                    AddrRange(0x880000000, size='510GiB')
+                    ]
 
     _off_chip_ranges = [
         # CS1-CS5
