@@ -31,6 +31,7 @@
 #include <set>
 #include <tuple>
 
+#include "base/gdb_signals.hh"
 #include "base/loader/object_file.hh"
 #include "base/loader/symtab.hh"
 #include "enums/ByteOrder.hh"
@@ -91,7 +92,7 @@ class Workload : public SimObject
 
     // Once trapping into GDB is no longer a special case routed through the
     // system object, this helper can be removed.
-    bool trapToGdb(int signal, ContextID ctx_id);
+    bool trapToGdb(GDBSignal sig,ContextID ctx_id);
     bool sendToGdb(std::string msg);
 
     virtual void registerThreadContext(ThreadContext *tc);
