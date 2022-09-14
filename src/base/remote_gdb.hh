@@ -300,7 +300,7 @@ class BaseRemoteGDB
                   GlobalSimLoopExitEvent(_cause,code), gdb(gdb),id(id)
                   {};
       void process() override;
-      ~MonitorCallEvent() override;
+      ~MonitorCallEvent();
     };
     class TrapEvent : public Event
     {
@@ -380,6 +380,7 @@ class BaseRemoteGDB
         GdbCommand(const char *_name, Func _func) : name(_name), func(_func) {}
     };
     static std::map<char, GdbCommand> commandMap;
+
     struct GdbMultiLetterCommand
     {
       public:
@@ -400,7 +401,6 @@ class BaseRemoteGDB
         GdbMultiLetterCommand(const char *_name, Func _func) : name(_name), func(_func) {}
     };
 
-    
     static std::map<std::string, GdbMultiLetterCommand> multiLetterMap;
 
     bool cmdUnsupported(GdbCommand::Context &ctx);

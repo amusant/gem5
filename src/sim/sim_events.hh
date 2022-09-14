@@ -71,7 +71,7 @@ class GlobalSimLoopExitEvent : public GlobalEvent
     int getCode() const { return code; }
 
     virtual void process();     // process event
-    virtual ~GlobalSimLoopExitEvent (){warn("Sim loop event destroyed");};
+    ~GlobalSimLoopExitEvent (){};
     virtual const char *description() const;
 };
 
