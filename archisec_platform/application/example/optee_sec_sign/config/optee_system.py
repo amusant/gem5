@@ -19,6 +19,7 @@ from common import ObjectList
 from optee_misc import *
 from optee_cluster import *
 from contextlib import redirect_stderr
+from optee_cpu import *
 have_kvm = "ArmV8KvmCPU" in ObjectList.cpu_list.get_names()
 have_fastmodel = "FastModelCortexA76" in ObjectList.cpu_list.get_names()
 
@@ -223,29 +224,6 @@ class OpteeSystem(ArmSystem):
 
 
 
-# Pre-defined CPU configurations. Each tuple must be ordered as : (cpu_class,
-# l1_icache_class, l1_dcache_class, walk_cache_class, l2_Cache_class). Any of
-# the cache class may be 'None' if the particular cache is not present.
-cpu_types = {
-
-    "atomic" : ( AtomicSimpleCPU, AtomicSimpleCPU, None, None, None, None),
-    "minor" : (MinorCPU,AtomicSimpleCPU,
-               L1I, L1D,
-               WalkCache,
-               L2),
-    "timing" : (TimingSimpleCPU,AtomicSimpleCPU,
-               HPI.HPI_ICache, HPI.HPI_DCache,
-              HPI.HPI_WalkCache,
-              HPI.HPI_L2),
-    "hpi" : ( HPI.HPI,AtomicSimpleCPU,
-              HPI.HPI_ICache, HPI.HPI_DCache,
-              HPI.HPI_WalkCache,
-              HPI.HPI_L2),
-    "O3" : ( DerivO3CPU,AtomicSimpleCPU,
-              HPI.HPI_ICache, HPI.HPI_DCache,
-              HPI.HPI_WalkCache,
-              HPI.HPI_L2)
-}
 
 def create_cow_image(name):
     """Helper function to create a Copy-on-Write disk image"""
