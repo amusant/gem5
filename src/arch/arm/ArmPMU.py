@@ -39,7 +39,7 @@ from m5.SimObject import *
 from m5.params import *
 from m5.params import isNullPointer
 from m5.proxy import *
-from m5.objects.Gic import ArmInterruptPin, ArmPPI, ArmSPI
+from m5.objects.Gic import ArmInterruptPin, ArmPPI,ArmSPI
 from m5.util.fdthelper import *
 
 class ProbeEvent(object):
@@ -183,7 +183,6 @@ class ArmPMU(SimObject):
     def generateDeviceTree(self, state):
         # For simplicity we just support PPIs for DTB autogen otherwise
         # it would be difficult to construct a ordered list of SPIs
-        
         interrupts=[]
         #Creating an attribute to store the list of interrupts
         if not hasattr(state,"pmu_interrupt"):
@@ -197,7 +196,8 @@ class ArmPMU(SimObject):
         node.appendCompatible("arm,armv8-pmuv3")
         interrupts+=state.pmu_interrupt
         gic = self.platform.unproxy(self).gic
-        #so the last time this node is overridden the interrupt list will be complete
+        #so the last time this node is overridden
+        # the interrupt list will be complete
         node.append(
                 FdtPropertyWords("interrupts",
                     sum([it.generateFdtProperty(gic)

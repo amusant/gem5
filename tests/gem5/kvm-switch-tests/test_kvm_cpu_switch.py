@@ -52,14 +52,14 @@ def test_kvm_switch(cpu: str, num_cpus: int, mem_system: str, length: str):
     verifiers = []
 
     if mem_system == "mesi_two_level":
-        protocol_to_use = "MESI_Two_Level"
+        protocol_to_use = None
         isa_to_use = constants.x86_tag
     elif mem_system == "mi_example":
-        protocol_to_use = None
+        protocol_to_use = "MI_example"
         isa_to_use = constants.x86_tag
     else:
         protocol_to_use = None
-        isa_to_use = constants.gcn3_x86_tag
+        isa_to_use = constants.vega_x86_tag
 
     gem5_verify_config(
         name=name,
@@ -79,15 +79,15 @@ def test_kvm_switch(cpu: str, num_cpus: int, mem_system: str, length: str):
             str(num_cpus),
             "--mem-system",
             mem_system,
-            "--override-download",
             "--resource-directory",
             resource_path,
             "--kernel-args=''",
         ],
         valid_isas=(isa_to_use,),
-        valid_hosts=constants.supported_hosts,
+        valid_hosts=(constants.host_x86_64_tag,),
         protocol=protocol_to_use,
         length=length,
+        uses_kvm=True,
     )
 
 
@@ -106,21 +106,15 @@ test_kvm_switch(
     cpu="timing", num_cpus=4, mem_system="classic", length=constants.quick_tag
 )
 
+### The long (nightly) tests ####
+
 test_kvm_switch(
     cpu="timing",
     num_cpus=4,
     mem_system="mi_example",
-    length=constants.quick_tag,
-)
-
-### The long (nightly) tests ####
-
-test_kvm_switch(
-    cpu="atomic",
-    num_cpus=1,
-    mem_system="mesi_two_level",
     length=constants.long_tag,
 )
+
 test_kvm_switch(
     cpu="timing",
     num_cpus=1,

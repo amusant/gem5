@@ -66,9 +66,9 @@ gem5_verify_config(
     config_args=[
         "x86-m5-exit",
         "atomic",
-        "--override-download",
         "--resource-directory",
         resource_path,
+        "x86",
     ],
-    valid_isas=(constants.gcn3_x86_tag,),
+    valid_isas=(constants.vega_x86_tag,),
 )

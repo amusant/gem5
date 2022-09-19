@@ -24,7 +24,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from m5.params import *
-from m5.SimObject import SimObject, cxxMethod
+from m5.SimObject import SimObject,cxxMethod
 
 from m5.objects.SimpleMemory import *
 
@@ -77,7 +77,7 @@ class KernelWorkload(Workload):
 class SEWorkloadMeta(type(Workload)):
     all_se_workload_classes = []
     def __new__(mcls, name, bases, dct):
-        cls = super(SEWorkloadMeta, mcls).__new__(mcls, name, bases, dct)
+        cls = super().__new__(mcls, name, bases, dct)
         SEWorkloadMeta.all_se_workload_classes.append(cls)
         return cls
 
@@ -85,6 +85,7 @@ class SEWorkload(Workload, metaclass=SEWorkloadMeta):
     type = 'SEWorkload'
     cxx_header = "sim/se_workload.hh"
     cxx_class = 'gem5::SEWorkload'
+    abstract = True
 
     @classmethod
     def _is_compatible_with(cls, obj):
@@ -110,10 +111,6 @@ class SEWorkload(Workload, metaclass=SEWorkloadMeta):
         if len(options) > 1:
             raise ValueError("More than one SE workload is compatible with %s")
         elif len(options) < 1:
-            # For now, fall back to the base class if there are no matches.
-            # After we've had a chance to implement everything, this default
-            # can be removed since this should always find exactly one match.
-            return SEWorkload(*args, **kwargs)
             raise ValueError("No SE workload is compatible with %s", path)
 
         return options[0](*args, **kwargs)

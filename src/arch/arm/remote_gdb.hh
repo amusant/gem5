@@ -70,7 +70,7 @@ class RemoteGDB : public BaseRemoteGDB
   int getWatchSIG() override{return 4;/*SIGILL;*/}
  
   protected:
-    bool acc(Addr addr, size_t len);
+    bool acc(Addr addr, size_t len) override;
 
     class AArch32GdbRegCache : public BaseGdbRegCache
     {
@@ -123,18 +123,22 @@ class RemoteGDB : public BaseRemoteGDB
 
     AArch32GdbRegCache regCache32;
     AArch64GdbRegCache regCache64;
-
+  protected:
+  int convSignumForArch(int signum) override;
   public:
     RemoteGDB(System *_system, int _port);
-    BaseGdbRegCache *gdbRegs();
+    BaseGdbRegCache *gdbRegs() override;
+    bool checkBpKind(size_t kind) override;
     std::vector<std::string>
-    availableFeatures() const
+    availableFeatures() const override
     {
         std::vector<std::string> features=BaseRemoteGDB::availableFeatures();
         features.push_back("qXfer:features:read+");
         return features;
     };
-    bool getXferFeaturesRead(const std::string &annex, std::string &output);
+    bool getXferFeaturesRead(const std::string &annex,
+                             std::string &output) override;
+
 };
 
 } // namespace ArmISA

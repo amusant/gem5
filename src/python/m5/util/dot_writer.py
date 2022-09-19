@@ -149,11 +149,17 @@ def dot_create_cluster(simNode, full_path, label):
             ini_strings.append(str(param) + "&#61;" +
                                simNode._values[param].ini_str())
     # join all the parameters with an HTML newline
+    # Pydot limit line length to 16384.
+    # Account for the quotes added later around the tooltip string
     tooltip = "&#10;\\".join(ini_strings)
+    max_tooltip_length = 16384 - 2
+    if len(tooltip) > max_tooltip_length:
+        truncated = '... (truncated)'
+        tooltip = tooltip[:max_tooltip_length-len(truncated)] + truncated
 
     return pydot.Cluster( \
                          full_path, \
-                         shape = "Mrecord", \
+                         shape = "box", \
                          label = label, \
                          tooltip = "\"" + tooltip + "\"", \
                          style = "\"rounded, filled\"", \
@@ -167,7 +173,7 @@ def dot_create_cluster(simNode, full_path, label):
 def dot_create_node(simNode, full_path, label):
     return pydot.Node( \
                          full_path, \
-                         shape = "Mrecord", \
+                         shape = "box", \
                          label = label, \
                          style = "\"rounded, filled\"", \
                          color = "#000000", \
@@ -274,7 +280,7 @@ def dot_add_clk_domain(c_dom, v_dom):
     full_path = re.sub('\.', '_', str(c_dom))
     return pydot.Cluster( \
                      full_path, \
-                     shape = "Mrecord", \
+                     shape = "box", \
                      label = label, \
                      style = "\"rounded, filled, dashed\"", \
                      color = "#000000", \

@@ -105,16 +105,24 @@ class Interrupts : public BaseInterrupts
         return std::bitset<NumInterruptTypes>(mask);
     }
 
+    bool
+    checkNonMaskableInterrupt() const
+    {
+        return tc->readMiscReg(MISCREG_NMIP) & tc->readMiscReg(MISCREG_NMIE);
+    }
+
     bool checkInterrupt(int num) const { return ip[num] && ie[num]; }
     bool checkInterrupts() const
     {
-        return (ip & ie & globalMask()).any();
+        return checkNonMaskableInterrupt() || (ip & ie & globalMask()).any();
     }
 
     Fault
     getInterrupt()
     {
         assert(checkInterrupts());
+        if (checkNonMaskableInterrupt())
+            return std::make_shared<NonMaskableInterruptFault>();
         std::bitset<NumInterruptTypes> mask = globalMask();
         const std::vector<int> interrupt_order {
             INT_EXT_MACHINE, INT_TIMER_MACHINE, INT_SOFTWARE_MACHINE,
@@ -133,21 +141,33 @@ class Interrupts : public BaseInterrupts
     post(int int_num, int index)
     {
         DPRINTF(Interrupt, "Interrupt %d:%d posted\n", int_num, index);
-        ip[int_num] = true;
+        if (int_num != INT_NMI) {
+            ip[int_num] = true;
+        } else {
+            postNMI();
+        }
     }
 
     void
     clear(int int_num, int index)
     {
         DPRINTF(Interrupt, "Interrupt %d:%d cleared\n", int_num, index);
-        ip[int_num] = false;
+        if (int_num != INT_NMI) {
+            ip[int_num] = false;
+        } else {
+            clearNMI();
+        }
     }
+
+    void postNMI() { tc->setMiscReg(MISCREG_NMIP, 1); }
+    void clearNMI() { tc->setMiscReg(MISCREG_NMIP, 0); }
 
     void
     clearAll()
     {
         DPRINTF(Interrupt, "All interrupts cleared\n");
         ip = 0;
+        clearNMI();
     }
 
     uint64_t readIP() const { return (uint64_t)ip.to_ulong(); }

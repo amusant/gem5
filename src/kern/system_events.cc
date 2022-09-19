@@ -39,13 +39,17 @@ namespace gem5
 bool
 SkipFuncBase::process(ThreadContext *tc)
 {
-    [[maybe_unused]] TheISA::PCState oldPC = tc->pcState();
+    std::unique_ptr<PCStateBase> old_pc(tc->pcState().clone());
 
     returnFromFuncIn(tc);
 
     DPRINTF(PCEvent, "skipping %s: pc = %s, newpc = %s\n", description,
+<<<<<<< HEAD
             oldPC, tc->pcState());
     return false;
+=======
+            *old_pc, tc->pcState());
+>>>>>>> fork/develop-monitor
 }
 
 } // namespace gem5

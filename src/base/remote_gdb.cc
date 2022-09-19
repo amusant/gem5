@@ -129,7 +129,9 @@
 
 #include "base/remote_gdb.hh"
 
+#include <sys/select.h>
 #include <sys/signal.h>
+#include <sys/time.h>
 #include <unistd.h>
 #include <sys/time.h>
 #include <sys/select.h>
@@ -159,7 +161,7 @@
 #include "mem/translating_port_proxy.hh"
 #include "sim/full_system.hh"
 #include "sim/process.hh"
-#include "sim/sim_exit.hh"
+#include "sim/sim_events.hh"
 #include "sim/system.hh"
 
 namespace gem5
@@ -191,10 +193,10 @@ class HardBreakpoint : public PCEvent
     bool
     process(ThreadContext *tc) override
     {
-        if(gdb->attached)
-            DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
-        //if (tc == gdb->tc)
-        return gdb->trap(tc->contextId(), gdb->getBreakSIG(),"hwbreak:");
+        DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
+
+        if (tc == gdb->tc)
+            gdb->trap(tc->contextId(), SIGTRAP,"");
     }
 };
 
@@ -310,6 +312,7 @@ digit2i(char c)
     else
         return -1;
 }
+//convert a hex to a char
 char
 hex2c(char c0,char c1)
 {
@@ -326,11 +329,13 @@ hexS2string(std::string hex_in)
    }
    return out;
 }
+
+//convert a string to a hex encoded string
 std::string
 string2hexS(std::string in)
 {
    std::string out="";
-   for(auto ch : in){
+   for (auto ch : in){
        char temp[3]="  ";
         std::snprintf(temp,3,"%02hhx",ch);
         out.append(temp);
@@ -623,22 +628,18 @@ BaseRemoteGDB::selectThreadContext(ContextID id)
 // present, but might eventually become meaningful. (XXX) It might
 // makes sense to use POSIX errno values, because that is what the
 // gdb/remote.c functions want to return.
-bool
-BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
+void
+BaseRemoteGDB::trap(ContextID id, int signum,const std::string& stopReason)
 {
     if (!attached)
-        return false;
-    if(tc->contextId() != id ){
-        if(singleStepping || threadSwitching){
-            DPRINTF(GDBMisc,"illegal thread context id = %i, expected %i %s",
-                id,tc->contextId(),(singleStepping?"single stepping": "thread switching"));
-            //dropping the trap we can't reschedule it
-            //it would not be detected as the right breakpoint
-            if(strcmp(stopReason,"hwbreak:"))
-                scheduleTrapEvent(id,signum,1,std::string(stopReason));
-            return false;
+        return;
+
+    if (tc->contextId() != id) {
+        //prevent thread switch when single stepping
+        if (singleStepEvent.scheduled()){
+            return;
         }
-        //Changing current thread
+        DPRINTF(GDBMisc, "Finishing thread switch");
         if (!selectThreadContext(id))
             return false;//thread id is invalid
     }
@@ -646,8 +647,8 @@ BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
     pipelineStalling=false;
     DPRINTF(GDBMisc, "trap: PC=%s\n", tc->pcState());
     
-    if (strcmp("monitor_return",stopReason)==0){
-        send(string2hexS("Monitor return\n"));
+    if (stopReason=="monitor_return"){
+        send("OK");
     }    
 
     clearSingleStep();
@@ -657,13 +658,8 @@ BaseRemoteGDB::trap(ContextID id, int signum,const char* stopReason)
         // Tell GDB the thread switch has completed.
         send("OK");
     } else {
-        if(signum>0){
-            // Tell remote host that an exception has occurred.
-            if(strlen(stopReason)>0)
-                send("T%02xcore:%x;thread:%x;%s;", signum,id+1,id+1,stopReason);
-            else
-                send("T%02xcore:%x;thread:%x;", signum,id+1,id+1);
-        }
+        // Tell remote host that an exception has occurred.
+        sendTPacket(signum,id,stopReason);
     }
 
     processCommands(signum);
@@ -676,9 +672,8 @@ BaseRemoteGDB::sendMessage(std::string message)
 {
     if (!attached)
         return false;
-
     DPRINTF(GDBMisc, "passing message %s\n", message);
-    send("O"+string2hexS(message));// stop reply packet that can be sent at any time
+    sendOPacket(message);
     return true;
 }
 
@@ -707,9 +702,7 @@ BaseRemoteGDB::incomingData(int revent)
     }
 
     if (revent & POLLIN) {
-        trapEvent.type(getAttachSIG());
-        trapEvent.id(tc->contextId());
-        scheduleInstCommitEvent(&trapEvent, 0,tc);
+        scheduleTrapEvent(tc->contextId(),SIGILL,0,"");
     } else if (revent & POLLNVAL) {
         descheduleInstCommitEvent(&trapEvent,tc);
         scheduleInstCommitEvent(&disconnectEvent, 0,tc);
@@ -721,6 +714,15 @@ uint8_t
 BaseRemoteGDB::getbyte(bool can_fail)
 {
     uint8_t b;
+    while (!try_getbyte(&b,-1));//no timeout
+   return b;
+}
+
+bool
+BaseRemoteGDB::try_getbyte(uint8_t* c,int timeout_ms)
+{
+    if (!c)
+        panic("try_getbyte called with a null pointer as c");
     int res,retval;
     //Allow read to fail if it was interrupted by a signal (EINTR).
     errno = 0;
@@ -728,29 +730,37 @@ BaseRemoteGDB::getbyte(bool can_fail)
     fd_set rfds;
     FD_ZERO(&rfds);
     FD_SET(fd, &rfds);
-    //
-    struct timeval tv;
-    tv.tv_sec = 5; 
-    tv.tv_usec = 0;
-
-
-    //we only set up a timeout if we can fail
-    while ((retval=::select(fd+1, &rfds, NULL, NULL, (can_fail)?&tv:0) )>0|| errno==EINTR){
-            res=::read(fd, &b, sizeof(b));
-            if (res==sizeof(b))
-                return b;
-            DPRINTF(GDBMisc,"getbyte fail. retrying error=%i res=%i\n",errno,res);
-            errno = 0;
-            if(res==0)break;//
-    }
-    DPRINTF(GDBMisc,"getbyte timeout or error=%i retval=%i\n",errno,retval);
     
-    if(can_fail)
-        return GDBEnd;//if failing we return GDBEnd
-    else
-        throw BadClient("Couldn't read data from debugger.");
+    //setting up a timeout if timeout_ms is positive
+    struct timeval tv;struct timeval* tv_ptr;
+    if (timeout_ms>=0){
+        tv.tv_sec = timeout_ms/1000;
+        tv.tv_usec = timeout_ms%1000;
+        tv_ptr=&tv;
+    }else{
+        tv_ptr=NULL;
+    }
+    //Using select to check if the FD is ready to be read.
+    while(true){
+        do{
+            errno=0;
+            retval=::select(fd+1, &rfds, NULL, NULL, tv_ptr);
+            if(retval<0){//error
+                DPRINTF(GDBMisc,"getbyte failed errno=%i retval=%i\n",
+                    errno,retval);
+                throw BadClient("Couldn't read data from debugger.");
+            }
+        //a EINTR error means that the select call was interrupted by another signal 
+        }while (errno==EINTR);
+        if (retval==0)
+            return false;//timed out
+        //reading (retval>0)
+        res=::read(fd, c, sizeof(*c));
+        if (res==sizeof(*c))
+            return true;//read successfully
+        //read failed (?) retrying select
+    }
 }
-
 void
 BaseRemoteGDB::putbyte(uint8_t b)
 {
@@ -824,7 +834,8 @@ BaseRemoteGDB::send(const char *bp)
     uint8_t csum, c;
 
     DPRINTF(GDBSend, "send:  %s\n", bp);
-
+    //removing GDBBadP that could be waiting in the buffer
+    while (try_getbyte(&c,0));
     do {
         p = bp;
         // Start sending a packet
@@ -842,6 +853,8 @@ BaseRemoteGDB::send(const char *bp)
         // Try transmitting over and over again until the other end doesn't
         // send an error back.
         c = getbyte();
+        if ((c & 0x7f) == GDBBadP)
+            DPRINTF(GDBSend, "PacketError\n");
     } while ((c & 0x7f) == GDBBadP);
 }
 
@@ -1002,28 +1015,28 @@ BaseRemoteGDB::setSingleStep()
 }
 
 void
-BaseRemoteGDB::insertSoftBreak(Addr addr, size_t len)
+BaseRemoteGDB::insertSoftBreak(Addr addr, size_t kind)
 {
-    if (!checkBpLen(len))
-        throw BadClient("Invalid breakpoint length\n");
+    if (!checkBpKind(kind))
+        throw BadClient("Invalid breakpoint kind.\n");
 
-    return insertHardBreak(addr, len);
+    return insertHardBreak(addr, kind);
 }
 
 void
-BaseRemoteGDB::removeSoftBreak(Addr addr, size_t len)
+BaseRemoteGDB::removeSoftBreak(Addr addr, size_t kind)
 {
-    if (!checkBpLen(len))
-        throw BadClient("Invalid breakpoint length.\n");
+    if (!checkBpKind(kind))
+        throw BadClient("Invalid breakpoint kind.\n");
 
-    return removeHardBreak(addr, len);
+    return removeHardBreak(addr, kind);
 }
 
 void
-BaseRemoteGDB::insertHardBreak(Addr addr, size_t len)
+BaseRemoteGDB::insertHardBreak(Addr addr, size_t kind)
 {
-    if (!checkBpLen(len))
-        throw BadClient("Invalid breakpoint length\n");
+    if (!checkBpKind(kind))
+        throw BadClient("Invalid breakpoint kind.\n");
 
     DPRINTF(GDBMisc, "Inserting hardware breakpoint at %#x\n", addr);
 
@@ -1035,10 +1048,10 @@ BaseRemoteGDB::insertHardBreak(Addr addr, size_t len)
 }
 
 void
-BaseRemoteGDB::removeHardBreak(Addr addr, size_t len)
+BaseRemoteGDB::removeHardBreak(Addr addr, size_t kind)
 {
-    if (!checkBpLen(len))
-        throw BadClient("Invalid breakpoint length\n");
+    if (!checkBpKind(kind))
+        throw BadClient("Invalid breakpoint kind.\n");
 
     DPRINTF(GDBMisc, "Removing hardware breakpoint at %#x\n", addr);
 
@@ -1051,6 +1064,39 @@ BaseRemoteGDB::removeHardBreak(Addr addr, size_t len)
         delete hbp;
         hardBreakMap.erase(i);
     }
+}
+
+void
+BaseRemoteGDB::sendTPacket(int errnum, ContextID id,
+    const std::string& stopReason)
+{
+    if (!stopReason.empty()){
+        send("T%02xcore:%x;thread:%x;%s;", convSignumForArch(errnum),
+            id+1,id+1,stopReason);
+    }else{
+        send("T%02xcore:%x;thread:%x;", convSignumForArch(errnum),
+            id+1,id+1);
+    }
+}
+void
+BaseRemoteGDB::sendSPacket(int errnum){
+       send("S%02x",convSignumForArch(errnum));
+}
+void
+BaseRemoteGDB::sendOPacket(const std::string message){
+   send("O"+string2hexS(message));
+}
+
+void
+BaseRemoteGDB::scheduleTrapEvent(ContextID id,int type,int delta,
+    std::string stopReason){
+    ThreadContext* _tc=threads[id];
+    panic_if(_tc==nullptr, "Unknown context id :%i",id);
+    trapEvent.id(id);
+    trapEvent.type(type);
+    trapEvent.stopReason(stopReason);
+    if (!trapEvent.scheduled())
+        scheduleInstCommitEvent(&trapEvent, delta,_tc);
 }
 
 void
@@ -1137,7 +1183,7 @@ std::map<char, BaseRemoteGDB::GdbCommand> BaseRemoteGDB::commandMap = {
 };
 
 bool
-BaseRemoteGDB::checkBpLen(size_t len)
+BaseRemoteGDB::checkBpKind(size_t kind)
 {
     return true;
 }
@@ -1156,7 +1202,7 @@ BaseRemoteGDB::cmdUnsupported(GdbCommand::Context &ctx)
 bool
 BaseRemoteGDB::cmdSignal(GdbCommand::Context &ctx)
 {
-    send("T%02xcore:%x;", ctx.type,tc->contextId()+1);
+    sendTPacket(ctx.type,tc->contextId(),"");
     return true;
 }
 
@@ -1254,11 +1300,15 @@ BaseRemoteGDB::cmdSetThread(GdbCommand::Context &ctx)
             if (!selectThreadContext(tid))
                 throw CmdError("E04");
             threadSwitching = true;
+<<<<<<< HEAD
             TrapEvent& trapEvent=getTrapEvent(tid);
             //trapEvent.id(tid);
             // Line up on an instruction boundary in the new thread.
             DPRINTF(GDBMisc, "Scheduling thread change %i\n",tid);
             scheduleInstCommitEvent(&trapEvent, 0,tc);
+=======
+            scheduleTrapEvent(tid,0,0,"");
+>>>>>>> fork/develop-monitor
             return false;
         }
     } else {
@@ -1282,6 +1332,22 @@ BaseRemoteGDB::cmdIsThreadAlive(GdbCommand::Context &ctx)
         // If GDB doesn't care which thread we're using, keep using the
         // current one, otherwise switch.
     if(threads.find(tid)==threads.end())
+            throw CmdError("E04");
+    send("OK");
+    return true;
+}
+
+bool
+BaseRemoteGDB::cmdIsThreadAlive(GdbCommand::Context &ctx)
+{
+    const char *p = ctx.data;
+    int tid = 0;
+    bool all, any;
+    if (!parseThreadId(&p, all, any, tid))
+        throw CmdError("E01");
+    if (all)
+            throw CmdError("E03");
+    if (threads.find(tid)==threads.end())
             throw CmdError("E04");
     send("OK");
     return true;
@@ -1341,10 +1407,10 @@ BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
     GdbMultiLetterCommand::Context new_ctx;
     new_ctx.type=ctx.type;
     strtok(ctx.data,";?");
-    char* sep=strtok(NULL,";?");
-    
+    char* sep=strtok(NULL,";:?");
+
     int txt_len=(sep!=NULL)?(sep-ctx.data):strlen(ctx.data);
-    DPRINTF(GDBMisc, "Multi-letter: %s , sep=%i\n", ctx.data,txt_len);
+    DPRINTF(GDBMisc, "Multi-letter: %s , len=%i\n", ctx.data,txt_len);
     new_ctx.cmdTxt=std::string(ctx.data,txt_len);
     new_ctx.data=sep;
     new_ctx.len=ctx.len-txt_len;
@@ -1357,7 +1423,7 @@ BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
             new_ctx.cmd = &(cmd_it->second);
 
             return (this->*(new_ctx.cmd->func))(new_ctx);
-    //catching errors: we don't need to catch anything else 
+    //catching errors: we don't need to catch anything else
     //as it will be handled by processCommands
     } catch (CmdError &e) {
             send(e.error);
@@ -1365,9 +1431,10 @@ BaseRemoteGDB::cmdMultiLetter(GdbCommand::Context &ctx)
     return false;
 }
 
-std::map<std::string, BaseRemoteGDB::GdbMultiLetterCommand> BaseRemoteGDB::multiLetterMap ={
-    { "MustReplyEmpty", { "KGDB_REPLY_EMPTY", &BaseRemoteGDB::cmdReplyEmpty } },
-    { "Kill;", { "KGDB_VKILL", &BaseRemoteGDB::cmdVKill } },
+std::map<std::string, BaseRemoteGDB::GdbMultiLetterCommand>
+BaseRemoteGDB::multiLetterMap ={
+    { "MustReplyEmpty", { "KGDB_REPLY_EMPTY", &BaseRemoteGDB::cmdReplyEmpty}},
+    { "Kill", { "KGDB_VKILL", &BaseRemoteGDB::cmdVKill}},
 };
 
 
@@ -1388,7 +1455,12 @@ BaseRemoteGDB::cmdVKill(GdbMultiLetterCommand::Context &ctx)
 bool
 BaseRemoteGDB::cmdMultiUnsupported(GdbMultiLetterCommand::Context &ctx)
 {
+<<<<<<< HEAD
     DPRINTF(GDBMisc, "Unsupported Multi name command command: %s\n", ctx.cmd->name);
+=======
+    DPRINTF(GDBMisc, "Unsupported Multi name command : %s\n",
+        ctx.cmd->name);
+>>>>>>> fork/develop-monitor
     DDUMP(GDBMisc, ctx.data, ctx.len);
     throw Unsupported();
 }
@@ -1420,7 +1492,11 @@ std::map<std::string, BaseRemoteGDB::QuerySetCommand>
     { "sThreadInfo", { &BaseRemoteGDB::querySThreadInfo } },
 };
 
+<<<<<<< HEAD
 bool 
+=======
+bool
+>>>>>>> fork/develop-monitor
 BaseRemoteGDB::queryC(QuerySetCommand::Context &ctx)
 {
     send("QC%x", encodeThreadId(tc->contextId()));
@@ -1485,10 +1561,10 @@ BaseRemoteGDB::queryXfer(QuerySetCommand::Context &ctx)
 bool
 BaseRemoteGDB::querySymbol(QuerySetCommand::Context &ctx)
 {
-    send("OK");//The target does not need to look up any (more) symbols. 
+    //The target does not need to look up any (more) symbols.
+    send("OK");
     return true;
 }
-
 bool
 BaseRemoteGDB::queryAttached(QuerySetCommand::Context &ctx)
 {
@@ -1497,33 +1573,43 @@ BaseRemoteGDB::queryAttached(QuerySetCommand::Context &ctx)
          pid=ctx.args[0];
     }
     DPRINTF(GDBMisc, "QAttached : pid=%s\n",pid);
-    send("1");//The remote server attached to an existing process.
+    //The remote server is attached to an existing process.
+    send("1");
     return true;
 }
 
-void
-BaseRemoteGDB::MonitorCallEvent::process(){
-    {
+class MonitorCallEvent : public GlobalSimLoopExitEvent
+{
+    BaseRemoteGDB& gdb;
+    ContextID id;
+    public:
+    MonitorCallEvent(BaseRemoteGDB& gdb,ContextID id,const std::string &_cause,
+                  int code):
+                  GlobalSimLoopExitEvent(_cause,code), gdb(gdb),id(id)
+                  {};
+    void process() override{
+        GlobalSimLoopExitEvent::process();
+    }
+    void clean() override{
         //schedule a trap event
         gdb.scheduleTrapEvent(id,-1,0,"monitor_return");
-        //gdb.send(string2hexS("Monitor Call\n"));
-        GlobalSimLoopExitEvent::process();
-    }                
-}
-BaseRemoteGDB::MonitorCallEvent::~MonitorCallEvent(){
-    warn("Monitor call global event deleted");
-}
+        delete this;
+    }
+    ~MonitorCallEvent(){
+        DPRINTF(Event,"MonitorCallEvent destructed\n");;
+    }
+};
 
 bool
 BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
     std::string message=hexS2string(ctx.args[0]);
-    DPRINTF(GDBMisc, "Rcmd Quert: %s => %s\n", ctx.args[0],message);
+    DPRINTF(GDBMisc, "Rcmd Query: %s => %s\n", ctx.args[0],message);
     //Tick when = curTick();
     new MonitorCallEvent(*this,tc->contextId(),"GDB_MONITOR:"+ message, 0);
     pipelineStalling=true;//stalling pipeline
-    rCmdCallCount+=1;
     return false;
 }
+
 bool
 BaseRemoteGDB::queryFThreadInfo(QuerySetCommand::Context &ctx)
 {
@@ -1575,9 +1661,15 @@ BaseRemoteGDB::cmdQueryVar(GdbCommand::Context &ctx)
             remaining = std::move(arg_split.second);
         }
     }
+<<<<<<< HEAD
 
 
     return (this->*(query.func))(qctx);//now query can also stop trap
+=======
+    //returning true if the query want to pursue GDB command processing
+    //false means that the command processing stop until it's trigger again.
+    return (this->*(query.func))(qctx);
+>>>>>>> fork/develop-monitor
 }
 
 
@@ -1665,17 +1757,17 @@ BaseRemoteGDB::cmdClrHwBkpt(GdbCommand::Context &ctx)
     Addr addr = hex2i(&p);
     if (*p++ != ',')
         throw CmdError("E0D");
-    size_t len = hex2i(&p);
+    size_t kind = hex2i(&p);
 
-    DPRINTF(GDBMisc, "clear %s, addr=%#x, len=%d\n",
-            breakType(sub_cmd), addr, len);
+    DPRINTF(GDBMisc, "clear %s, addr=%#x, kind=%d\n",
+            breakType(sub_cmd), addr, kind);
 
     switch (sub_cmd) {
       case GdbSoftBp:
-        removeSoftBreak(addr, len);
+        removeSoftBreak(addr, kind);
         break;
       case GdbHardBp:
-        removeHardBreak(addr, len);
+        removeHardBreak(addr, kind);
         break;
       case GdbWriteWp:
         removeHardWatch(addr, len,BaseMMU::Write);
@@ -1704,17 +1796,17 @@ BaseRemoteGDB::cmdSetHwBkpt(GdbCommand::Context &ctx)
     Addr addr = hex2i(&p);
     if (*p++ != ',')
         throw CmdError("E0D");
-    size_t len = hex2i(&p);
+    size_t kind = hex2i(&p);
 
-    DPRINTF(GDBMisc, "set %s, addr=%#x, len=%d\n",
-            breakType(sub_cmd), addr, len);
+    DPRINTF(GDBMisc, "set %s, addr=%#x, kind=%d\n",
+            breakType(sub_cmd), addr, kind);
 
     switch (sub_cmd) {
       case GdbSoftBp:
-        insertSoftBreak(addr, len);
+        insertSoftBreak(addr, kind);
         break;
       case GdbHardBp:
-        insertHardBreak(addr, len);
+        insertHardBreak(addr, kind);
         break;
       case GdbWriteWp:
         insertHardWatch(addr, len,BaseMMU::Write,"watch:%x");

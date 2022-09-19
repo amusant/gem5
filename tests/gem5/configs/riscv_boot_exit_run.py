@@ -33,18 +33,16 @@ Characteristics
 * Runs exclusively on the RISC-V ISA with the classic caches
 """
 
-import m5
-from m5.objects import Root
-
-from gem5.components.boards.riscv_board import RiscvBoard
-from gem5.components.memory.single_channel import SingleChannelDDR3_1600
-from gem5.components.processors.simple_processor import SimpleProcessor
-from gem5.components.processors.cpu_types import CPUTypes
 from gem5.isas import ISA
 from gem5.utils.requires import requires
 from gem5.resources.resource import Resource
+from gem5.components.processors.cpu_types import CPUTypes
+from gem5.components.boards.riscv_board import RiscvBoard
+from gem5.components.processors.simple_processor import SimpleProcessor
+from gem5.simulate.simulator import Simulator
 
 import argparse
+import importlib
 
 parser = argparse.ArgumentParser(
     description="A script to run the RISCV boot exit tests."
@@ -62,7 +60,7 @@ parser.add_argument(
     "-c",
     "--cpu",
     type=str,
-    choices=("kvm", "atomic", "timing", "o3"),
+    choices=("kvm", "atomic", "timing", "o3", "minor"),
     required=True,
     help="The CPU type.",
 )
@@ -77,10 +75,19 @@ parser.add_argument(
 )
 
 parser.add_argument(
+    "-d",
+    "--dram-class",
+    type=str,
+    required=False,
+    default="DualChannelDDR3_1600",
+    help="The python class for the memory interface to use"
+)
+
+parser.add_argument(
     "-t",
     "--tick-exit",
     type=int,
-    required=True,
+    required=False,
     help="The tick to exit the simulation.",
 )
 
@@ -90,13 +97,6 @@ parser.add_argument(
     type=str,
     required=False,
     help="The directory in which resources will be downloaded or exist.",
-)
-
-parser.add_argument(
-    "-o",
-    "--override-download",
-    action="store_true",
-    help="Override a local resource if the hashes do not match.",
 )
 
 args = parser.parse_args()
@@ -124,7 +124,11 @@ elif args.mem_system == "mi_example":
     )
 
 # Setup the system memory.
-memory = SingleChannelDDR3_1600()
+python_module = "gem5.components.memory"
+memory_class = getattr(
+    importlib.import_module(python_module), args.dram_class
+)
+memory = memory_class(size="4GiB")
 
 # Setup a processor.
 if args.cpu == "kvm":
@@ -135,12 +139,18 @@ elif args.cpu == "timing":
     cpu_type = CPUTypes.TIMING
 elif args.cpu == "o3":
     cpu_type = CPUTypes.O3
+elif args.cpu == "minor":
+    cpu_type = CPUTypes.MINOR
 else:
     raise NotImplementedError(
         "CPU type '{}' is not supported in the boot tests.".format(args.cpu)
     )
 
-processor = SimpleProcessor(cpu_type=cpu_type, num_cores=args.num_cpus)
+processor = SimpleProcessor(
+    cpu_type=cpu_type,
+    isa=ISA.RISCV,
+    num_cores=args.num_cpus,
+)
 
 # Setup the board.
 board = RiscvBoard(
@@ -150,27 +160,28 @@ board = RiscvBoard(
     cache_hierarchy=cache_hierarchy,
 )
 
-board.connect_things()
-
 # Set the Full System workload.
-board.set_workload(
-    disk_image=Resource(
-        "riscv-disk-img",
-        override=args.override_download,
+board.set_kernel_disk_workload(
+    kernel=Resource(
+        "riscv-bootloader-vmlinux-5.10",
         resource_directory=args.resource_directory,
     ),
-    bootloader=Resource(
-        "riscv-bootloader-vmlinux-5.10",
-        override=args.override_download,
+    disk_image=Resource(
+        "riscv-ubuntu-20.04-img",
         resource_directory=args.resource_directory,
     ),
 )
 
-root = Root(full_system=True, system=board)
+simulator = Simulator(board=board)
 
-m5.instantiate()
+if args.tick_exit:
+    simulator.run(max_ticks = args.tick_exit)
+else:
+    simulator.run()
 
-exit_event = m5.simulate(args.tick_exit)
 print(
-    "Exiting @ tick {} because {}.".format(m5.curTick(), exit_event.getCause())
+    "Exiting @ tick {} because {}.".format(
+        simulator.get_current_tick(),
+        simulator.get_last_exit_event_cause(),
+    )
 )

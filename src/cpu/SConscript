@@ -84,22 +84,25 @@ Source('func_unit.cc')
 Source('pc_event.cc')
 Source('mmu_watch.cc')
 
-SimObject('FuncUnit.py')
-SimObject('StaticInstFlags.py')
+SimObject('FuncUnit.py', sim_objects=['OpDesc', 'FUDesc'], enums=['OpClass'])
+SimObject('StaticInstFlags.py', enums=['StaticInstFlags'])
 
-if env['TARGET_ISA'] == 'null':
+if env['CONF']['TARGET_ISA'] == 'null':
     Return()
 
 # Only build the protobuf instructions tracer if we have protobuf support.
-if env['HAVE_PROTOBUF']:
-    SimObject('InstPBTrace.py')
-    Source('inst_pb_trace.cc')
+SimObject('InstPBTrace.py', sim_objects=['InstPBTrace'], tags='protobuf')
+Source('inst_pb_trace.cc', tags='protobuf')
 
-SimObject('CheckerCPU.py')
+SimObject('CheckerCPU.py', sim_objects=['CheckerCPU'])
 
-SimObject('BaseCPU.py')
-SimObject('CPUTracers.py')
-SimObject('TimingExpr.py')
+SimObject('BaseCPU.py', sim_objects=['BaseCPU'])
+SimObject('CPUTracers.py', sim_objects=[
+    'ExeTracer', 'IntelTrace', 'NativeTrace'])
+SimObject('TimingExpr.py', sim_objects=[
+    'TimingExpr', 'TimingExprLiteral', 'TimingExprSrcReg', 'TimingExprLet',
+    'TimingExprRef', 'TimingExprUn', 'TimingExprBin', 'TimingExprIf'],
+    enums=['TimingExprOp'])
 
 Source('activity.cc')
 Source('base.cc')
@@ -116,6 +119,6 @@ Source('thread_context.cc')
 Source('thread_state.cc')
 Source('timing_expr.cc')
 
-SimObject('DummyChecker.py')
+SimObject('DummyChecker.py', sim_objects=['DummyChecker'])
 Source('checker/cpu.cc')
 DebugFlag('Checker')

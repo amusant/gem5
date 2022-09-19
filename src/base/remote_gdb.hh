@@ -50,7 +50,7 @@
 #include <string>
 #include <vector>
 
-#include "arch/pcstate.hh"
+#include "arch/generic/pcstate.hh"
 #include "base/cprintf.hh"
 #include "base/pollevent.hh"
 #include "base/socket.hh"
@@ -181,12 +181,14 @@ class BaseRemoteGDB
     void addThreadContext(ThreadContext *_tc);
     void replaceThreadContext(ThreadContext *_tc);
     bool selectThreadContext(ContextID id);
-    //schedule a trap event with this properties
-    void scheduleTrapEvent(ContextID id,int type,int delta,std::string stopReason);
-    //trap can return true if it want the current tick/commit to be canceled (stalling the pipeline)
-    bool trap(ContextID id, int signum,const char* stopReason="");
+
+    void trap(ContextID id, int signum,const std::string& stopReason="");
     bool sendMessage(std::string message);
-    /** @} */ // end of api_remote_gdb}
+    //schedule a trap event with these properties
+    void scheduleTrapEvent(ContextID id,int type, int delta,
+      std::string stopReason);
+    /** @} */ // end of api_remote_gdb
+
     template <class GDBStub, class ...Args>
     static BaseRemoteGDB *
     build(Args... args)
@@ -197,7 +199,11 @@ class BaseRemoteGDB
         else
             return nullptr;
     }
-
+  protected:
+    //convert the signum to the right version for current architecture
+    virtual int convSignumForArch(int signum){
+      return signum;
+    }
   private:
     /*
      * Connection to the external GDB.
@@ -248,8 +254,8 @@ class BaseRemoteGDB
     int fd;
 
     // Transfer data to/from GDB.
-    //can_fail allow getbyte to fail (it will return in this case GDBEnd (maybe producing an unwanted command))
-    uint8_t getbyte(bool can_fail=false);
+    uint8_t getbyte();
+    bool try_getbyte(uint8_t* c,int timeout=-1);//return true if successful
     void putbyte(uint8_t b);
 
     void recv(std::vector<char> &bp);
@@ -307,22 +313,18 @@ class BaseRemoteGDB
       protected:
         int _type;
         ContextID _id;
-        std::string _stopReason="";
+        std::string _stopReason;
         BaseRemoteGDB *gdb;
       public:
         TrapEvent(BaseRemoteGDB *g) : gdb(g)
         {}
 
         void type(int t) { _type = t; }
+        void stopReason(std::string s) {_stopReason = s; }
         void id(ContextID id) { _id = id; }
-        void stopReason(std::string stopReason) {_stopReason = stopReason;}
-        void stopReason(const char* stopReason) {_stopReason = std::string(stopReason);}
-        void process() { gdb->trap(_id, _type, _stopReason.c_str()); }
-    };
-    //one trap event per thread
-    std::map<ContextID,TrapEvent*> trapEvents;
-    TrapEvent& getTrapEvent(ContextID id);
-    
+         void process() { gdb->trap(_id, _type,_stopReason); }
+    } trapEvent;
+
     /*
      * The interface to the simulated system.
      */
@@ -345,6 +347,9 @@ class BaseRemoteGDB
 
     /// Schedule an event which will be triggered "delta" instructions later.
     void scheduleInstCommitEvent(Event *ev, int delta,ThreadContext* _tc);
+    void scheduleInstCommitEvent(Event *ev, int delta){
+       scheduleInstCommitEvent(ev, delta,tc);
+    };
     /// Deschedule an instruction count based event.
     void descheduleInstCommitEvent(Event *ev,ThreadContext* _tc);
 
@@ -357,6 +362,10 @@ class BaseRemoteGDB
     void insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access,const char* SRfmt);
     void removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access);
 
+    void sendTPacket(int errnum, ContextID id,const std::string& stopReason);
+    void sendSPacket(int errnum);
+    //The OPacket allow to send string to be displayed by the remote GDB
+    void sendOPacket(const std::string message);
     /*
      * GDB commands.
      */
@@ -398,8 +407,10 @@ class BaseRemoteGDB
         const char * const name;
         const Func func;
 
-        GdbMultiLetterCommand(const char *_name, Func _func) : name(_name), func(_func) {}
+        GdbMultiLetterCommand(const char *_name, Func _func) :
+          name(_name), func(_func) {}
     };
+
 
     static std::map<std::string, GdbMultiLetterCommand> multiLetterMap;
 
@@ -429,6 +440,7 @@ class BaseRemoteGDB
 
     bool cmdReplyEmpty(GdbMultiLetterCommand::Context &ctx);
     bool cmdVKill(GdbMultiLetterCommand::Context &ctx);
+
     struct QuerySetCommand
     {
         struct Context
@@ -472,8 +484,10 @@ class BaseRemoteGDB
     void encodeXferResponse(const std::string &unencoded,
         std::string &encoded, size_t offset, size_t unencoded_length) const;
 
-    // To be implemented by subclasses.
-    virtual bool checkBpLen(size_t len);
+    // checkBpKind checks if a kind of breakpoint is legal. This function should
+    // be implemented by subclasses by arch. The "kind" is considered to be
+    // breakpoint size in some arch.
+    virtual bool checkBpKind(size_t kind);
 
     virtual BaseGdbRegCache *gdbRegs() = 0;
 

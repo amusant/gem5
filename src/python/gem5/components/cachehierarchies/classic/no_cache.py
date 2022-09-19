@@ -28,11 +28,8 @@ from .abstract_classic_cache_hierarchy import AbstractClassicCacheHierarchy
 from ..abstract_cache_hierarchy import AbstractCacheHierarchy
 from ...boards.abstract_board import AbstractBoard
 from ....isas import ISA
-from ....runtime import get_runtime_isa
 
 from m5.objects import Bridge, BaseXBar, SystemXBar, BadAddr, Port
-
-from typing import Optional
 
 from ....utils.override import *
 
@@ -76,15 +73,15 @@ class NoCache(AbstractClassicCacheHierarchy):
         return membus
 
     def __init__(
-        self, membus: Optional[BaseXBar] = _get_default_membus.__func__()
+        self, membus: BaseXBar = _get_default_membus.__func__()
     ) -> None:
         """
         :param membus: The memory bus for this setup. This parameter is
         optional and will default toa 64 bit width SystemXBar is not specified.
 
-        :type membus: Optional[BaseXBar]
+        :type membus: BaseXBar
         """
-        super(NoCache, self).__init__()
+        super().__init__()
         self.membus = membus
 
     @overrides(AbstractClassicCacheHierarchy)
@@ -109,7 +106,7 @@ class NoCache(AbstractClassicCacheHierarchy):
                 self.membus.cpu_side_ports, self.membus.cpu_side_ports
             )
 
-            if get_runtime_isa() == ISA.X86:
+            if board.get_processor().get_isa() == ISA.X86:
                 int_req_port = self.membus.mem_side_ports
                 int_resp_port = self.membus.cpu_side_ports
                 core.connect_interrupt(int_req_port, int_resp_port)

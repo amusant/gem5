@@ -25,11 +25,14 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from abc import ABCMeta, abstractmethod
+
+from ...utils.requires import requires
 from .abstract_core import AbstractCore
 
 from m5.objects import SubSystem
 
 from ..boards.abstract_board import AbstractBoard
+from ...isas import ISA
 
 from typing import List
 
@@ -38,8 +41,13 @@ class AbstractProcessor(SubSystem):
     __metaclass__ = ABCMeta
 
     def __init__(self, cores: List[AbstractCore]) -> None:
-        super(AbstractProcessor, self).__init__()
+        super().__init__()
         assert len(cores) > 0
+
+        # In the stdlib we assume the system processor conforms to a single
+        # ISA target.
+        assert len(set(core.get_isa() for core in cores)) == 1
+        self._isa = cores[0].get_isa()
 
         self.cores = cores
 
@@ -48,6 +56,9 @@ class AbstractProcessor(SubSystem):
 
     def get_cores(self) -> List[AbstractCore]:
         return self.cores
+
+    def get_isa(self) -> ISA:
+        return self._isa
 
     @abstractmethod
     def incorporate_processor(self, board: AbstractBoard) -> None:

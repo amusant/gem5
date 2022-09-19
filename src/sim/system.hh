@@ -48,7 +48,6 @@
 #include <utility>
 #include <vector>
 
-#include "arch/page_size.hh"
 #include "base/loader/memory_image.hh"
 #include "base/loader/symtab.hh"
 #include "base/statistics.hh"
@@ -147,7 +146,7 @@ class System : public SimObject, public PCEventScope, public MMUWatchScope
             return threads[id];
         }
 
-        void insert(ThreadContext *tc, ContextID id=InvalidContextID);
+        void insert(ThreadContext *tc);
         void replace(ThreadContext *tc, ContextID id);
 
         friend class System;
@@ -339,10 +338,13 @@ class System : public SimObject, public PCEventScope, public MMUWatchScope
      * Get a pointer to the Kernel Virtual Machine (KVM) SimObject,
      * if present.
      */
-    KvmVM *getKvmVM() { return kvmVM; }
+    KvmVM *getKvmVM() const { return kvmVM; }
 
-    /** Verify gem5 configuration will support KVM emulation */
-    bool validKvmEnvironment() const;
+    /**
+     * Set the pointer to the Kernel Virtual Machine (KVM) SimObject. For use
+     * by that object to declare itself to the system.
+     */
+    void setKvmVM(KvmVM *const vm) { kvmVM = vm; }
 
     /** Get a pointer to access the physical memory of the system */
     memory::PhysicalMemory& getPhysMem() { return physmem; }
@@ -393,13 +395,8 @@ class System : public SimObject, public PCEventScope, public MMUWatchScope
     ByteOrder
     getGuestByteOrder() const
     {
-        return params().byte_order;
+        return workload->byteOrder();
     }
-
-     /**
-     * Get the page bytes for the ISA.
-     */
-    Addr getPageBytes() const { return TheISA::PageBytes; }
 
     /**
      * The thermal model used for this system (if any).
@@ -408,7 +405,7 @@ class System : public SimObject, public PCEventScope, public MMUWatchScope
 
   protected:
 
-    KvmVM *const kvmVM = nullptr;
+    KvmVM *kvmVM = nullptr;
 
     memory::PhysicalMemory physmem;
 
@@ -585,8 +582,7 @@ class System : public SimObject, public PCEventScope, public MMUWatchScope
 
   public:
 
-    void registerThreadContext(
-            ThreadContext *tc, ContextID assigned=InvalidContextID);
+    void registerThreadContext(ThreadContext *tc);
     void replaceThreadContext(ThreadContext *tc, ContextID context_id);
 
     void serialize(CheckpointOut &cp) const override;

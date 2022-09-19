@@ -93,22 +93,37 @@ enum ExceptionCode : uint64_t
     INT_EXT_USER = 8,
     INT_EXT_SUPER = 9,
     INT_EXT_MACHINE = 11,
-    NumInterruptTypes
+    NumInterruptTypes,
+    // INT_NMI does not exist in the spec, it's a modeling artifact for NMI. We
+    // intentionally set it to be NumInterruptTypes so it can never conflict
+    // with any real INT_NUM in used.
+    INT_NMI = NumInterruptTypes,
+};
+
+enum class FaultType
+{
+    INTERRUPT,
+    NON_MASKABLE_INTERRUPT,
+    OTHERS,
 };
 
 class RiscvFault : public FaultBase
 {
   protected:
     const FaultName _name;
-    const bool _interrupt;
+    const FaultType _fault_type;
     ExceptionCode _code;
 
-    RiscvFault(FaultName n, bool i, ExceptionCode c)
-        : _name(n), _interrupt(i), _code(c)
+    RiscvFault(FaultName n, FaultType ft, ExceptionCode c)
+        : _name(n), _fault_type(ft), _code(c)
     {}
 
     FaultName name() const override { return _name; }
-    bool isInterrupt() const { return _interrupt; }
+    bool isInterrupt() const { return _fault_type == FaultType::INTERRUPT; }
+    bool isNonMaskableInterrupt() const
+    {
+        return _fault_type == FaultType::NON_MASKABLE_INTERRUPT;
+    }
     ExceptionCode exception() const { return _code; }
     virtual RegVal trap_value() const { return 0; }
 
@@ -132,8 +147,20 @@ class Reset : public FaultBase
 class InterruptFault : public RiscvFault
 {
   public:
-    InterruptFault(ExceptionCode c) : RiscvFault("interrupt", true, c) {}
+    InterruptFault(ExceptionCode c)
+        : RiscvFault("interrupt", FaultType::INTERRUPT, c)
+    {}
     InterruptFault(int c) : InterruptFault(static_cast<ExceptionCode>(c)) {}
+};
+
+class NonMaskableInterruptFault : public RiscvFault
+{
+  public:
+    NonMaskableInterruptFault()
+        : RiscvFault("non_maskable_interrupt",
+                     FaultType::NON_MASKABLE_INTERRUPT,
+                     static_cast<ExceptionCode>(0))
+    {}
 };
 
 class InstFault : public RiscvFault
@@ -143,7 +170,7 @@ class InstFault : public RiscvFault
 
   public:
     InstFault(FaultName n, const ExtMachInst inst)
-        : RiscvFault(n, false, INST_ILLEGAL), _inst(inst)
+        : RiscvFault(n, FaultType::OTHERS, INST_ILLEGAL), _inst(inst)
     {}
 
     RegVal trap_value() const override { return _inst; }
@@ -208,7 +235,7 @@ class AddressFault : public RiscvFault
 
   public:
     AddressFault(const Addr addr, ExceptionCode code)
-        : RiscvFault("Address", false, code), _addr(addr)
+        : RiscvFault("Address", FaultType::OTHERS, code), _addr(addr)
     {}
 
     RegVal trap_value() const override { return _addr; }
@@ -220,8 +247,9 @@ class BreakpointFault : public RiscvFault
     const PCState pcState;
 
   public:
-    BreakpointFault(const PCState &pc)
-        : RiscvFault("Breakpoint", false, BREAKPOINT), pcState(pc)
+    BreakpointFault(const PCStateBase &pc)
+        : RiscvFault("Breakpoint", FaultType::OTHERS, BREAKPOINT),
+        pcState(pc.as<PCState>())
     {}
 
     RegVal trap_value() const override { return pcState.pc(); }
@@ -232,7 +260,7 @@ class SyscallFault : public RiscvFault
 {
   public:
     SyscallFault(PrivilegeMode prv)
-        : RiscvFault("System call", false, ECALL_USER)
+        : RiscvFault("System call", FaultType::OTHERS, ECALL_USER)
     {
         switch (prv) {
           case PRV_U:

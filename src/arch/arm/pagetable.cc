@@ -51,6 +51,12 @@ const GrainSize GrainMap_tg0[] =
 const GrainSize GrainMap_tg1[] =
   { ReservedGrain, Grain16KB, Grain4KB, Grain64KB };
 
+Addr
+PageTableOps::walkMask(unsigned level) const
+{
+    return ~mask(walkBits(level));
+}
+
 bool
 V7LPageTableOps::isValid(pte_t pte, unsigned level) const
 {
@@ -119,27 +125,27 @@ V7LPageTableOps::pageMask(pte_t pte, unsigned level) const
     }
 }
 
-Addr
-V7LPageTableOps::walkMask(unsigned level) const
+unsigned
+V7LPageTableOps::walkBits(unsigned level) const
 {
     switch (level) {
-        case 1: return ~mask(30);
-        case 2: return ~mask(21);
-        case 3: return ~mask(12);
-        default: panic("bad level %d", level);
+      case 1: return 30;
+      case 2: return 21;
+      case 3: return 12;
+      default: panic("bad level %d", level);
     }
 }
 
-LookupLevel
+V7LPageTableOps::LookupLevel
 V7LPageTableOps::firstLevel(uint8_t tsz) const
 {
-    return L1;
+    return LookupLevel::L1;
 }
 
-LookupLevel
+V7LPageTableOps::LookupLevel
 V7LPageTableOps::lastLevel() const
 {
-    return L3;
+    return LookupLevel::L3;
 }
 
 bool
@@ -212,43 +218,43 @@ V8PageTableOps4k::pageMask(pte_t pte, unsigned level) const
     }
 }
 
-Addr
-V8PageTableOps4k::walkMask(unsigned level) const
+unsigned
+V8PageTableOps4k::walkBits(unsigned level) const
 {
     switch (level) {
-        case 0: return ~mask(39);
-        case 1: return ~mask(30);
-        case 2: return ~mask(21);
-        case 3: return ~mask(12);
-        default: panic("bad level %d", level);
+      case 0: return 39;
+      case 1: return 30;
+      case 2: return 21;
+      case 3: return 12;
+      default: panic("bad level %d", level);
     }
 }
 
-LookupLevel
+V8PageTableOps4k::LookupLevel
 V8PageTableOps4k::firstLevel(uint8_t tsz) const
 {
-    if (tsz >= 16 && tsz <= 24) return L0;
-    if (tsz >= 25 && tsz <= 33) return L1;
-    if (tsz >= 34 && tsz <= 39) return L2;
+    if (tsz >= 16 && tsz <= 24) return LookupLevel::L0;
+    if (tsz >= 25 && tsz <= 33) return LookupLevel::L1;
+    if (tsz >= 34 && tsz <= 39) return LookupLevel::L2;
 
     panic("Unsupported TnSZ: %d\n", tsz);
 }
 
-LookupLevel
+V8PageTableOps4k::LookupLevel
 V8PageTableOps4k::firstS2Level(uint8_t sl0) const
 {
     switch (sl0) {
-      case 0: return L2;
-      case 1: return L1;
-      case 2: return L0;
+      case 0: return LookupLevel::L2;
+      case 1: return LookupLevel::L1;
+      case 2: return LookupLevel::L0;
       default: panic("Unsupported VTCR_EL2.SL0: %d", sl0);
     }
 }
 
-LookupLevel
+V8PageTableOps4k::LookupLevel
 V8PageTableOps4k::lastLevel() const
 {
-    return L3;
+    return LookupLevel::L3;
 }
 
 bool
@@ -323,44 +329,44 @@ V8PageTableOps16k::pageMask(pte_t pte, unsigned level) const
     }
 }
 
-Addr
-V8PageTableOps16k::walkMask(unsigned level) const
+unsigned
+V8PageTableOps16k::walkBits(unsigned level) const
 {
     switch (level) {
-        case 0: return ~mask(47);
-        case 1: return ~mask(36);
-        case 2: return ~mask(25);
-        case 3: return ~mask(14);
-        default: panic("bad level %d", level);
+      case 0: return 47;
+      case 1: return 36;
+      case 2: return 25;
+      case 3: return 14;
+      default: panic("bad level %d", level);
     }
 }
 
-LookupLevel
+V8PageTableOps16k::LookupLevel
 V8PageTableOps16k::firstLevel(uint8_t tsz) const
 {
-    if (tsz == 16) return L0;
-    if (tsz >= 17 && tsz <= 27) return L1;
-    if (tsz >= 28 && tsz <= 38) return L2;
-    if (tsz == 39) return L3;
+    if (tsz == 16) return LookupLevel::L0;
+    if (tsz >= 17 && tsz <= 27) return LookupLevel::L1;
+    if (tsz >= 28 && tsz <= 38) return LookupLevel::L2;
+    if (tsz == 39) return LookupLevel::L3;
 
     panic("Unsupported TnSZ: %d\n", tsz);
 }
 
-LookupLevel
+V8PageTableOps16k::LookupLevel
 V8PageTableOps16k::firstS2Level(uint8_t sl0) const
 {
     switch (sl0) {
-      case 0: return L3;
-      case 1: return L2;
-      case 2: return L1;
+      case 0: return LookupLevel::L3;
+      case 1: return LookupLevel::L2;
+      case 2: return LookupLevel::L1;
       default: panic("Unsupported VTCR_EL2.SL0: %d", sl0);
     }
 }
 
-LookupLevel
+V8PageTableOps16k::LookupLevel
 V8PageTableOps16k::lastLevel() const
 {
-    return L3;
+    return LookupLevel::L3;
 }
 
 bool
@@ -428,42 +434,42 @@ V8PageTableOps64k::pageMask(pte_t pte, unsigned level) const
     }
 }
 
-Addr
-V8PageTableOps64k::walkMask(unsigned level) const
+unsigned
+V8PageTableOps64k::walkBits(unsigned level) const
 {
     switch (level) {
-        case 1: return ~mask(42);
-        case 2: return ~mask(29);
-        case 3: return ~mask(16);
-        default: panic("bad level %d", level);
+      case 1: return 42;
+      case 2: return 29;
+      case 3: return 16;
+      default: panic("bad level %d", level);
     }
 }
 
-LookupLevel
+V8PageTableOps64k::LookupLevel
 V8PageTableOps64k::firstLevel(uint8_t tsz) const
 {
-    if (tsz >= 12 && tsz <= 21) return L1;
-    if (tsz >= 22 && tsz <= 34) return L2;
-    if (tsz >= 35 && tsz <= 39) return L3;
+    if (tsz >= 12 && tsz <= 21) return LookupLevel::L1;
+    if (tsz >= 22 && tsz <= 34) return LookupLevel::L2;
+    if (tsz >= 35 && tsz <= 39) return LookupLevel::L3;
 
     panic("Unsupported TnSZ: %d\n", tsz);
 }
 
-LookupLevel
+V8PageTableOps64k::LookupLevel
 V8PageTableOps64k::firstS2Level(uint8_t sl0) const
 {
     switch (sl0) {
-      case 0: return L3;
-      case 1: return L2;
-      case 2: return L1;
+      case 0: return LookupLevel::L3;
+      case 1: return LookupLevel::L2;
+      case 2: return LookupLevel::L1;
       default: panic("Unsupported VTCR_EL2.SL0: %d", sl0);
     }
 }
 
-LookupLevel
+V8PageTableOps64k::LookupLevel
 V8PageTableOps64k::lastLevel() const
 {
-    return L3;
+    return LookupLevel::L3;
 }
 
 const PageTableOps *
