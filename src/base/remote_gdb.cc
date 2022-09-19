@@ -311,17 +311,18 @@ digit2i(char c)
         return -1;
 }
 char
-hex2c(char c[2])
+hex2c(char c0,char c1)
 {
-   char temp[3]={c[0],c[1],'\0'};
-   return std::stoi(c,0,16);
+   char temp[3]={c0,c1,'\0'};
+   return std::stoi(temp,0,16);
 }
+//convert a encoded string to a string
 std::string
-hexS2string(std::string in)
+hexS2string(std::string hex_in)
 {
    std::string out="";
-   for(unsigned int i=0;i+1<in.length();i+=2){
-       out.push_back(hex2c({in[i],in[i+1]}));
+   for (unsigned int i=0;i+1<hex_in.length();i+=2){
+       out.push_back(hex2c(hex_in[i],hex_in[i+1]));
    }
    return out;
 }
