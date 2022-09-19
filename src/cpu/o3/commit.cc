@@ -1102,7 +1102,7 @@ Commit::commitInsts()
                     
                     
                     do {
-                        oldpc = pc[tid].instAddr();
+                        oldpc = pc[tid]->instAddr();
                         if(thread[tid]->pcEventQueue.service(
                                 oldpc, thread[tid]->getTC())){
                                     count++;//An event want us to stop the tick/commit
@@ -1288,9 +1288,11 @@ Commit::commitHead(const DynInstPtr &head_inst, unsigned inst_num)
         BaseMMU::Mode mode=(head_inst->isLoad()?
                 BaseMMU::Read : BaseMMU::Write);
         //real instruction PC :head_inst->pcState().instAddr()
+        //QF we should use nextinstAddr but 
+        //it is no longer a method in the pcState.
         thread[tid]->mmuWatchList.service(
             head_inst->effAddr,head_inst->physEffAddr, 
-            head_inst->effSize, mode, head_inst->pcState().nextInstAddr(),
+            head_inst->effSize, mode, head_inst->pcState().instAddr(),
             thread[tid]->getTC());
                     }
 

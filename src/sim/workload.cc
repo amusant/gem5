@@ -123,11 +123,5 @@ Workload::startup()
 #   endif
 }
 
-bool Workload::sendToGdb(std::string message){
-    if (gdb)
-        return gdb->sendMessage(message);
-    else
-        return false;
-}
 
 } // namespace gem5

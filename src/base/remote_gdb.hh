@@ -182,7 +182,7 @@ class BaseRemoteGDB
     void replaceThreadContext(ThreadContext *_tc);
     bool selectThreadContext(ContextID id);
 
-    void trap(ContextID id, int signum,const std::string& stopReason="");
+    bool trap(ContextID id, int signum,const std::string& stopReason="");
     bool sendMessage(std::string message);
     //schedule a trap event with these properties
     void scheduleTrapEvent(ContextID id,int type, int delta,
@@ -296,18 +296,6 @@ class BaseRemoteGDB
 
     EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::connect> connectEvent;
     EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::detach>  disconnectEvent;
-    class MonitorCallEvent : public GlobalSimLoopExitEvent
-    {
-      BaseRemoteGDB& gdb;
-      ContextID id;
-      public: 
-      MonitorCallEvent(BaseRemoteGDB& gdb,ContextID id,const std::string &_cause,
-                  int code): 
-                  GlobalSimLoopExitEvent(_cause,code), gdb(gdb),id(id)
-                  {};
-      void process() override;
-      ~MonitorCallEvent();
-    };
     class TrapEvent : public Event
     {
       protected:
@@ -322,9 +310,12 @@ class BaseRemoteGDB
         void type(int t) { _type = t; }
         void stopReason(std::string s) {_stopReason = s; }
         void id(ContextID id) { _id = id; }
-         void process() { gdb->trap(_id, _type,_stopReason); }
-    } trapEvent;
-
+        void process() { gdb->trap(_id, _type,_stopReason); }
+    };
+    //one trap event per thread
+    std::map<ContextID,TrapEvent*> trapEvents;
+    TrapEvent& getTrapEvent(ContextID id);
+    
     /*
      * The interface to the simulated system.
      */

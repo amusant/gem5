@@ -608,6 +608,7 @@ namespace ArmISA
         }
 
         BaseISADevice &getGenericTimer();
+        BaseISADevice &getGICv3CPUInterface();
 
       public:
         void clear();

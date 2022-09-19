@@ -130,7 +130,7 @@ BaseSimpleCPU::checkPcEventQueue()
                 oldpc, threadContexts[curThread])){
                     return true;
                 }
-        pc = threadInfo[curThread]->thread->instAddr();
+        pc = threadInfo[curThread]->thread->pcState().instAddr();
     } while (oldpc != pc);
     return false;
 }
@@ -141,7 +141,7 @@ BaseSimpleCPU::checkMmuWatchList(RequestPtr req, BaseMMU::Mode mode)
         Addr paddr=req->getPaddr();
         Addr vaddr=req->getVaddr();
         size_t size=req->getSize();
-        Addr pc=threadInfo[curThread]->thread->instAddr();
+        Addr pc=threadInfo[curThread]->thread->pcState().instAddr();
         threadInfo[curThread]->thread->mmuWatchList.service(
                 vaddr, paddr, size, mode, pc,
                 threadContexts[curThread]);

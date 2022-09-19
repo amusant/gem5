@@ -848,7 +848,7 @@ Execute::tryPCEvents(ThreadID thread_id)
     /* Handle PC events on instructions */
     Addr oldPC;
     do {
-        oldPC = thread->instAddr();
+        oldPC = thread->pcState().instAddr();
         if(cpu.threads[thread_id]->pcEventQueue.service(oldPC, thread))
             num_pc_event_checks++;
         num_pc_event_checks++;
@@ -870,7 +870,7 @@ Execute::tryMMUWatch(LSQ::LSQRequestPtr req,ThreadID thread_id)
         Addr paddr= req->request->getPaddr();
         Addr vaddr= req->request->getVaddr();
         size_t size= req->request->getSize();
-        Addr pc = thread->instAddr();
+        Addr pc = thread->pcState().instAddr();
         BaseMMU::Mode mode=(req->isLoad)?BaseMMU::Read:BaseMMU::Write;
         
         if (cpu.threads[thread_id]->

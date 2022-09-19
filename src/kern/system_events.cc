@@ -44,12 +44,8 @@ SkipFuncBase::process(ThreadContext *tc)
     returnFromFuncIn(tc);
 
     DPRINTF(PCEvent, "skipping %s: pc = %s, newpc = %s\n", description,
-<<<<<<< HEAD
-            oldPC, tc->pcState());
-    return false;
-=======
             *old_pc, tc->pcState());
->>>>>>> fork/develop-monitor
+    return false;
 }
 
 } // namespace gem5

@@ -86,8 +86,6 @@ class BaseSimpleCPU : public BaseCPU
     ThreadID curThread;
     branch_prediction::BPredUnit *branchPred;
 
-    const RegIndex zeroReg;
-
     //checkPcEventQueue return true, if ane Event want the CPU tick to be reset
     bool checkPcEventQueue();
     void checkMmuWatchList(RequestPtr req, BaseMMU::Mode mode);
