@@ -1,6 +1,0 @@
-#!/bin/sh
-m5 checkpoint 
-mount /dev/sdb /mnt
-cd /mnt/
-./main
-m5 exit
