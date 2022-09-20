@@ -177,11 +177,12 @@ class HardBreakpoint : public PCEvent
 
   public:
     int refcount;
+    int len;
 
   public:
     HardBreakpoint(BaseRemoteGDB *_gdb, PCEventScope *s, Addr pc)
         : PCEvent(s, "HardBreakpoint Event", pc),
-          gdb(_gdb), refcount(0)
+          gdb(_gdb), refcount(0),len(0)
     {
         DPRINTF(GDBMisc, "creating hardware breakpoint at %#x\n", evpc);
     }
@@ -191,10 +192,15 @@ class HardBreakpoint : public PCEvent
     bool
     process(ThreadContext *tc) override
     {
-        if(gdb->attached)
+        if(gdb->attached){
             DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
+            return gdb->trap(tc->contextId(), gdb->getBreakSIG(),"hwbreak:");
+        } else {
+            gdb->removeHardBreak(pc(),len);
+            return false;//we can continue event processing
+        }
         //if (tc == gdb->tc)
-        return gdb->trap(tc->contextId(), gdb->getBreakSIG(),"hwbreak:");
+        
     }
 };
 
@@ -1027,9 +1033,10 @@ BaseRemoteGDB::insertHardBreak(Addr addr, size_t len)
     DPRINTF(GDBMisc, "Inserting hardware breakpoint at %#x\n", addr);
 
     HardBreakpoint *&bkpt = hardBreakMap[addr];
-    if (bkpt == 0)
+    if (bkpt == 0){
         bkpt = new HardBreakpoint(this, sys, addr);
-
+        bkpt->len=len;
+    }
     bkpt->refcount++;
 }
 
