@@ -61,7 +61,7 @@ class PCEvent
     Addr pc() const { return evpc; }
 
     bool remove();
-    //if process return true it means that the event tick to cancel the CPU tick
+    //if process return true it means that the event want the CPU to cancel current CPU tick before continuing event servicing.
     //all following pcevent on the PC won't be processed
     virtual bool process(ThreadContext *tc) = 0;
 };
