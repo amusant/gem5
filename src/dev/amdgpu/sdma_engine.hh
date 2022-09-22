@@ -134,7 +134,7 @@ class SDMAEngine : public DmaVirtDevice
     VegaISA::Walker *walker;
 
     /* processRLC will select the correct queue for the doorbell */
-    std::unordered_map<Addr, int> rlcMap;
+    std::array<Addr, 2> rlcInfo{};
     void processRLC0(Addr wptrOffset);
     void processRLC1(Addr wptrOffset);
 
@@ -154,6 +154,13 @@ class SDMAEngine : public DmaVirtDevice
      */
     Addr getGARTAddr(Addr addr) const;
     TranslationGenPtr translate(Addr vaddr, Addr size) override;
+
+    /**
+     * Translate an address in an SDMA packet. Return the device address if
+     * address in the packet is on the device and 0 if the the address in the
+     * packet is on the host/system memory.
+     */
+    Addr getDeviceAddress(Addr raw_addr);
 
     /**
      * Inherited methods.
@@ -211,6 +218,11 @@ class SDMAEngine : public DmaVirtDevice
     bool pollRegMemFunc(uint32_t value, uint32_t reference, uint32_t func);
     void ptePde(SDMAQueue *q, sdmaPtePde *pkt);
     void ptePdeDone(SDMAQueue *q, sdmaPtePde *pkt, uint64_t *dmaBuffer);
+    void atomic(SDMAQueue *q, sdmaAtomicHeader *header, sdmaAtomic *pkt);
+    void atomicData(SDMAQueue *q, sdmaAtomicHeader *header, sdmaAtomic *pkt,
+                    uint64_t *dmaBuffer);
+    void atomicDone(SDMAQueue *q, sdmaAtomicHeader *header, sdmaAtomic *pkt,
+                    uint64_t *dmaBuffer);
 
     /**
      * Methods for getting the values of SDMA MMIO registers.
@@ -259,6 +271,7 @@ class SDMAEngine : public DmaVirtDevice
      */
     void registerRLCQueue(Addr doorbell, Addr rb_base);
     void unregisterRLCQueue(Addr doorbell);
+    void deallocateRLCQueues();
 
     int cur_vmid = 0;
 };

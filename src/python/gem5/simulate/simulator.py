@@ -32,6 +32,7 @@ from m5.objects import Root
 from m5.util import warn
 
 import os
+import sys
 from pathlib import Path
 from typing import Optional, List, Tuple, Dict, Generator, Union
 
@@ -40,9 +41,11 @@ from .exit_event_generators import (
     default_switch_generator,
     default_workbegin_generator,
     default_workend_generator,
+    default_simpoint_generator,
 )
 from .exit_event import ExitEvent
 from ..components.boards.abstract_board import AbstractBoard
+from ..components.processors.switchable_processor import SwitchableProcessor
 from ..components.processors.cpu_types import CPUTypes
 
 
@@ -68,6 +71,16 @@ class Simulator:
 
     This will run a simulation and execute default behavior for exit events.
     """
+
+    # Here we declare the modules which should not be imported into any gem5
+    # standard library run. The key is the module (e.g,
+    # "import common.Options") and the value is the reason, which will be
+    # output in the case this module is imported.
+    # This is checked with the `run` function is executed.
+    _banned_modules = {
+        "common.Options": "The options provided by 'Options' are not "
+        "compatible with the gem5 standard library.",
+    }
 
     def __init__(
         self,
@@ -167,6 +180,8 @@ class Simulator:
             ExitEvent.WORKEND: default_workend_generator(),
             ExitEvent.USER_INTERRUPT: default_exit_generator(),
             ExitEvent.MAX_TICK: default_exit_generator(),
+            ExitEvent.SIMPOINT_BEGIN: default_simpoint_generator(),
+            ExitEvent.MAX_INSTS: default_simpoint_generator(),
         }
 
         if on_exit_event:
@@ -184,6 +199,40 @@ class Simulator:
         self._exit_event_count = 0
 
         self._checkpoint_path = checkpoint_path
+
+    def schedule_simpoint(
+        self, simpoint_start_insts: List[int], schedule_at_init: bool = False
+    ) -> None:
+        """
+        Schedule SIMPOINT_BEGIN exit events
+
+        **Warning:** SimPoints only work with one core
+
+        :param simpoint_start_insts: a list of number of instructions
+        indicating the starting point of the simpoints
+        :param schedule_at_init: if it is True, schedule the events in the init
+        stage of the core, else, schedule the events during the simulation
+        """
+        if self._board.get_processor().get_num_cores() > 1:
+            warn("SimPoints only work with one core")
+        self._board.get_processor().get_cores()[0].set_simpoint(
+            simpoint_start_insts, schedule_at_init
+        )
+
+    def schedule_max_insts(
+        self, inst: int, schedule_at_init: bool = False
+    ) -> None:
+        """
+        Schedule a MAX_INSTS exit event when any thread in the current core
+        reaches the given number of instructions
+
+        :param insts: a number of instructions
+        :param schedule_at_init: if it is True, schedule the event in the init
+        stage of the core, else, schedule the event during the simulation
+        """
+        self._board.get_processor().get_cores()[0].set_inst_stop_any_thread(
+            inst, schedule_at_init
+        )
 
     def get_stats(self) -> Dict:
         """
@@ -210,9 +259,19 @@ class Simulator:
 
         :param path: That path in which the file should be output to.
         """
-        if not os.is_path_exists_or_creatable(path):
+        path_path = Path(path)
+        parent = path_path.parent
+
+        if (
+            not parent.is_dir()
+            or not os.access(parent, os.W_OK)
+            or (
+                path_path.exists()
+                and (path_path.is_dir() or not os.access(path_path, os.W_OK))
+            )
+        ):
             raise Exception(
-                f"Path '{path}' is is not a valid text stats output location."
+                f"Specified text stats output path '{path}' is invalid."
             )
         addStatVisitor(path)
 
@@ -224,9 +283,19 @@ class Simulator:
 
         :param path: That path in which the JSON should be output to.
         """
-        if not os.is_path_exists_or_creatable(path):
+        path_path = Path(path)
+        parent = path_path.parent
+
+        if (
+            not parent.is_dir()
+            or not os.access(parent, os.W_OK)
+            or (
+                path_path.exists()
+                and (path_path.is_dir() or not os.access(path_path, os.W_OK))
+            )
+        ):
             raise Exception(
-                f"Path '{path}' is is not a valid JSON output location."
+                f"Specified json stats output path '{path}' is invalid."
             )
         addStatVisitor(f"json://{path}")
 
@@ -283,10 +352,26 @@ class Simulator:
             # (for example, in `get_stats()`).
             self._root = root
 
-            if CPUTypes.KVM in [
-                core.get_type()
-                for core in self._board.get_processor().get_cores()
-            ]:
+            # The following is a bit of a hack. If a simulation is to use a KVM
+            # core then the `sim_quantum` value must be set. However, in the
+            # case of using a SwitchableProcessor the KVM cores may be
+            # switched out and therefore not accessible via `get_cores()`.
+            # This is the reason for the `isinstance` check.
+            #
+            # We cannot set the `sim_quantum` value in every simulation as
+            # setting it causes the scheduling of exits to be off by the
+            # `sim_quantum` value (something necessary if we are using KVM
+            # cores). Ergo we only set the value of KVM cores are present.
+            #
+            # There is still a bug here in that if the user is switching to and
+            # from KVM and non-KVM cores via the SwitchableProcessor then the
+            # scheduling of exits for the non-KVM cores will be incorrect. This
+            # will be fixed at a later date.
+            processor = self._board.processor
+            if any(core.is_kvm_core() for core in processor.get_cores()) or (
+                isinstance(processor, SwitchableProcessor)
+                and any(core.is_kvm_core() for core in processor._all_cores())
+            ):
                 m5.ticks.fixGlobalFrequency()
                 root.sim_quantum = m5.ticks.fromSeconds(0.001)
 
@@ -306,6 +391,15 @@ class Simulator:
         received, if another simulation exit event is met the tick count is
         reset. This is the **maximum number of ticks per simululation run**.
         """
+
+        # Check to ensure no banned module has been imported.
+        for banned_module in self._banned_modules.keys():
+            if banned_module in sys.modules:
+                raise Exception(
+                    f"The banned module '{banned_module}' has been included. "
+                    "Please do not use this in your simulations. "
+                    f"Reason: {self._banned_modules[banned_module]}"
+                )
 
         # We instantiate the board if it has not already been instantiated.
         self._instantiate()
@@ -372,4 +466,3 @@ class Simulator:
         will be saved.
         """
         m5.checkpoint(str(checkpoint_dir))
-
