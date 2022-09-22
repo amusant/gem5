@@ -1042,7 +1042,7 @@ BaseRemoteGDB::insertHardBreak(Addr addr, size_t kind)
     HardBreakpoint *&bkpt = hardBreakMap[addr];
     if (bkpt == 0){
         bkpt = new HardBreakpoint(this, sys, addr);
-        bkpt->len=len;
+        bkpt->len=kind;
     }
     bkpt->refcount++;
 }
