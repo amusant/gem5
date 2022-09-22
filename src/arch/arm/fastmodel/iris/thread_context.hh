@@ -361,12 +361,6 @@ class ThreadContext : public gem5::ThreadContext
         setMiscRegNoEffect(misc_reg, val);
     }
 
-    RegId
-    flattenRegId(const RegId& regId) const override
-    {
-        panic("%s not implemented.", __FUNCTION__);
-    }
-
     // Also not necessarily the best location for these two.  Hopefully will go
     // away once we decide upon where st cond failures goes.
     unsigned
@@ -392,13 +386,6 @@ class ThreadContext : public gem5::ThreadContext
      * the underlying register file, which allows for example
      * serialization code to access all registers.
      */
-
-    RegVal getRegFlat(const RegId &reg) const override;
-    void getRegFlat(const RegId &reg, void *val) const override;
-    void *getWritableRegFlat(const RegId &reg) override;
-
-    void setRegFlat(const RegId &reg, RegVal val) override;
-    void setRegFlat(const RegId &reg, const void *val) override;
 
     virtual RegVal readIntRegFlat(RegIndex idx) const;
     virtual void setIntRegFlat(RegIndex idx, uint64_t val);
@@ -461,6 +448,8 @@ class ThreadContext : public gem5::ThreadContext
     {
         panic("%s not implemented.", __FUNCTION__);
     }
+    void readMemWithCurrentMsn(Addr vaddr, size_t size, char *data);
+    void writeMemWithCurrentMsn(Addr vaddr, size_t size, const char *data);
 };
 
 } // namespace Iris

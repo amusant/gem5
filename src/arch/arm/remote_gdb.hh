@@ -62,12 +62,6 @@ namespace ArmISA
 
 class RemoteGDB : public BaseRemoteGDB
 {
-  public:
-  //specific value for ARM
-  int getAttachSIG() override{return 17;/*SIGSTOP*/};
-  int getBreakSIG() override{return 7;/*SIGEMT;*/}
-  int getStepSIG() override{return 5;/*SIGTRAP;*/}
-  int getWatchSIG() override{return 4;/*SIGILL;*/}
  
   protected:
     bool acc(Addr addr, size_t len) override;

@@ -130,7 +130,6 @@
 #include "base/remote_gdb.hh"
 
 #include <sys/select.h>
-#include <sys/signal.h>
 #include <sys/time.h>
 #include <unistd.h>
 #include <sys/time.h>
@@ -197,7 +196,7 @@ class HardBreakpoint : public PCEvent
         DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
         if(gdb->attached){
             DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
-            return gdb->trap(tc->contextId(), SIGTRAP,"");
+            return gdb->trap(tc->contextId(), GDBSignal::TRAP,"");
         } else {
             gdb->removeHardBreak(pc(),len);
             return false;//we can continue event processing
@@ -235,7 +234,7 @@ class HardWatchpoint : public MMUWatchPoint
             wtchpt->bkpt=nullptr;//anticipating the delete after the trap, 
             //detaching the breakpoint from the watchpoint avoiding any deletion that would comme because of it
             
-            return gdb->trap(tc->contextId(), gdb->getWatchSIG(),stopReason);
+            return gdb->trap(tc->contextId(), GDBSignal::STOP,stopReason);
             delete this;
         }
         ~WatchBreakpoint(){ 
@@ -638,7 +637,7 @@ BaseRemoteGDB::selectThreadContext(ContextID id)
 // makes sense to use POSIX errno values, because that is what the
 // gdb/remote.c functions want to return.
 bool
-BaseRemoteGDB::trap(ContextID id, int signum,const std::string& stopReason)
+BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
 {
     if (!attached)
         return false;
@@ -668,10 +667,10 @@ BaseRemoteGDB::trap(ContextID id, int signum,const std::string& stopReason)
         send("OK");
     } else {
         // Tell remote host that an exception has occurred.
-        sendTPacket(signum,id,stopReason);
+        sendTPacket(sig,id,stopReason);
     }
 
-    processCommands(signum);
+    processCommands(sig);
     DPRINTF(GDBMisc,"Resuming execution after trap\n");
     return pipelineStalling;
 }
@@ -711,7 +710,7 @@ BaseRemoteGDB::incomingData(int revent)
     }
 
     if (revent & POLLIN) {
-        scheduleTrapEvent(tc->contextId(),SIGILL,0,"");
+        scheduleTrapEvent(tc->contextId(),GDBSignal::ILL,0,"");
     } else if (revent & POLLNVAL) {
         descheduleInstCommitEvent(&trapEvent,tc);
         scheduleInstCommitEvent(&disconnectEvent, 0,tc);
@@ -759,7 +758,8 @@ BaseRemoteGDB::try_getbyte(uint8_t* c,int timeout_ms)
                     errno,retval);
                 throw BadClient("Couldn't read data from debugger.");
             }
-        //a EINTR error means that the select call was interrupted by another signal 
+        //a EINTR error means that the select call was interrupted
+        //by another signal
         }while (errno==EINTR);
         if (retval==0)
             return false;//timed out
@@ -868,14 +868,14 @@ BaseRemoteGDB::send(const char *bp)
 }
 
 void
-BaseRemoteGDB::processCommands(int signum)
+BaseRemoteGDB::processCommands(GDBSignal sig)
 {
     // Stick frame regs into our reg cache.
     regCachePtr = gdbRegs();
     regCachePtr->getRegs(tc);
 
     GdbCommand::Context cmd_ctx;
-    cmd_ctx.type = signum;
+    cmd_ctx.type = sig;
     std::vector<char> data;
     rCmdCallCount=0;
     for (;;) {
@@ -917,14 +917,38 @@ BaseRemoteGDB::processCommands(int signum)
     }
 }
 
+bool
+BaseRemoteGDB::readBlob(Addr vaddr, size_t size, char *data)
+{
+    TranslatingPortProxy fs_proxy(tc);
+    SETranslatingPortProxy se_proxy(tc);
+    PortProxy &virt_proxy = FullSystem ? fs_proxy : se_proxy;
+
+    virt_proxy.readBlob(vaddr, data, size);
+    return true;
+}
+
+bool
+BaseRemoteGDB::writeBlob(Addr vaddr, size_t size, const char *data)
+{
+    TranslatingPortProxy fs_proxy(tc);
+    SETranslatingPortProxy se_proxy(tc);
+    PortProxy &virt_proxy = FullSystem ? fs_proxy : se_proxy;
+
+    virt_proxy.writeBlob(vaddr, data, size);
+    return true;
+}
+
 // Read bytes from kernel address space for debugger.
 bool
 BaseRemoteGDB::read(Addr vaddr, size_t size, char *data)
 {
     DPRINTF(GDBRead, "read:  addr=%#x, size=%d", vaddr, size);
 
-    (FullSystem ? TranslatingPortProxy(tc) : SETranslatingPortProxy(tc)).
-        readBlob(vaddr, data, size);
+    bool res = readBlob(vaddr, size, data);
+
+    if (!res)
+        return false;
 
 #if TRACING_ON
     if (debug::GDBRead) {
@@ -953,10 +977,7 @@ BaseRemoteGDB::write(Addr vaddr, size_t size, const char *data)
         } else
             DPRINTFNR("\n");
     }
-    (FullSystem ? TranslatingPortProxy(tc) : SETranslatingPortProxy(tc)).
-        writeBlob(vaddr, data, size);
-
-    return true;
+    return writeBlob(vaddr, size, data);
 }
 
 void
@@ -965,7 +986,7 @@ BaseRemoteGDB::singleStep()
     auto& singleStepEvent=getSingleStepEvent(tc);
     if (!singleStepEvent.scheduled())
         scheduleInstCommitEvent(&singleStepEvent, 1,tc);
-    trap(tc->contextId(), getStepSIG());
+    trap(tc->contextId(), GDBSignal::TRAP);
 }
 void
 BaseRemoteGDB::singleStep(ThreadContext* _tc)
@@ -973,9 +994,9 @@ BaseRemoteGDB::singleStep(ThreadContext* _tc)
     auto& singleStepEvent=getSingleStepEvent(_tc);
     if (!singleStepEvent.scheduled())
         scheduleInstCommitEvent(&singleStepEvent, 1,_tc);
-    trap(_tc->contextId(), getStepSIG());
-    
+    trap(tc->contextId(), GDBSignal::TRAP);
 }
+
 BaseRemoteGDB::SingleStepEvent&
 BaseRemoteGDB::getSingleStepEvent(ThreadContext* tc){
     SingleStepEvent*& ev=singleStepEvents[tc->contextId()];
@@ -990,6 +1011,7 @@ BaseRemoteGDB::getTrapEvent(ContextID id){
       ev=new TrapEvent(this);
     ev->id(id);
     return *ev;
+
 }
 
 void
@@ -1067,20 +1089,18 @@ BaseRemoteGDB::removeHardBreak(Addr addr, size_t kind)
 }
 
 void
-BaseRemoteGDB::sendTPacket(int errnum, ContextID id,
+BaseRemoteGDB::sendTPacket(GDBSignal sig, ContextID id,
     const std::string& stopReason)
 {
     if (!stopReason.empty()){
-        send("T%02xcore:%x;thread:%x;%s;", convSignumForArch(errnum),
-            id+1,id+1,stopReason);
+        send("T%02xcore:%x;thread:%x;%s;", sig,id+1,id+1,stopReason);
     }else{
-        send("T%02xcore:%x;thread:%x;", convSignumForArch(errnum),
-            id+1,id+1);
+        send("T%02xcore:%x;thread:%x;", sig,id+1,id+1);
     }
 }
 void
-BaseRemoteGDB::sendSPacket(int errnum){
-       send("S%02x",convSignumForArch(errnum));
+BaseRemoteGDB::sendSPacket(GDBSignal sig){
+       send("S%02x",sig);
 }
 void
 BaseRemoteGDB::sendOPacket(const std::string message){
@@ -1088,12 +1108,12 @@ BaseRemoteGDB::sendOPacket(const std::string message){
 }
 
 void
-BaseRemoteGDB::scheduleTrapEvent(ContextID id,int type,int delta,
+BaseRemoteGDB::scheduleTrapEvent(ContextID id,GDBSignal sig,int delta,
     std::string stopReason){
     TrapEvent& ev = getTrapEvent(id);
     ThreadContext* _tc=threads[id];
     panic_if(_tc==nullptr, "Unknown context id :%i",id);
-    ev.type(type);
+    ev.type(sig);
     ev.stopReason(stopReason);
     if (!ev.scheduled())
         scheduleInstCommitEvent(&ev, delta,_tc);
@@ -1301,7 +1321,7 @@ BaseRemoteGDB::cmdSetThread(GdbCommand::Context &ctx)
             if (!selectThreadContext(tid))
                 throw CmdError("E04");
             threadSwitching = true;
-            scheduleTrapEvent(tid,0,0,"");
+            scheduleTrapEvent(tid,GDBSignal::ZERO,0,"");
             return false;
         }
     } else {
@@ -1559,7 +1579,7 @@ class MonitorCallEvent : public GlobalSimLoopExitEvent
     }
     void clean() override{
         //schedule a trap event
-        gdb.scheduleTrapEvent(id,-1,0,"monitor_return");
+        gdb.scheduleTrapEvent(id,GDBSignal::ZERO,0,"monitor_return");
         delete this;
     }
     ~MonitorCallEvent(){
