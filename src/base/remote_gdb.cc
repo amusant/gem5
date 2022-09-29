@@ -195,7 +195,6 @@ class HardBreakpoint : public PCEvent
     {
         DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
         if(gdb->attached){
-            DPRINTF(GDBMisc, "handling hardware breakpoint at %#x\n", pc());
             return gdb->trap(tc->contextId(), GDBSignal::TRAP,"");
         } else {
             gdb->removeHardBreak(pc(),len);
@@ -652,16 +651,13 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
             return false;//thread id is invalid
     }
     //reseting pipeline staling state
-    pipelineStalling=false;
-    DPRINTF(GDBMisc, "trap: PC=%s\n", tc->pcState());
+    DPRINTF(GDBMisc, "trap: PC=%s reason=%s\n", 
+        tc->pcState(),stopReason);
     
-    if (stopReason=="monitor_return"){
-        send("OK");
-    }    
-
     clearSingleStep();
-
-    if (threadSwitching) {
+    if (stopReason=="monitor"){
+        //should not send any Tpacket here
+    }else if (threadSwitching) {
         threadSwitching = false;
         // Tell GDB the thread switch has completed.
         send("OK");
@@ -672,9 +668,10 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
 
     processCommands(sig);
     DPRINTF(GDBMisc,"Resuming execution after trap\n");
-    return pipelineStalling;
-}
 
+    //returning pipelineStalling and setting it to false
+    return pipelineStalling && !(pipelineStalling=false);
+}
 bool
 BaseRemoteGDB::sendMessage(std::string message)
 {
@@ -753,7 +750,7 @@ BaseRemoteGDB::try_getbyte(uint8_t* c,int timeout_ms)
         do{
             errno=0;
             retval=::select(fd+1, &rfds, NULL, NULL, tv_ptr);
-            if(retval<0){//error
+            if(retval<0 && errno!=EINTR){//error
                 DPRINTF(GDBMisc,"getbyte failed errno=%i retval=%i\n",
                     errno,retval);
                 throw BadClient("Couldn't read data from debugger.");
@@ -920,7 +917,7 @@ BaseRemoteGDB::processCommands(GDBSignal sig)
 bool
 BaseRemoteGDB::readBlob(Addr vaddr, size_t size, char *data)
 {
-    TranslatingPortProxy fs_proxy(tc);
+    TranslatingPortProxy fs_proxy(tc, Request::SECURE);
     SETranslatingPortProxy se_proxy(tc);
     PortProxy &virt_proxy = FullSystem ? fs_proxy : se_proxy;
 
@@ -931,7 +928,7 @@ BaseRemoteGDB::readBlob(Addr vaddr, size_t size, char *data)
 bool
 BaseRemoteGDB::writeBlob(Addr vaddr, size_t size, const char *data)
 {
-    TranslatingPortProxy fs_proxy(tc);
+    TranslatingPortProxy fs_proxy(tc, Request::SECURE);
     SETranslatingPortProxy se_proxy(tc);
     PortProxy &virt_proxy = FullSystem ? fs_proxy : se_proxy;
 
@@ -1093,14 +1090,16 @@ BaseRemoteGDB::sendTPacket(GDBSignal sig, ContextID id,
     const std::string& stopReason)
 {
     if (!stopReason.empty()){
-        send("T%02xcore:%x;thread:%x;%s;", sig,id+1,id+1,stopReason);
+        send("T%02xcore:%x;thread:%x;%s;", static_cast<uint8_t>(sig),
+        id+1,id+1,stopReason);
     }else{
-        send("T%02xcore:%x;thread:%x;", sig,id+1,id+1);
+        send("T%02xcore:%x;thread:%x;", static_cast<uint8_t>(sig)
+        ,id+1,id+1);
     }
 }
 void
 BaseRemoteGDB::sendSPacket(GDBSignal sig){
-       send("S%02x",sig);
+       send("S%02x",static_cast<uint8_t>(sig));
 }
 void
 BaseRemoteGDB::sendOPacket(const std::string message){
@@ -1117,6 +1116,8 @@ BaseRemoteGDB::scheduleTrapEvent(ContextID id,GDBSignal sig,int delta,
     ev.stopReason(stopReason);
     if (!ev.scheduled())
         scheduleInstCommitEvent(&ev, delta,_tc);
+    else
+        DPRINTF(GDBMisc,"trap event already scheduled\n");
 }
 
 
@@ -1579,7 +1580,9 @@ class MonitorCallEvent : public GlobalSimLoopExitEvent
     }
     void clean() override{
         //schedule a trap event
-        gdb.scheduleTrapEvent(id,GDBSignal::ZERO,0,"monitor_return");
+        DPRINTF(GDBMisc,"cleaning MonitorCallEvent\n");
+        gdb.send("OK");
+        gdb.scheduleTrapEvent(id,GDBSignal::ZERO,0,"monitor");
         delete this;
     }
     ~MonitorCallEvent(){

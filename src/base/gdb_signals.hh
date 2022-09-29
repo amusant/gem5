@@ -1,10 +1,11 @@
 /*
 These signals definitions are imported from GDB's include/gdb/signals.def.
 */
+#include <cstdint>
 #ifndef __BASE_GDB_SIGNALS_HH__
 #define __BASE_GDB_SIGNALS_HH__
 namespace gem5{
-  enum GDBSignal
+  enum class GDBSignal : uint8_t
   {
     ZERO = 0, //Signal 0
     HUP = 1, //Hangup

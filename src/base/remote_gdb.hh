@@ -79,6 +79,7 @@ class ThreadContext;
 class BaseRemoteGDB;
 class HardBreakpoint;
 class HardWatchpoint;
+class MonitorCallEvent;
 
 /**
  * Concrete subclasses of this abstract class represent how the
@@ -149,6 +150,7 @@ class BaseRemoteGDB
 {
     friend class HardBreakpoint;
     friend class HardWatchpoint;
+    friend class MonitorCallEvent;
   public:
   //
 
