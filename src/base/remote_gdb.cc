@@ -655,14 +655,15 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
         tc->pcState(),stopReason);
     
     clearSingleStep();
+
     if (stopReason=="monitor"){
         //should not send any Tpacket here
-    }else if (threadSwitching) {
-        threadSwitching = false;
-        // Tell GDB the thread switch has completed.
         send("OK");
-    } else {
-        // Tell remote host that an exception has occurred.
+    }else if (threadSwitching) {
+            threadSwitching = false;
+            // Tell GDB the thread switch has completed.
+            send("OK");
+    }else{
         sendTPacket(sig,id,stopReason);
     }
 
@@ -1581,8 +1582,7 @@ class MonitorCallEvent : public GlobalSimLoopExitEvent
     void clean() override{
         //schedule a trap event
         DPRINTF(GDBMisc,"cleaning MonitorCallEvent\n");
-        gdb.send("OK");
-        gdb.scheduleTrapEvent(id,GDBSignal::ZERO,0,"monitor");
+        gdb.trap(id,GDBSignal::ZERO,"monitor");
         delete this;
     }
     ~MonitorCallEvent(){

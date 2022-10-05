@@ -307,6 +307,7 @@ class BaseRemoteGDB
 
         void type(GDBSignal t) { _type = t; }
         void stopReason(std::string s) {_stopReason = s; }
+        const std::string& stopReason() {return _stopReason; }
         void id(ContextID id) { _id = id; }
         void process() { gdb->trap(_id, _type,_stopReason); }
     };
