@@ -643,7 +643,7 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
 
     if (tc->contextId() != id) {
         //prevent thread switch when single stepping
-        if (singleStepEvents[tc->contextId()]->scheduled()){
+        if (getSingleStepEvent(tc).scheduled()){
             return false;
         }
         DPRINTF(GDBMisc, "Finishing thread switch");
@@ -720,7 +720,7 @@ uint8_t
 BaseRemoteGDB::getbyte()
 {
     uint8_t b;
-    while (!try_getbyte(&b,-1));//no timeout
+    while (!try_getbyte(&b,100));//5
    return b;
 }
 
@@ -765,6 +765,9 @@ BaseRemoteGDB::try_getbyte(uint8_t* c,int timeout_ms)
         res=::read(fd, c, sizeof(*c));
         if (res==sizeof(*c))
             return true;//read successfully
+        if(errno!=EINTR){
+            throw BadClient("Couldn't read data from debugger.");
+        }
         //read failed (?) retrying select
     }
 }
