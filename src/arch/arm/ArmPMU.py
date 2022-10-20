@@ -223,3 +223,17 @@ class ArmPMU(SimObject):
     platform = Param.Platform(Parent.any, "Platform this device is part of.")
     eventCounters = Param.Int(31, "Number of supported PMU counters")
     interrupt = Param.ArmInterruptPin("PMU interrupt")
+    
+    @cxxMethod 
+    def get_PMCCNTR(self):
+        """
+            get current PMCCNTR value
+            used for simulation scripting
+        """
+        pass
+    @cxxMethod 
+    def start_PMCCNTR(self):
+        """
+            Activate and reset the PMCCNTR
+        """
+        pass 
