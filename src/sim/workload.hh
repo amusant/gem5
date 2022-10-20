@@ -94,7 +94,7 @@ class Workload : public SimObject
     // system object, this helper can be removed.
     bool trapToGdb(GDBSignal signal, ContextID ctx_id);
     
-    bool triggerGDB(GDBSignal signal,ContextID ctx_id,std::string stopReason="",int skipped_inst=0);
+    bool triggerGDB(int signal,ContextID ctx_id,std::string stopReason="",int skipped_inst=0);
     bool sendToGdb(std::string message);
 
     virtual void registerThreadContext(ThreadContext *tc);

@@ -72,9 +72,9 @@ Workload::replaceThreadContext(ThreadContext *tc)
 }
 
 bool
-Workload::triggerGDB(GDBSignal signal,ContextID ctx_id,std::string stopReason,int skipped_inst){
+Workload::triggerGDB(int signal,ContextID ctx_id,std::string stopReason,int skipped_inst){
     if (gdb && gdb->isAttached()) {
-        gdb->scheduleTrapEvent(ctx_id,signal,skipped_inst,stopReason);
+        gdb->scheduleTrapEvent(ctx_id,(GDBSignal)signal,skipped_inst,stopReason);
         return true;
     }
     return false;
