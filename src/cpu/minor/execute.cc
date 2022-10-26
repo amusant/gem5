@@ -408,10 +408,11 @@ Execute::handleMemResponse(MinorDynInstPtr inst,
             context.readPredicate() : false));
     }
 
-    doInstCommitAccounting(inst);
-
     /* Generate output to account for branches */
     tryToBranch(inst, fault, branch);
+
+    doInstCommitAccounting(inst);
+
 }
 
 bool
@@ -848,6 +849,7 @@ Execute::tryPCEvents(ThreadID thread_id)
     Addr oldPC;
     do {
         oldPC = thread->pcState().instAddr();
+        DPRINTF(PCEvent, "Acting on PC Event %s\n",thread->pcState());
         if(cpu.threads[thread_id]->pcEventQueue.service(oldPC, thread))
             num_pc_event_checks++;
         num_pc_event_checks++;
@@ -1052,8 +1054,8 @@ Execute::commitInst(MinorDynInstPtr inst, bool early_memory_issue,
             fault->invoke(thread, inst->staticInst);
         }
 
-        doInstCommitAccounting(inst);
         tryToBranch(inst, fault, branch);
+        doInstCommitAccounting(inst);
     }
 
     if (completed_inst) {
