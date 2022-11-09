@@ -185,6 +185,9 @@ class BaseRemoteGDB
     //schedule a trap event with these properties
     void scheduleTrapEvent(ContextID id,GDBSignal type, int delta,
       std::string stopReason);
+    //return true if successful
+    bool scheduleUserTrapEvent(ContextID id,GDBSignal type, int delta,
+      std::string stopReason);
     /** @} */ // end of api_remote_gdb
 
     template <class GDBStub, class ...Args>
@@ -314,6 +317,8 @@ class BaseRemoteGDB
     //one trap event per thread
     std::map<ContextID,TrapEvent*> trapEvents;
     TrapEvent& getTrapEvent(ContextID id);
+
+    TrapEvent userTrapEvent;
     
     /*
      * The interface to the simulated system.

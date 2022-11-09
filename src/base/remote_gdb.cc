@@ -479,7 +479,8 @@ std::map<Addr, HardWatchpoint *> hardWatchMap;
 BaseRemoteGDB::BaseRemoteGDB(System *_system, int _port) :
         incomingConnectionEvent(nullptr), incomingDataEvent(nullptr),
         _port(_port), fd(-1), sys(_system),
-        connectEvent(this), disconnectEvent(this) 
+        connectEvent(this), disconnectEvent(this), 
+        userTrapEvent(this)
         //,trapEvent(this)
         //,singleStepEvent(*this)
 {}
@@ -646,7 +647,7 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
         if (getSingleStepEvent(tc).scheduled()){
             return false;
         }
-        DPRINTF(GDBMisc, "Finishing thread switch");
+        DPRINTF(GDBMisc, "Finishing thread switch\n");
         if (!selectThreadContext(id))
             return false;//thread id is invalid
     }
@@ -827,9 +828,10 @@ BaseRemoteGDB::recv(std::vector<char>& bp)
             break;
         }else{
              DPRINTF(GDBRecv, "Checksum failed\n");
+             putbyte(GDBBadP);
         }
         // Otherwise, report that there was a mistake.
-        putbyte(GDBBadP);
+       
     } while (1);
     // Sentinel.
     bp.push_back('\0');
@@ -1123,7 +1125,23 @@ BaseRemoteGDB::scheduleTrapEvent(ContextID id,GDBSignal sig,int delta,
     else
         DPRINTF(GDBMisc,"trap event already scheduled\n");
 }
-
+bool
+BaseRemoteGDB::scheduleUserTrapEvent(ContextID id,GDBSignal sig,int delta,
+    std::string stopReason){
+    TrapEvent& ev = userTrapEvent;
+    ThreadContext* _tc=threads[id];
+    panic_if(_tc==nullptr, "Unknown context id :%i",id);
+    ev.type(sig);
+    ev.stopReason(stopReason);
+    ev.id(id);
+    if (!ev.scheduled()){
+        scheduleInstCommitEvent(&ev, delta,_tc);
+        return true;
+    }else{
+        DPRINTF(GDBMisc,"trap event already scheduled\n");
+        return false;
+    }
+}
 
 void
 BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta,ThreadContext* _tc)
@@ -1136,6 +1154,8 @@ BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta,ThreadContext* _tc)
     } else {
         // Here "ticks" aren't simulator ticks which measure time, they're
         // instructions committed by the CPU.
+        DPRINTF(GDBMisc,"schedule inst commit event(c:%x) => %x\n",_tc->getCurrentInstCount(),
+             _tc->getCurrentInstCount() + delta);
         _tc->scheduleInstCountEvent(ev, _tc->getCurrentInstCount() + delta);
     }
 }
