@@ -1,10 +1,10 @@
 [submodule "ext/ramulator/Ramulator"]
 	path = ext/ramulator/Ramulator
-	url = git@gitlab.enst.fr:archisec/ramulator.git
+	url = ../ramulator.git
 	branch = lirmm-develop
 [submodule "archisec-platform"]
 	path = archisec-platform
-	url = git@gitlab.enst.fr:archisec/archisec-platform.git
+	url = ../archisec-platform.git
 	branch = lirmm-dev
 [submodule "simpoint"]
 	path = simpoint
