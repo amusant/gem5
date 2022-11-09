@@ -187,15 +187,14 @@ struct DescheduleDeleter
 GlobalSimLoopExitEvent *global_exit_event= nullptr;
 GlobalSimLoopExitEvent *
 simulate(Tick num_cycles)
-{
-    if (global_exit_event)//cleaning last global exit event
-        global_exit_event->clean();
+{ 
     std::unique_ptr<GlobalSyncEvent, DescheduleDeleter> quantum_event;
     const Tick exit_tick = num_cycles < MaxTick - curTick() ?
                                         curTick() + num_cycles : MaxTick;
 
     inform("Entering event queue @ %d.  Starting simulation...\n", curTick());
-
+    if (global_exit_event)//cleaning last global exit event
+        global_exit_event->clean();
     if (!simulatorThreads)
         simulatorThreads.reset(new SimulatorThreads(numMainEventQueues));
 
