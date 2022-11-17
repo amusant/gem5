@@ -956,9 +956,9 @@ BaseRemoteGDB::read(Addr vaddr, size_t size, char *data)
 #if TRACING_ON
     if (debug::GDBRead) {
         if (debug::GDBExtra) {
-            char buf[1024];
-            mem2hex(buf, data, size);
-            DPRINTFNR(": %s\n", buf);
+            std::vector<char>  buf(size*2+3,0);//DON'T ASSUME ACCESS SIZE
+            mem2hex(buf.data(), data, size);
+            DPRINTFNR(": %s\n", buf.data());
         } else
             DPRINTFNR("\n");
     }
@@ -974,9 +974,9 @@ BaseRemoteGDB::write(Addr vaddr, size_t size, const char *data)
     if (debug::GDBWrite) {
         DPRINTFN("write: addr=%#x, size=%d", vaddr, size);
         if (debug::GDBExtra) {
-            char buf[1024];
-            mem2hex(buf, data, size);
-            DPRINTFNR(": %s\n", buf);
+            std::vector<char> buf(size*2+3,0);//DON'T ASSUME ACCESS SIZE
+            mem2hex(buf.data(), data, size);
+            DPRINTFNR(": %s\n", buf.data());
         } else
             DPRINTFNR("\n");
     }
