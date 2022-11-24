@@ -1579,6 +1579,10 @@ MMU::takeOverFrom(BaseMMU *old_mmu)
 
     s1State = ommu->s1State;
     s2State = ommu->s2State;
+    //dtbWalker->getTableWalkerPort().takeOverFrom(&ommu->dtbWalker->getTableWalkerPort());
+    //itbWalker->getTableWalkerPort().takeOverFrom(&ommu->itbWalker->getTableWalkerPort());
+    //dtbStage2Walker->getTableWalkerPort().takeOverFrom(&ommu->dtbStage2Walker->getTableWalkerPort());
+    //itbStage2Walker->getTableWalkerPort().takeOverFrom(&ommu->itbStage2Walker->getTableWalkerPort());
 }
 
 void
