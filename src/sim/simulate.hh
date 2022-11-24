@@ -45,7 +45,7 @@ namespace gem5
 
 class GlobalSimLoopExitEvent;
 
-GlobalSimLoopExitEvent *simulate(Tick num_cycles = MaxTick);
+GlobalSimLoopExitEvent *simulate(Tick num_cycles = MaxTick,bool dont_clean_exit_event=false);
 
 /**
  * Terminate helper threads when running in parallel mode.

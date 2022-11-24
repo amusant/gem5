@@ -184,17 +184,22 @@ struct DescheduleDeleter
  * terminate the loop.  Exported to Python.
  * @return The SimLoopExitEvent that caused the loop to exit.
  */
-GlobalSimLoopExitEvent *global_exit_event= nullptr;
+std::vector<GlobalSimLoopExitEvent*> global_exit_events;
 GlobalSimLoopExitEvent *
-simulate(Tick num_cycles)
+simulate(Tick num_cycles,bool dont_clean_exit_event)
 { 
     std::unique_ptr<GlobalSyncEvent, DescheduleDeleter> quantum_event;
     const Tick exit_tick = num_cycles < MaxTick - curTick() ?
                                         curTick() + num_cycles : MaxTick;
 
     inform("Entering event queue @ %d.  Starting simulation...\n", curTick());
-    if (global_exit_event)//cleaning last global exit event
-        global_exit_event->clean();
+    if (!dont_clean_exit_event && !global_exit_events.empty()){
+        //cleaning last global exit events
+        for(auto e:global_exit_events){
+            e->clean();
+        }
+        global_exit_events.clear();
+    }
     if (!simulatorThreads)
         simulatorThreads.reset(new SimulatorThreads(numMainEventQueues));
 
@@ -226,10 +231,10 @@ simulate(Tick num_cycles)
     BaseGlobalEvent *global_event = local_event->globalEvent();
     assert(global_event);
 
-    global_exit_event =
+    GlobalSimLoopExitEvent* global_exit_event =
         dynamic_cast<GlobalSimLoopExitEvent *>(global_event);
     assert(global_exit_event);
-
+    global_exit_events.push_back(global_exit_event);
     return global_exit_event;
 }
 

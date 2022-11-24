@@ -227,9 +227,9 @@ def drain():
 
         # WARNING: if a valid exit event occurs while draining, it
         # will not get returned to the user script
-        exit_event = _m5.event.simulate()
+        exit_event = _m5.event.simulate(dont_clean_exit_event=True)
         while exit_event.getCause() != "Finished drain":
-            exit_event = simulate()
+            exit_event = simulate(dont_clean_exit_event=True)
 
         return False
 

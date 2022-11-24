@@ -106,7 +106,9 @@ pybind_init_event(py::module_ &m_native)
     py::module_ m = m_native.def_submodule("event");
 
     m.def("simulate", &simulate,
-          py::arg("ticks") = MaxTick);
+          py::arg("ticks") = MaxTick,
+          py::arg("dont_clean_exit_event")=false
+          );
     m.def("terminateEventQueueThreads", &terminateEventQueueThreads);
     m.def("exitSimLoop", &exitSimLoop);
     m.def("getEventQueue", []() { return curEventQueue(); },
