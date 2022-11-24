@@ -615,6 +615,8 @@ BaseRemoteGDB::replaceThreadContext(ThreadContext *_tc)
     panic_if(it == threads.end(), "No context with ID %d found.",
             _tc->contextId());
     it->second = _tc;
+    if(_tc->contextId()==tc->contextId())
+        tc=_tc;
 }
 
 bool
@@ -642,7 +644,7 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
     if (!attached)
         return false;
 
-    if (tc->contextId() != id) {
+    if (!tc || tc->contextId() != id) {
         //prevent thread switch when single stepping
         if (getSingleStepEvent(tc).scheduled()){
             return false;
