@@ -482,7 +482,7 @@ BaseRemoteGDB::BaseRemoteGDB(System *_system, int _port) :
         connectEvent(this), disconnectEvent(this), 
         userTrapEvent(this)
         //,trapEvent(this)
-        //,singleStepEvent(*this)
+        ,singleStepEvent(*this)
 {}
 
 BaseRemoteGDB::~BaseRemoteGDB()
@@ -1002,12 +1002,13 @@ BaseRemoteGDB::singleStep(ThreadContext* _tc)
     trap(tc->contextId(), GDBSignal::TRAP);
 }
 
-BaseRemoteGDB::SingleStepEvent&
+Event&
 BaseRemoteGDB::getSingleStepEvent(ThreadContext* tc){
-    SingleStepEvent*& ev=singleStepEvents[tc->contextId()];
-    if(ev==nullptr)
-      ev=new EventFunctionWrapper([this,tc](){this->singleStep(tc);},"SingleStepEvent",false);
-    return *ev;
+   // SingleStepEvent* & ev=singleStepEvents[tc->contextId()];
+    //if(ev==nullptr)
+    //  ev=new EventFunctionWrapper([this,tc](){this->singleStep(tc);},"SingleStepEvent",false);
+    //return *ev;
+    return singleStepEvent;
 }
 BaseRemoteGDB::TrapEvent&
 BaseRemoteGDB::getTrapEvent(ContextID id){
@@ -1022,12 +1023,13 @@ BaseRemoteGDB::getTrapEvent(ContextID id){
 void
 BaseRemoteGDB::clearSingleStep()
 {
-    for(auto ev=singleStepEvents.begin(); ev!=singleStepEvents.end();ev++){
+    /*for(auto ev=singleStepEvents.begin(); ev!=singleStepEvents.end();ev++){
         if(ev->second){
             auto& singleStepEvent=*(ev->second);
             descheduleInstCommitEvent(&singleStepEvent,threads[ev->first]);
         }
-    }
+    }*/
+    descheduleInstCommitEvent(&singleStepEvent,tc);
     singleStepping=false;
 }
 
@@ -1849,7 +1851,7 @@ BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access,const 
         bkpt = new HardWatchpoint(this, sys, AddrRange(addr,addr+len),access);
         bkpt->stopReasonFmt=SRfmt;
     }
-    if(gem5::debug::GDBPhysical){
+    if(physicalWatchPoint){
         DPRINTF(GDBPhysical,"WatchPoint created as a physical watchpoint\n");
         bkpt->virtAddr=false;
     }
@@ -1877,5 +1879,20 @@ BaseRemoteGDB::removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
     
 }
 
+Addr BaseRemoteGDB::translateAddr(ContextID id, Addr addr){
+    if(FullSystem){
+        ThreadContext* _tc=threads[id];
+        RequestPtr req=std::make_unique<Request>(addr, 1, 0,  
+         Request::funcRequestorId,
+        _tc->pcState().instAddr(),id);
+        Fault fault=_tc->getMMUPtr()->translateFunctional(req,_tc,BaseMMU::Read);
+        if(fault==NoFault)
+            return req->getPaddr();
+        else
+            return -1;
+    }else{
+        return -1;
+    }
+}
 
 } // namespace gem5

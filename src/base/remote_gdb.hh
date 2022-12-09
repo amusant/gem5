@@ -188,6 +188,9 @@ class BaseRemoteGDB
     //return true if successful
     bool scheduleUserTrapEvent(ContextID id,GDBSignal type, int delta,
       std::string stopReason);
+    Addr translateAddr(ContextID id, Addr addr);
+    void setPhysicalWatch(bool value){physicalWatchPoint=value;}
+    bool getsetPhysicalWatch(){return physicalWatchPoint;}
     /** @} */ // end of api_remote_gdb
 
     template <class GDBStub, class ...Args>
@@ -285,6 +288,7 @@ class BaseRemoteGDB
     bool threadSwitching = false;
     bool singleStepping = false;
 
+    bool physicalWatchPoint=false;
     bool pipelineStalling=false;//set to true if a function want to stall the pipeline for one cycle
     int rCmdCallCount=0;
 
@@ -337,7 +341,8 @@ class BaseRemoteGDB
     using SingleStepEvent=EventFunctionWrapper;
     //EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::singleStep> singleStepEvent;
     std::map<ContextID,SingleStepEvent*> singleStepEvents;
-    SingleStepEvent& getSingleStepEvent(ThreadContext* tc);
+    EventWrapper<BaseRemoteGDB, &BaseRemoteGDB::singleStep> singleStepEvent;
+    Event& getSingleStepEvent(ThreadContext* tc);
     void clearSingleStep();
     void setSingleStep();
 
@@ -348,6 +353,7 @@ class BaseRemoteGDB
     };
     /// Deschedule an instruction count based event.
     void descheduleInstCommitEvent(Event *ev,ThreadContext* _tc);
+    void descheduleAllEvent();
 
     // Breakpoints.
     void insertSoftBreak(Addr addr, size_t kind);
@@ -501,6 +507,7 @@ class BaseRemoteGDB
      */
     virtual bool getXferFeaturesRead(const std::string &annex,
             std::string &output);
+    
 };
 
 template <class T>

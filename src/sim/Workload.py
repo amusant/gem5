@@ -55,6 +55,17 @@ class Workload(SimObject):
             skipped_inst (int): number of instruction to skip
         """         
         pass
+    @cxxMethod
+    def translateAddr(self,thread_id,addr):
+        pass
+    @cxxMethod
+    def setPhysicalWatch(self,val):
+        """Set if the address in Watch point have to be interpreted as a physical address
+
+        Args:
+            val (bool): Are Watch point physical on/off
+        """
+        pass
 
 class StubWorkload(Workload):
     type = "StubWorkload"

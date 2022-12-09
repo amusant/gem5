@@ -96,6 +96,8 @@ class Workload : public SimObject
     
     bool triggerGDB(int signal,ContextID ctx_id,std::string stopReason="",int skipped_inst=0);
     bool sendToGdb(std::string message);
+    Addr translateAddr(ContextID thread_id, Addr addr);
+    void setPhysicalWatch(bool val);
 
     virtual void registerThreadContext(ThreadContext *tc);
     virtual void replaceThreadContext(ThreadContext *tc);
