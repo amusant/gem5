@@ -307,6 +307,13 @@ class System : public SimObject, public PCEventScope, public MMUWatchScope
     void setMemoryMode(enums::MemoryMode mode);
     /** @} */
 
+
+    void setM5env(std::string key, std::string value){
+      m5env[key] = value;
+    };
+    std::string getM5env(std::string key, std::string value){
+      return m5env[key];
+    };
     /**
      * Get the cache line size of the system.
      */
@@ -332,6 +339,8 @@ class System : public SimObject, public PCEventScope, public MMUWatchScope
     /** OS kernel */
     Workload *workload = nullptr;
 
+    /* M5 ENV*/
+    std::map<std::string, std::string> m5env;
   public:
     /**
      * Get a pointer to the Kernel Virtual Machine (KVM) SimObject,

@@ -60,7 +60,10 @@ class System(SimObject):
     cxx_exports = [
         PyBindMethod("getMemoryMode"),
         PyBindMethod("setMemoryMode"),
+        PyBindMethod("setM5env"),
+        PyBindMethod("getM5env")
     ]
+
 
     memories = VectorParam.AbstractMemory(
         Self.all, "All memories in the system"

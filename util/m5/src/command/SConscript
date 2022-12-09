@@ -38,6 +38,7 @@ command_ccs = [
     'readfile.cc',
     'resetstats.cc',
     'writefile.cc',
+    'm5env.cc'
 ]
 
 command_objs = list(map(env.StaticObject, command_ccs))
