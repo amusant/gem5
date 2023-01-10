@@ -316,6 +316,7 @@ class BaseRemoteGDB
         void stopReason(std::string s) {_stopReason = s; }
         const std::string& stopReason() {return _stopReason; }
         void id(ContextID id) { _id = id; }
+        ContextID getid() const { return _id; }
         void process() { gdb->trap(_id, _type,_stopReason); }
     };
     //one trap event per thread
