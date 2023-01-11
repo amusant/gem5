@@ -539,35 +539,35 @@ Gem5ToTlmBridge<BITWIDTH>::before_end_of_elaboration()
 } // namespace sc_gem5
 
 sc_gem5::Gem5ToTlmBridge<32> *
-gem5::Gem5ToTlmBridge32Params::create() const
+gem5::Gem5ToTlmBridge32Params::create() 
 {
     return new sc_gem5::Gem5ToTlmBridge<32>(
             *this, sc_core::sc_module_name(name.c_str()));
 }
 
 sc_gem5::Gem5ToTlmBridge<64> *
-gem5::Gem5ToTlmBridge64Params::create() const
+gem5::Gem5ToTlmBridge64Params::create() 
 {
     return new sc_gem5::Gem5ToTlmBridge<64>(
             *this, sc_core::sc_module_name(name.c_str()));
 }
 
 sc_gem5::Gem5ToTlmBridge<128> *
-gem5::Gem5ToTlmBridge128Params::create() const
+gem5::Gem5ToTlmBridge128Params::create() 
 {
     return new sc_gem5::Gem5ToTlmBridge<128>(
             *this, sc_core::sc_module_name(name.c_str()));
 }
 
 sc_gem5::Gem5ToTlmBridge<256> *
-gem5::Gem5ToTlmBridge256Params::create() const
+gem5::Gem5ToTlmBridge256Params::create() 
 {
     return new sc_gem5::Gem5ToTlmBridge<256>(
             *this, sc_core::sc_module_name(name.c_str()));
 }
 
 sc_gem5::Gem5ToTlmBridge<512> *
-gem5::Gem5ToTlmBridge512Params::create() const
+gem5::Gem5ToTlmBridge512Params::create() 
 {
     return new sc_gem5::Gem5ToTlmBridge<512>(
             *this, sc_core::sc_module_name(name.c_str()));
