@@ -1134,6 +1134,11 @@ BaseRemoteGDB::scheduleUserTrapEvent(ContextID id,GDBSignal sig,int delta,
     TrapEvent& ev =*(new TrapEvent(this,true));//autodelete event
     ThreadContext* _tc=threads[id];
     panic_if(_tc==nullptr, "Unknown context id :%i",id);
+    if (ev.scheduled()){
+        ThreadContext* old_tc=threads[ev.getid()];
+        descheduleInstCommitEvent(&ev,old_tc);
+        warn("User Trap event got resechuled\n");
+    }
     ev.type(sig);
     ev.stopReason(stopReason);
     ev.id(id);
