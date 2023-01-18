@@ -529,7 +529,7 @@ Process::absolutePath(const std::string &filename, bool host_filesystem)
 }
 
 Process *
-ProcessParams::create() 
+ProcessParams::create()
 {
     // If not specified, set the executable parameter equal to the
     // simulated system's zeroth command line parameter
