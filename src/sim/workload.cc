@@ -104,10 +104,18 @@ Workload::translateAddr(ContextID thread_id, Addr addr){
     else
         return -1;
 }
-void 
+void
 Workload::setPhysicalWatch(bool val){
     if (gdb)
         gdb->setPhysicalWatch(val);
+}
+std::string
+Workload::getGDBStopReason(){
+    if (gdb)
+        return gdb->getPendingStopReason();
+    else
+        return "";
+
 }
 
 void

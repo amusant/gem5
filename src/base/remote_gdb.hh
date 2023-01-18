@@ -188,9 +188,10 @@ class BaseRemoteGDB
     //return true if successful
     bool scheduleUserTrapEvent(ContextID id,GDBSignal type, int delta,
       std::string stopReason);
+    std::string getPendingStopReason(){return pendingStopReason;}
     Addr translateAddr(ContextID id, Addr addr);
     void setPhysicalWatch(bool value){physicalWatchPoint=value;}
-    bool getsetPhysicalWatch(){return physicalWatchPoint;}
+    bool getPhysicalWatch(){return physicalWatchPoint;}
     /** @} */ // end of api_remote_gdb
 
     template <class GDBStub, class ...Args>
@@ -284,6 +285,7 @@ class BaseRemoteGDB
     /*
      * Simulator side debugger state.
      */
+    std::string pendingStopReason;
     bool attached = false;
     bool threadSwitching = false;
     bool singleStepping = false;
@@ -309,8 +311,8 @@ class BaseRemoteGDB
         std::string _stopReason;
         BaseRemoteGDB *gdb;
       public:
-        TrapEvent(BaseRemoteGDB *g) : gdb(g)
-        {}
+        TrapEvent(BaseRemoteGDB *g,bool autoDelete=false) : gdb(g)
+        {if(autoDelete)setFlags(AutoDelete);}
 
         void type(GDBSignal t) { _type = t; }
         void stopReason(std::string s) {_stopReason = s; }
@@ -322,8 +324,8 @@ class BaseRemoteGDB
     std::map<ContextID,TrapEvent*> trapEvents;
     TrapEvent& getTrapEvent(ContextID id);
 
-    TrapEvent userTrapEvent;
-    
+    //TrapEvent userTrapEvent;
+
     /*
      * The interface to the simulated system.
      */
@@ -507,7 +509,7 @@ class BaseRemoteGDB
      */
     virtual bool getXferFeaturesRead(const std::string &annex,
             std::string &output);
-    
+
 };
 
 template <class T>

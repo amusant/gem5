@@ -201,7 +201,7 @@ class HardBreakpoint : public PCEvent
             return false;//we can continue event processing
         }
         //if (tc == gdb->tc)
-        
+
     }
 };
 
@@ -230,20 +230,20 @@ class HardWatchpoint : public MMUWatchPoint
         {
             DPRINTF(GDBMisc, "handling watchpoint breakpoint at %#x r:%s\n", pc(),stopReason);
             //if (tc == gdb->tc)
-            wtchpt->bkpt=nullptr;//anticipating the delete after the trap, 
+            wtchpt->bkpt=nullptr;//anticipating the delete after the trap,
             //detaching the breakpoint from the watchpoint avoiding any deletion that would comme because of it
-            
+
             return gdb->trap(tc->contextId(), GDBSignal::STOP,stopReason);
             delete this;
         }
-        ~WatchBreakpoint(){ 
+        ~WatchBreakpoint(){
             wtchpt->bkpt=nullptr;
         }
         };
     BaseRemoteGDB *gdb;
     BaseMMU::Mode triggering_access;
     WatchBreakpoint *bkpt;
-    
+
   public:
     int refcount;
     bool virtAddr=true;
@@ -264,8 +264,8 @@ class HardWatchpoint : public MMUWatchPoint
     {
         Addr laddr=(virtAddr)?vaddr:paddr;
         if(AddrRange(laddr,laddr+size).intersects(addrRange()) && ((mode&triggering_access)!=0)){
-            DPRINTF(GDBMisc, 
-                "handling hardware watchpoint at addr=%#x triggered at pc=%#x(%#x)\n", 
+            DPRINTF(GDBMisc,
+                "handling hardware watchpoint at addr=%#x triggered at pc=%#x(%#x)\n",
                 addr(),pc,tc->pcState().instAddr());
             if(!bkpt){
                 bkpt = new WatchBreakpoint(this->gdb, (PCEventScope*)tc,this, pc);
@@ -479,10 +479,9 @@ std::map<Addr, HardWatchpoint *> hardWatchMap;
 BaseRemoteGDB::BaseRemoteGDB(System *_system, int _port) :
         incomingConnectionEvent(nullptr), incomingDataEvent(nullptr),
         _port(_port), fd(-1), sys(_system),
-        connectEvent(this), disconnectEvent(this), 
-        userTrapEvent(this)
+        connectEvent(this), disconnectEvent(this),
         //,trapEvent(this)
-        ,singleStepEvent(*this)
+        singleStepEvent(*this)
 {}
 
 BaseRemoteGDB::~BaseRemoteGDB()
@@ -654,9 +653,9 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
             return false;//thread id is invalid
     }
     //reseting pipeline staling state
-    DPRINTF(GDBMisc, "trap: PC=%s reason=%s\n", 
+    DPRINTF(GDBMisc, "trap: PC=%s reason=%s\n",
         tc->pcState(),stopReason);
-    
+
     clearSingleStep();
 
     if (stopReason=="monitor"){
@@ -667,9 +666,9 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
             // Tell GDB the thread switch has completed.
             send("OK");
     }else{
+        pendingStopReason=stopReason;
         sendTPacket(sig,id,stopReason);
     }
-
     processCommands(sig);
     DPRINTF(GDBMisc,"Resuming execution after trap\n");
 
@@ -739,7 +738,7 @@ BaseRemoteGDB::try_getbyte(uint8_t* c,int timeout_ms)
     fd_set rfds;
     FD_ZERO(&rfds);
     FD_SET(fd, &rfds);
-    
+
     //setting up a timeout if timeout_ms is positive
     struct timeval tv;struct timeval* tv_ptr;
     if (timeout_ms>=0){
@@ -833,7 +832,7 @@ BaseRemoteGDB::recv(std::vector<char>& bp)
              putbyte(GDBBadP);
         }
         // Otherwise, report that there was a mistake.
-       
+
     } while (1);
     // Sentinel.
     bp.push_back('\0');
@@ -1132,7 +1131,7 @@ BaseRemoteGDB::scheduleTrapEvent(ContextID id,GDBSignal sig,int delta,
 bool
 BaseRemoteGDB::scheduleUserTrapEvent(ContextID id,GDBSignal sig,int delta,
     std::string stopReason){
-    TrapEvent& ev = userTrapEvent;
+    TrapEvent& ev =*(new TrapEvent(this,true));//autodelete event
     ThreadContext* _tc=threads[id];
     panic_if(_tc==nullptr, "Unknown context id :%i",id);
     ev.type(sig);
@@ -1746,8 +1745,8 @@ BaseRemoteGDB::cmdAsyncStep(GdbCommand::Context &ctx)
 bool
 BaseRemoteGDB::cmdStep(GdbCommand::Context &ctx)
 {
-    //QF:in certains cases we have to consider 
-    //we are doing a step-over breakpoint 
+    //QF:in certains cases we have to consider
+    //we are doing a step-over breakpoint
     //which doesn't allow other thread to interupt?
     if (ctx.len) {
         const char *p = ctx.data;
@@ -1843,7 +1842,7 @@ BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access,const 
     if (!checkBpKind(len))
         throw BadClient("Invalid watchpoint length\n");
 
-    DPRINTF(GDBMisc, "Inserting watchpoint at %#x len=%li access=%i\n", 
+    DPRINTF(GDBMisc, "Inserting watchpoint at %#x len=%li access=%i\n",
             addr,len,access);
 
     HardWatchpoint *&bkpt = hardWatchMap[addr]; // create a watchpoint map
@@ -1864,7 +1863,7 @@ BaseRemoteGDB::removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
     if (!checkBpKind(len))
         throw BadClient("Invalid breakpoint length\n");
 
-    DPRINTF(GDBMisc, "Removing hardware watchpoint at %#x len=%li access=%i\n", 
+    DPRINTF(GDBMisc, "Removing hardware watchpoint at %#x len=%li access=%i\n",
         addr,len,access);
 
     auto i = hardWatchMap.find(addr);
@@ -1876,13 +1875,13 @@ BaseRemoteGDB::removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
         delete hbp;
         hardWatchMap.erase(i);
     }
-    
+
 }
 
 Addr BaseRemoteGDB::translateAddr(ContextID id, Addr addr){
     if(FullSystem){
         ThreadContext* _tc=threads[id];
-        RequestPtr req=std::make_unique<Request>(addr, 1, 0,  
+        RequestPtr req=std::make_unique<Request>(addr, 1, 0,
          Request::funcRequestorId,
         _tc->pcState().instAddr(),id);
         Fault fault=_tc->getMMUPtr()->translateFunctional(req,_tc,BaseMMU::Read);
