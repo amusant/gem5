@@ -51,6 +51,7 @@
 #include "sim/pseudo_inst.hh"
 #include "sim/process.hh"
 
+
 namespace gem5
 {
 
@@ -795,6 +796,7 @@ MMU::translateMmuOff(ThreadContext *tc, const RequestPtr &req, Mode mode,
     bool is_fetch  = (mode == Execute);
     bool is_atomic = req->isAtomic();
     req->setPaddr(vaddr);
+    req->_mmu_translation_info="NoMMU;";
     // When the MMU is off the security attribute corresponds to the
     // security state of the processor
     if (state.isSecure)
@@ -926,6 +928,7 @@ MMU::translateMmuOn(ThreadContext* tc, const RequestPtr &req, Mode mode,
     }
 
     if (fault == NoFault) {
+        req->_mmu_translation_info=csprintf("VA=%lx;",req->getVaddr());
         // Don't try to finalize a physical address unless the
         // translation has completed (i.e., there is a table entry).
         return te ? finalizePhysical(req, tc, mode) : NoFault;
