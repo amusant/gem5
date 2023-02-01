@@ -288,6 +288,7 @@ class BaseRemoteGDB
     std::string pendingStopReason;
     bool attached = false;
     bool threadSwitching = false;
+    bool monitorPending =false;
     bool singleStepping = false;
 
     bool physicalWatchPoint=false;

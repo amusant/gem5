@@ -660,12 +660,21 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
 
     if (stopReason=="monitor"){
         //should not send any Tpacket here
-        send("OK");
+        if(monitorPending){
+            send("OK");
+            monitorPending=false;
+        }else{
+            return false;//if monitor is not pending discarding the trap
+        }
     }else if (threadSwitching) {
             threadSwitching = false;
             // Tell GDB the thread switch has completed.
             send("OK");
     }else{
+        if(monitorPending){
+            send("OK");
+            monitorPending=false;
+        }
         pendingStopReason=stopReason;
         sendTPacket(sig,id,stopReason);
     }
@@ -1622,6 +1631,7 @@ BaseRemoteGDB::queryRcmd(QuerySetCommand::Context &ctx){
     DPRINTF(GDBMisc, "Rcmd Query: %s => %s\n", ctx.args[0],message);
     //Tick when = curTick();
     new MonitorCallEvent(*this,tc->contextId(),"GDB_MONITOR:"+ message, 0);
+    monitorPending=true;
     pipelineStalling=true;//stalling pipeline
     return false;
 }
