@@ -933,7 +933,8 @@ BaseRemoteGDB::processCommands(GDBSignal sig)
 bool
 BaseRemoteGDB::readBlob(Addr vaddr, size_t size, char *data)
 {
-    TranslatingPortProxy fs_proxy(tc, Request::SECURE);
+    //Request::FlagsType flag=Request::SECURE;
+    TranslatingPortProxy fs_proxy(tc, 0);
     SETranslatingPortProxy se_proxy(tc);
     PortProxy &virt_proxy = FullSystem ? fs_proxy : se_proxy;
 
@@ -944,7 +945,8 @@ BaseRemoteGDB::readBlob(Addr vaddr, size_t size, char *data)
 bool
 BaseRemoteGDB::writeBlob(Addr vaddr, size_t size, const char *data)
 {
-    TranslatingPortProxy fs_proxy(tc, Request::SECURE);
+    //Request::Flags flag=Request::SECURE;
+    TranslatingPortProxy fs_proxy(tc, 0);
     SETranslatingPortProxy se_proxy(tc);
     PortProxy &virt_proxy = FullSystem ? fs_proxy : se_proxy;
 
