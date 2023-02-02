@@ -393,7 +393,7 @@ AbstractMemory::access(PacketPtr pkt)
 
     assert(pkt->getAddrRange().isSubset(range));
     //discarding now unsecure access
-    if(secure && !pkt->isSecure()){
+    if(secure && !pkt->isSecure() && !pkt->req->getFlags().isSet(Request::GDB_ACCESS)){
         pkt->makeResponse();
         warn("Unsecure access refused. An exception should be raised but how\n");
         return;
@@ -496,7 +496,7 @@ AbstractMemory::functionalAccess(PacketPtr pkt)
 
     uint8_t *host_addr = toHostAddr(pkt->getAddr());
 
-    if(secure && !pkt->isSecure()){
+    if(secure && !pkt->isSecure() && !pkt->req->getFlags().isSet(Request::GDB_ACCESS)){
         pkt->makeResponse();
         warn("Unsecure access refused. An exception should be raised but how\n");
     }else if (pkt->isRead()) {

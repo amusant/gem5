@@ -719,8 +719,18 @@ BaseCache::functionalAccess(PacketPtr pkt, bool from_cpu_side)
 {
     Addr blk_addr = pkt->getBlockAddr(blkSize);
     bool is_secure = pkt->isSecure();
+    bool from_gdb = pkt->req->getFlags().isSet(Request::GDB_ACCESS);
+    //try with normal security mode
     CacheBlk *blk = tags->findBlock(pkt->getAddr(), is_secure);
     MSHR *mshr = mshrQueue.findMatch(blk_addr, is_secure);
+    //trying other secure mode if not found
+    if(from_gdb && !blk && !mshr){
+        blk = tags->findBlock(pkt->getAddr(), !is_secure);
+        mshr = mshrQueue.findMatch(blk_addr, !is_secure);
+        if(blk || mshr)
+            is_secure=!is_secure;
+    }
+   
 
     pkt->pushLabel(name());
 
@@ -748,9 +758,10 @@ BaseCache::functionalAccess(PacketPtr pkt, bool from_cpu_side)
         writeBuffer.trySatisfyFunctional(pkt) ||
         memSidePort.trySatisfyFunctional(pkt);
 
-    DPRINTF(CacheVerbose, "%s: %s %s%s%s\n", __func__,  pkt->print(),
+    DPRINTF(CacheVerbose, "%s: %s %s%s%s%s\n", __func__,  pkt->print(),
             (blk && blk->isValid()) ? "valid " : "",
-            have_data ? "data " : "", done ? "done " : "");
+            have_data ? "data " : "", done ? "done " : "",
+            from_gdb? "(gdb)" : "" );
 
     // We're leaving the cache, so pop cache->name() label
     pkt->popLabel();

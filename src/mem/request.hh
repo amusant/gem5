@@ -133,6 +133,10 @@ class Request
          * the UNCACHEABLE flag is set as well.
          */
         STRICT_ORDER                = 0x00000800,
+        /*
+            GDB access 
+        */
+        GDB_ACCESS                = 0x00002000,
         /** This request is made in privileged mode. */
         PRIVILEGED                  = 0x00008000,
 
