@@ -1,7 +1,7 @@
 [submodule "ext/ramulator/Ramulator"]
 	path = ext/ramulator/Ramulator
 	url = ../ramulator.git
-	branch = lirmm-master
+	branch = lirmm-dev
 [submodule "archisec-platform"]
 	path = archisec-platform
 	url = ../archisec-platform.git
