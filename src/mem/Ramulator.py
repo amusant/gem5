@@ -24,3 +24,6 @@ class Ramulator(AbstractMemory):
                             "Directory to prepend to file names")
     traceFile = Param.String("", "Output file for trace generation")
     enableDebug = Param.Bool(False, "Enable Ramulator debug output")
+
+    memoryCorruption = Param.MemoryCorruption(NULL,
+                            "Handles memory ACT and REF side-effects")

@@ -45,6 +45,8 @@ from m5.objects import *
 from common.Benchmarks import *
 from common import ObjectList
 
+from random import random
+
 vio_9p_help = """\
 Enable the Virtio 9P device and set the path to share. The default 9p path is
 m5ou5/9p/share, and it can be changed by setting VirtIO9p.root with --param. A
@@ -891,3 +893,51 @@ def addFSOptions(parser):
         action="store_true",
         help="Wait for remote GDB to connect.",
     )
+
+def addRowhammerOptions(parser):
+
+    parser.add_option("--rowhammer-enable", action="store_true",
+                      default=False, dest="rowhammer_enable",
+                      help="Enable rowhammer effect analysis")
+    parser.add_option("--rowhammer-threshold", action="store", type="int",
+                      default=50000, dest="rowhammer_threshold",
+                      help="Access count for bit-flip of victim row")
+    parser.add_option("--rowhammer-rand-seed", action="store", type="int",
+                      default=random()*(2**31), dest="rowhammer_rand_seed",
+                      help="random seed for memory corruption")
+    parser.add_option("--rowhammer-enable-corruption", action="store_true",
+                      default=False, dest="rowhammer_enable_corruption",
+                      help="Enable host memory clear when RH threshold is met")
+    parser.add_option('--dram-layout', action="store", type="string",
+                      default=None, dest="dram_layout",
+                      help="DRAM row placement file for adjacency computation")
+    parser.add_option('--rowhammer-bit-flip-polynomial',
+                      default="1", type="str", dest="rowhammer_polynomial")
+
+    parser.add_option('--rowhammer-mitigation', type="choice", default=None,
+                      choices=ObjectList.rh_mitigation_list.get_names(),
+                      dest="rowhammer_mitigation")
+
+    parser.add_option('--rowhammer-para-probabilty', type="float",
+                      default="0.001", dest="rowhammer_para_probability")
+
+    parser.add_option('--rowhammer-cbf-nb-counters', type="int", default=1024,
+                      help="Number of counters in counting bloom filter")
+    parser.add_option('--rowhammer-cbf-count-limit', type="int", default=1<<16,
+                      help="Maximum value CBF counters can reach")
+    parser.add_option('--rowhammer-cbf-threshold', type="int", default=1<<14,
+                      help="Rowhammer detection threshold")
+    parser.add_option('--rowhammer-cbf-nb-hashes', type="int", default=3,
+                      help="number of counterss incremented when a row"
+                      " is activated")
+    parser.add_option('--rowhammer-cbf-multipliers', nargs="+", type="int",
+                      default=[],
+                      help="multipliers to apply to counters incrementation,"
+                      " one for each association made by the hash function")
+    parser.add_option('--rowhammer-cbf-threshold-incr', type="int", default=0,
+                      help="increment the threshold for detected aggressors"
+                      " after refreshing its neighbors, instead of substracting"
+                      " the threshold from the counters")
+    parser.add_option('--rowhammer-cbf-level', type="int", default=0,
+                      help="implementation level : 0 for Bank, 1 for Bank"
+                      " Group, 2 for Rank, 3 for Channel. Default: Bank level")

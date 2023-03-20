@@ -122,6 +122,7 @@ def get_processes(args):
 parser = argparse.ArgumentParser()
 Options.addCommonOptions(parser)
 Options.addSEOptions(parser)
+Options.addRowhammerOptions(parser)
 
 if "--ruby" in sys.argv:
     Ruby.define_options(parser)

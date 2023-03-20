@@ -12,6 +12,7 @@
 
 #include "Ramulator/src/Config.h"
 #include "mem/abstract_mem.hh"
+#include "mem_side_effects/memory_corruption.hh"
 #include "params/Ramulator.hh"
 
 namespace ramulator
@@ -73,9 +74,12 @@ private:
     ramulator::Gem5Wrapper *wrapper;
     std::function<void(ramulator::Request&)> read_cb_func;
     std::function<void(ramulator::Request&)> write_cb_func;
+    std::function<void(ramulator::Request&)> refresh_cb_func;
     Tick ticks_per_clk;
     bool resp_stall;
     bool req_stall;
+
+    MemoryCorruption *memory_corruption;
 
     unsigned int numOutstanding() const { return requestsInFlight +
         resp_queue.size(); }
@@ -94,6 +98,15 @@ public:
     DrainState drain() override;
     virtual Port& getPort(const std::string& if_name,
         PortID idx = InvalidPortID) override;
+
+    int getBankLevel();
+    int getRowLevel();
+    int getColumnLevel();
+    int getTxBits();
+    int getLevelAddrBits(int level);
+    void addr_to_vec(long addr, std::vector<int>& addr_vec);
+    long vec_to_addr(const std::vector<int>& addr_vec);
+    void refresh_row(const std::vector<int>& addr_vec);
     ~Ramulator();
 protected:
     Tick recvAtomic(PacketPtr pkt);
@@ -103,5 +116,7 @@ protected:
     void accessAndRespond(PacketPtr pkt);
     void readComplete(ramulator::Request& req);
     void writeComplete(ramulator::Request& req);
+    void refreshComplete(ramulator::Request& req);
 };
+
 #endif // RAMULATOR_HH

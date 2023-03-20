@@ -24,9 +24,12 @@ Ramulator::Ramulator(const Params &p):
     this, std::placeholders::_1)),
     write_cb_func(std::bind(&Ramulator::writeComplete,
     this, std::placeholders::_1)),
+    refresh_cb_func(std::bind(&Ramulator::refreshComplete,
+    this, std::placeholders::_1)),
     ticks_per_clk(0),
     resp_stall(false),
     req_stall(false),
+    memory_corruption(p.memoryCorruption),
     send_resp_event(this),
     tick_event(this)
 {
@@ -64,6 +67,10 @@ void Ramulator::init()
     config_file.c_str(), wrapper->tCK, ticks_per_clk);
 
     registerExitCallback([this]() { wrapper->finish(); });
+
+    wrapper->set_refresh_callback(refresh_cb_func);
+
+    memory_corruption->init(*this);
 }
 
 
@@ -235,6 +242,11 @@ void Ramulator::readComplete(ramulator::Request& req){
     // added counter to track requests in flight
     --requestsInFlight;
 
+    if (this->memory_corruption != nullptr
+        && req.row_access_result != ramulator::Request::RowAccessResult::HIT) {
+        this->memory_corruption->onACT(*this, req.addr_vec);
+    }
+
     accessAndRespond(pkt);
 }
 
@@ -244,6 +256,55 @@ void Ramulator::writeComplete(ramulator::Request& req){
     // added counter to track requests in flight
     --requestsInFlight;
 
+    if (this->memory_corruption != nullptr
+        && req.row_access_result != ramulator::Request::RowAccessResult::HIT) {
+        this->memory_corruption->onACT(*this, req.addr_vec);
+    }
+
     if (numOutstanding() == 0)
         signalDrainDone();
 }
+void Ramulator::refreshComplete(ramulator::Request& req){
+    DPRINTF(Ramulator, "Refresh to [%d|%d|%d|%d|%d|%d] completed.\n",
+            req.addr_vec[0], req.addr_vec[1], req.addr_vec[2],
+            req.addr_vec[3], req.addr_vec[4], req.addr_vec[5]);
+
+    if (this->memory_corruption != nullptr) {
+        this->memory_corruption->onREF(*this, req.addr_vec);
+    }
+}
+
+int Ramulator::getBankLevel(){
+    return this->wrapper->getBankLevel();
+}
+int Ramulator::getRowLevel(){
+    return this->wrapper->getRowLevel();
+}
+int Ramulator::getColumnLevel(){
+    return this->wrapper->getColumnLevel();
+}
+int Ramulator::getTxBits(){
+    return this->wrapper->getTxBits();
+}
+int Ramulator::getLevelAddrBits(int level){
+    return this->wrapper->getLevelAddrBits(level);
+}
+void Ramulator::addr_to_vec(long addr, std::vector<int>& addr_vec){
+    this->wrapper->addr_to_vec(addr, addr_vec);
+}
+long Ramulator::vec_to_addr(const std::vector<int>& addr_vec){
+    return this->wrapper->vec_to_addr(addr_vec);
+}
+
+void Ramulator::refresh_row(const std::vector<int>& addr_vec){
+
+    long addr = this->vec_to_addr(addr_vec);
+    ramulator::Request req(addr, ramulator::Request::Type::READ,
+                           refresh_cb_func, 0);
+    wrapper->send(req);
+}
+/*
+Ramulator *RamulatorParams::create() const{
+    return new Ramulator(*this);
+}
+*/
