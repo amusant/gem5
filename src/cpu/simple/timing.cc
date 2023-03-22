@@ -691,7 +691,7 @@ TimingSimpleCPU::fetch()
 
     if (!curStaticInst || !curStaticInst->isDelayedCommit()) {
         checkForInterrupts();
-        if(!curStaticInst->isMicroop() || curStaticInst->isFirstMicroop())
+        //if(!curStaticInst->isMicroop() || curStaticInst->isFirstMicroop())
             checkPcEventQueue();
     }
 
