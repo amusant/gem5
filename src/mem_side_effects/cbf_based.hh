@@ -46,7 +46,7 @@ public:
     void onREF(MemoryCorruption& mem_corrupt,
                const std::vector<int>& addr_vec);
 
-    Stats::Scalar maxCount;
+    statistics::Scalar maxCount;
 
     void regStats() override;
 };

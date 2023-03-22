@@ -32,7 +32,7 @@ public:
     virtual void onREF(MemoryCorruption& mem_corrupt,
                        const std::vector<int>& addr_vec) { }
 
-    Stats::Scalar additionalRefreshesCount;
+    statistics::Scalar additionalRefreshesCount;
     virtual void regStats() override;
 };
 

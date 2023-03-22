@@ -55,9 +55,9 @@ public:
     unsigned int getRowLevel() const;
     unsigned int getColumnLevel() const;
 
-    Stats::Value rh_threshold_stat;
-    Stats::Scalar maxDisturbLevel;
-    Stats::Scalar bitFlipsCount;
+    statistics::Value rh_threshold_stat;
+    statistics::Scalar maxDisturbLevel;
+    statistics::Scalar bitFlipsCount;
 
     void regStats() override;
 };
