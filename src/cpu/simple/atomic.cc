@@ -645,7 +645,8 @@ AtomicSimpleCPU::tick()
 
         if (!curStaticInst || !curStaticInst->isDelayedCommit()) {
             checkForInterrupts();
-            //if(!curStaticInst->isMicroop() || curStaticInst->isFirstMicroop())
+            //Check only if in MicroOp mode or on MacroOp
+            if(pcEventMode==enums::PCEventMode::OnMicroOp||!curStaticInst)
                 checkPcEventQueue();
         }
 

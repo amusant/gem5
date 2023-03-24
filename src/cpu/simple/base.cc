@@ -85,7 +85,8 @@ BaseSimpleCPU::BaseSimpleCPU(const BaseSimpleCPUParams &p)
       curThread(0),
       branchPred(p.branchPred),
       traceData(NULL),
-      _status(Idle)
+      _status(Idle),
+      pcEventMode(p.pcEventMode)
 {
     SimpleThread *thread;
 

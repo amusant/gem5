@@ -58,6 +58,7 @@
 #include "sim/eventq.hh"
 #include "sim/full_system.hh"
 #include "sim/system.hh"
+#include "enums/PCEventMode.hh"
 
 namespace gem5
 {
@@ -133,6 +134,8 @@ class BaseSimpleCPU : public BaseCPU
     void traceFault();
 
     std::unique_ptr<PCStateBase> preExecuteTempPC;
+
+    enums::PCEventMode pcEventMode;
 
   public:
     void checkForInterrupts();

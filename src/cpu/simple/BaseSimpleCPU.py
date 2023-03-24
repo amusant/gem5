@@ -31,6 +31,8 @@ from m5.objects.BaseCPU import BaseCPU
 from m5.objects.DummyChecker import DummyChecker
 from m5.objects.BranchPredictor import *
 
+class PCEventMode(Enum):
+    vals = ["OnMicroOp","OnMacroOp"]
 
 class BaseSimpleCPU(BaseCPU):
     type = "BaseSimpleCPU"
@@ -39,3 +41,5 @@ class BaseSimpleCPU(BaseCPU):
     cxx_class = "gem5::BaseSimpleCPU"
 
     branchPred = Param.BranchPredictor(NULL, "Branch Predictor")
+
+    pcEventMode = Param.PCEventMode("OnMacroOp", "Pc Event mode")
