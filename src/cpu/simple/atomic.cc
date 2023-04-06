@@ -642,6 +642,9 @@ AtomicSimpleCPU::tick()
     for (int i = 0; i < width || locked; ++i) {
         baseStats.numCycles++;
         updateCycleCounters(BaseCPU::CPU_STATE_ON);
+        
+        //Handling Step and Inst/Counting before Traps
+        serviceInstCountEvents();
 
         if (!curStaticInst || !curStaticInst->isDelayedCommit()) {
             checkForInterrupts();
@@ -661,7 +664,7 @@ AtomicSimpleCPU::tick()
             return;
         }
         
-        serviceInstCountEvents();
+        
 
         Fault fault = NoFault;
 
