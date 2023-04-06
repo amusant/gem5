@@ -999,16 +999,20 @@ void
 BaseRemoteGDB::singleStep()
 {
     auto& singleStepEvent=getSingleStepEvent(tc);
-    if (!singleStepEvent.scheduled())
+    if (!singleStepEvent.scheduled()){
+        DPRINTF(GDBMisc,"Rescheduling singleStpep");
         scheduleInstCommitEvent(&singleStepEvent, 1,tc);
+    }
     trap(tc->contextId(), GDBSignal::TRAP);
 }
 void
 BaseRemoteGDB::singleStep(ThreadContext* _tc)
 {
     auto& singleStepEvent=getSingleStepEvent(_tc);
-    if (!singleStepEvent.scheduled())
+    if (!singleStepEvent.scheduled()){
+        DPRINTF(GDBMisc,"Rescheduling singleStpep");
         scheduleInstCommitEvent(&singleStepEvent, 1,_tc);
+    }
     trap(tc->contextId(), GDBSignal::TRAP);
 }
 
@@ -1168,7 +1172,7 @@ BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta,ThreadContext* _tc)
     } else {
         // Here "ticks" aren't simulator ticks which measure time, they're
         // instructions committed by the CPU.
-        DPRINTF(GDBMisc,"schedule inst commit event(c:%x) => %x\n",_tc->getCurrentInstCount(),
+        DPRINTF(GDBMisc,"schedule inst commit event (c:%x) => %x\n",_tc->getCurrentInstCount(),
              _tc->getCurrentInstCount() + delta);
         _tc->scheduleInstCountEvent(ev, _tc->getCurrentInstCount() + delta);
     }

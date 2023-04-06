@@ -646,8 +646,13 @@ AtomicSimpleCPU::tick()
         if (!curStaticInst || !curStaticInst->isDelayedCommit()) {
             checkForInterrupts();
             //Check only if in MicroOp mode or on MacroOp
-            if(pcEventMode==enums::PCEventMode::OnMicroOp||!curStaticInst)
+            if(pcEventMode==enums::PCEventMode::OnMacroOp){
+                if(!curStaticInst || curStaticInst->isLastMicroop() 
+                    || !curStaticInst->isMicroop())
+                    checkPcEventQueue();
+            }else{
                 checkPcEventQueue();
+            }
         }
 
         // We must have just got suspended by a PC event
@@ -655,7 +660,7 @@ AtomicSimpleCPU::tick()
             tryCompleteDrain();
             return;
         }
-
+        
         serviceInstCountEvents();
 
         Fault fault = NoFault;
