@@ -810,6 +810,8 @@ TimingSimpleCPU::advanceInst(const Fault &fault)
     if (tryCompleteDrain())
         return;
 
+    //it is checkt after PC advance 
+    //no risk of multiple PC event break triggering
     serviceInstCountEvents();
 
     if (_status == BaseSimpleCPU::Running) {
