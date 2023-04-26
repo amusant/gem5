@@ -816,7 +816,7 @@ GenericTimer::CoreTimers::CoreTimers(GenericTimer &_parent,
       : parent(_parent),
         cntfrq(parent.params().cntfrq),
         cntkctl(0), cnthctl(0),
-        threadContext(system.threads[cpu]),
+        cpuid(cpu),
         irqPhysEL3(irq_el3_phys),
         irqPhysEL1(irq_el1_phys),
         irqVirtEL1(irq_el1_virt),
@@ -873,8 +873,9 @@ GenericTimer::CoreTimers::virtEventStreamCallback()
 void
 GenericTimer::CoreTimers::eventStreamCallback() const
 {
-    sendEvent(threadContext);
-    threadContext->getCpuPtr()->wakeup(threadContext->threadId());
+    ThreadContext *tc = parent.system.threads[cpuid];
+    sendEvent(tc);
+    tc->getCpuPtr()->wakeup(tc->threadId());
 }
 
 void

@@ -323,7 +323,8 @@ class GenericTimer : public SimObject
         ArmISA::CNTHCTL cnthctl;
 
         /// Thread (HW) context associated to this PE implementation
-        ThreadContext *threadContext;
+        //@QF DONT STRORE THREAD CONTEXT AS IT CAN CHANGE BECAUSE OF CPU SWITCH
+        unsigned cpuid;
 
         ArmInterruptPin const *irqPhysEL3;
         ArmInterruptPin const *irqPhysEL1;
