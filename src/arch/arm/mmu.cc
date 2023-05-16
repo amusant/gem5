@@ -270,7 +270,7 @@ MMU::translateSe(const RequestPtr &req, ThreadContext *tc, Mode mode,
     if (!p->pTable->translate(vaddr, paddr))
         return std::make_shared<GenericPageTableFault>(vaddr_tainted);
     req->setPaddr(paddr);
-
+    req->_mmu_translation_info=csprintf("VA=%lx;",req->getVaddr());
     return finalizePhysical(req, tc, mode);
 }
 
