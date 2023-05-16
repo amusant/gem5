@@ -1050,8 +1050,14 @@ ISA::readMiscReg(RegIndex idx)
       // Generic Timer registers
       case MISCREG_CNTFRQ ... MISCREG_CNTVOFF:
       case MISCREG_CNTFRQ_EL0 ... MISCREG_CNTVOFF_EL2:
-        return getGenericTimer().readMiscReg(idx);
-
+        if(FullSystem)
+            return getGenericTimer().readMiscReg(idx);
+          else{
+              warn(
+                "miscreg (%s) read return 0  because in SE mode...\n",
+                 miscRegName[idx]);
+              return 0x0;//returning 0
+          }
       case MISCREG_ICC_AP0R0 ... MISCREG_ICH_LRC15:
       case MISCREG_ICC_PMR_EL1 ... MISCREG_ICC_IGRPEN1_EL3:
       case MISCREG_ICH_AP0R0_EL2 ... MISCREG_ICH_LR15_EL2:
@@ -1973,7 +1979,12 @@ ISA::setMiscReg(RegIndex idx, RegVal val)
           // Generic Timer registers
           case MISCREG_CNTFRQ ... MISCREG_CNTVOFF:
           case MISCREG_CNTFRQ_EL0 ... MISCREG_CNTVOFF_EL2:
-            getGenericTimer().setMiscReg(idx, newVal);
+            if(FullSystem)
+              getGenericTimer().setMiscReg(idx, newVal);
+            else
+              warn(
+                "miscreg (%s) written with %#x. ignored because in SE mode...\n",
+                 miscRegName[idx], uint32_t(val));
             break;
           case MISCREG_ICC_AP0R0 ... MISCREG_ICH_LRC15:
           case MISCREG_ICC_PMR_EL1 ... MISCREG_ICC_IGRPEN1_EL3:
