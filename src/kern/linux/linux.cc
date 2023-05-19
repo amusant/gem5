@@ -73,6 +73,9 @@ Linux::openSpecialFile(std::string path, Process *process,
     } else if (path.compare(0, 12 ,"/dev/urandom") == 0) {
         data = Linux::devRandom(process, tc);
         matched = true;
+    } else if (path.compare(0, 18 ,"/proc/self/pagemap") == 0) {
+        data = Linux::procSelfPagemap(process, tc);
+        matched = true;
     }
 
     if (matched) {
@@ -134,5 +137,9 @@ Linux::devRandom(Process *process, ThreadContext *tc)
     }
     return line.str();
 }
-
+std::string
+Linux::procSelfPagemap(Process *process, ThreadContext *tc)
+{
+    return process->pTable->printPagemap();
+}
 } // namespace gem5

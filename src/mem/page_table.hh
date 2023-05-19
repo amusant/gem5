@@ -73,12 +73,14 @@ class EmulationPageTable : public Serializable
     const uint64_t _pid;
     const std::string _name;
 
+    std::string _pagemap;
+
   public:
 
     EmulationPageTable(
             const std::string &__name, uint64_t _pid, Addr _pageSize) :
             _pageSize(_pageSize), offsetMask(mask(floorLog2(_pageSize))),
-            _pid(_pid), _name(__name), shared(false)
+            _pid(_pid), _name(__name),_pagemap(),shared(false)
     {
         assert(isPowerOf2(_pageSize));
     }
@@ -112,7 +114,7 @@ class EmulationPageTable : public Serializable
     Addr pageOffset(Addr a) { return (a &  offsetMask); }
     // Page size can technically vary based on the virtual address, but we'll
     // ignore that for now.
-    Addr pageSize()   { return _pageSize; }
+    Addr pageSize() const { return _pageSize; }
 
     /**
      * Maps a virtual memory region to a physical memory region.
@@ -193,6 +195,8 @@ class EmulationPageTable : public Serializable
      *    Addr:Entry;
      */
     const std::string externalize() const;
+
+    const std::string printPagemap();
 
     void getMappings(std::vector<std::pair<Addr, Addr>> *addr_mappings);
 

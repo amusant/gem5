@@ -69,6 +69,7 @@ EmulationPageTable::map(Addr vaddr, Addr paddr, int64_t size, uint64_t flags)
         vaddr += _pageSize;
         paddr += _pageSize;
     }
+    _pagemap.clear();
 }
 
 void
@@ -91,6 +92,7 @@ EmulationPageTable::remap(Addr vaddr, int64_t size, Addr new_vaddr)
         vaddr += _pageSize;
         new_vaddr += _pageSize;
     }
+    _pagemap.clear();
 }
 
 void
@@ -114,6 +116,7 @@ EmulationPageTable::unmap(Addr vaddr, int64_t size)
         size -= _pageSize;
         vaddr += _pageSize;
     }
+    _pagemap.clear();
 }
 
 bool
@@ -229,5 +232,39 @@ EmulationPageTable::externalize() const
     }
     return ss.str();
 }
+typedef struct {
+    uint64_t pfn : 55;
+    unsigned int soft_dirty : 1;
+    unsigned int file_page : 1;
+    unsigned int swapped : 1;
+    unsigned int present : 1;
+} PagemapEntry;
 
+const std::string 
+EmulationPageTable::printPagemap(){
+    if(_pagemap.size()==0){
+        Addr max_vaddr=pTable.begin()->first;
+        for (auto &pte : pTable) {
+            Addr vaddr=pte.first;
+            max_vaddr=(max_vaddr>vaddr)?max_vaddr:vaddr;
+        }
+        size_t max_vpn=max_vaddr/pageSize();
+        char* str_ptr=(char*)malloc((max_vpn+1)*sizeof(uint64_t));
+        for (auto &pte : pTable) {
+            Addr vaddr=pte.first;
+            auto entry=pte.second;
+            size_t vpn=vaddr/pageSize();
+            PagemapEntry *pme=&((PagemapEntry*)(str_ptr))[vpn];
+            pme->pfn=entry.paddr/pageSize();
+            pme->present=1;pme->swapped=1;
+            pme->soft_dirty=1;pme->file_page=1;
+        }
+        
+        _pagemap=std::string(str_ptr,(max_vpn+1)*sizeof(uint64_t));
+        warn("pagemap recomputed: size=%li, max_vaddr=%lx, max_vpn=%lx\n",_pagemap.size(),max_vaddr,max_vpn);
+        free(str_ptr);
+    }
+    //warn("Outputing pagemap: size=%li, max_vaddr=%lx, max_vpn=%lx\n",out.size(),max_vaddr,max_vpn);
+    return _pagemap;
+}
 } // namespace gem5

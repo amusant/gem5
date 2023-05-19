@@ -868,7 +868,7 @@ openatFunc(SyscallDesc *desc, ThreadContext *tc,
     std::vector<std::string> special_paths =
             { "/proc/meminfo/", "/system/", "/platform/", "/etc/passwd",
               "/proc/self/maps", "/dev/urandom",
-              "/sys/devices/system/cpu/online" };
+              "/sys/devices/system/cpu/online","/proc/self/pagemap" };
     for (auto entry : special_paths) {
         if (startswith(path, entry)) {
             sim_fd = OS::openSpecialFile(abs_path, p, tc);
@@ -1811,12 +1811,14 @@ writevFunc(SyscallDesc *desc, ThreadContext *tc,
                       hiov[i].iov_len);
     }
 
-    int result = writev(sim_fd, hiov, count);
+    int bytes_written = writev(sim_fd, hiov, count);
+    if (bytes_written != -1)
+        fsync(sim_fd);
 
     for (typename OS::size_t i = 0; i < count; ++i)
         delete [] (char *)hiov[i].iov_base;
 
-    return (result == -1) ? -errno : result;
+    return (bytes_written == -1) ? -errno : bytes_written;
 }
 
 /// Target mmap() handler.
@@ -1952,7 +1954,8 @@ mmapFunc(SyscallDesc *desc, ThreadContext *tc,
         auto ffdp = std::dynamic_pointer_cast<FileFDEntry>(fdep);
         region_name = ffdp->getFileName();
     }
-
+    DPRINTF_SYSCALL(Verbose, " mmap'ing file=%s \n",
+                     region_name);
     /**
      * Setup the correct VMA for this region.  The physical pages will be
      * mapped lazily.
@@ -1999,7 +2002,8 @@ pwrite64Func(SyscallDesc *desc, ThreadContext *tc,
     bufArg.copyIn(SETranslatingPortProxy(tc));
 
     int bytes_written = pwrite(sim_fd, bufArg.bufferPtr(), nbytes, offset);
-
+    if (bytes_written != -1)
+        fsync(sim_fd);
     return (bytes_written == -1) ? -errno : bytes_written;
 }
 
