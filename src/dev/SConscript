@@ -44,7 +44,7 @@ Source('reset_port.cc')
 DebugFlag('IsaFake')
 DebugFlag('DMA')
 
-SimObject('Platform.py', sim_objects=['Platform'])
+SimObject('Platform.py', sim_objects=['Platform','FakePlatform'])
 Source('platform.cc')
 
 SimObject('BadDevice.py', sim_objects=['BadDevice'])

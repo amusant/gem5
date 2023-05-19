@@ -38,6 +38,7 @@
 #include <set>
 
 #include "params/Platform.hh"
+#include "params/FakePlatform.hh"
 #include "sim/sim_object.hh"
 
 namespace gem5
@@ -76,6 +77,18 @@ class Platform : public SimObject
      * Clear a posted PCI->CPU interrupt
      */
     virtual void clearPciInt(int line);
+};
+
+class FakePlatform: public Platform{
+   
+  public: // Public Platform interfaces
+    using Params = FakePlatformParams;
+    FakePlatform(const Params &p);
+    void postConsoleInt() override;
+    void clearConsoleInt() override;
+
+    void postPciInt(int line) override;
+    void clearPciInt(int line) override;
 };
 
 } // namespace gem5

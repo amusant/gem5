@@ -40,3 +40,10 @@ class Platform(SimObject):
     # for platforms using device trees to set properties of CPU nodes
     def annotateCpuDeviceNode(self, cpu, state):
         pass
+class FakePlatform(Platform):
+    type = "FakePlatform"
+    abstract = False
+    cxx_header = "dev/platform.hh"
+    cxx_class = "gem5::FakePlatform"
+    
+

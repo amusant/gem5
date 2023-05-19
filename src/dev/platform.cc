@@ -47,4 +47,35 @@ Platform::clearPciInt(int line)
    panic("No PCI interrupt support in platform.");
 }
 
+
+FakePlatform::FakePlatform(const Params &p)
+    : Platform(p)
+{}
+
+
+void
+FakePlatform::postConsoleInt()
+{
+    warn_once("Don't know what interrupt to post for console.\n");
+}
+
+void
+FakePlatform::clearConsoleInt()
+{
+    warn_once("Don't know what interrupt to clear for console.\n");
+}
+
+void
+FakePlatform::postPciInt(int line)
+{
+    panic("No PCI interrupt support in platform.");
+}
+
+void
+FakePlatform::clearPciInt(int line)
+{
+     panic("No PCI interrupt support in platform.");
+}
+
+
 } // namespace gem5
