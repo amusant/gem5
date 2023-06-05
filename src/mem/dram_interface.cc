@@ -1161,7 +1161,10 @@ DRAMInterface::Rank::startup(Tick ref_tick)
 
     // kick off the refresh, and give ourselves enough time to
     // precharge
-    schedule(refreshEvent, ref_tick);
+    if(!refreshEvent.scheduled())
+        schedule(refreshEvent, ref_tick);
+    else
+        reschedule(refreshEvent, ref_tick);
 }
 
 void

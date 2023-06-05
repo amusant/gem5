@@ -60,7 +60,7 @@ from .util import attrdict
 # define a MaxTick parameter, unsigned 64 bit
 MaxTick = 2**64 - 1
 
-_drain_manager = _m5.drain.DrainManager.instance()
+drain_manager = _m5.drain.DrainManager.instance()
 
 _instantiated = False  # Has m5.instantiate() been called?
 
@@ -152,7 +152,7 @@ def instantiate(ckpt_dir=None):
 
     # Restore checkpoint (if any)
     if ckpt_dir:
-        _drain_manager.preCheckpointRestore()
+        drain_manager.preCheckpointRestore()
         ckpt = _m5.core.getCheckpoint(ckpt_dir)
         for obj in root.descendants():
             obj.loadState(ckpt)
@@ -191,8 +191,8 @@ def simulate(*args, **kwargs):
         # Reset to put the stats in a consistent state.
         stats.reset()
 
-    if _drain_manager.isDrained():
-        _drain_manager.resume()
+    if drain_manager.isDrained():
+        drain_manager.resume()
 
     # We flush stdout and stderr before and after the simulation to ensure the
     # output arrive in order.
@@ -222,7 +222,7 @@ def drain():
         # Try to drain the system. The drain is successful if all
         # objects are done without simulation. We need to simulate
         # more if not.
-        if _drain_manager.tryDrain():
+        if drain_manager.tryDrain():
             return True
 
         # WARNING: if a valid exit event occurs while draining, it
@@ -234,11 +234,11 @@ def drain():
         return False
 
     # Don't try to drain a system that is already drained
-    is_drained = _drain_manager.isDrained()
+    is_drained = drain_manager.isDrained()
     while not is_drained:
         is_drained = _drain()
 
-    assert _drain_manager.isDrained(), "Drain state inconsistent"
+    assert drain_manager.isDrained(), "Drain state inconsistent"
 
 
 def memWriteback(root):

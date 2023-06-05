@@ -568,7 +568,11 @@ CommMonitor::samplePeriodic()
 void
 CommMonitor::startup()
 {
-    schedule(samplePeriodicEvent, curTick() + samplePeriodTicks);
+    if(!samplePeriodicEvent.scheduled()){
+        schedule(samplePeriodicEvent, curTick() + samplePeriodTicks);
+    }else{
+        reschedule(samplePeriodicEvent, curTick() + samplePeriodTicks);
+    }
 }
 
 } // namespace gem5

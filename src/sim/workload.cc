@@ -125,7 +125,7 @@ Workload::startup()
 
     // Now that we're about to start simulation, wait for GDB connections if
     // requested.
-    if (gdb && waitForRemoteGDB) {
+    if (gdb && waitForRemoteGDB && !gdb->isAttached()) {
         inform("%s: Waiting for a remote GDB connection on port %d.", name(),
                 gdb->port());
         gdb->connect();

@@ -373,7 +373,9 @@ FDArray::unserialize(CheckpointIn &cp) {
     paramIn(cp, "size", size);
     assert(_fdArray.size() == size &&
             "FDArray sizes do not match at unserialize!");
-
+    for (int tgt_fd = 0; tgt_fd < _fdArray.size(); tgt_fd++){
+        closeFDEntry(tgt_fd);
+    }
     for (int tgt_fd = 0; tgt_fd < _fdArray.size(); tgt_fd++) {
         if (tgt_fd == STDIN_FILENO || tgt_fd == STDOUT_FILENO ||
                 tgt_fd == STDERR_FILENO)

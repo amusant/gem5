@@ -48,7 +48,7 @@ Ticked::Ticked(ClockedObject &object_,
     statistics::Scalar *imported_num_cycles,
     Event::Priority priority) :
     object(object_),
-    event([this]{ processClockEvent(); }, object_.name(), false, priority),
+    event([this]{ processClockEvent(); }, object_.name()+".ticked_event", false, priority),
     running(false),
     lastStopped(0),
     /* Allocate numCycles if an external stat wasn't passed in */

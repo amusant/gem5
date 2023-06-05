@@ -190,7 +190,7 @@ SimObject::find(const char *name)
 void
 SimObject::setSimObjectResolver(SimObjectResolver *resolver)
 {
-    assert(!_objNameResolver);
+    warn_if(_objNameResolver,"ObjectResolver reset!! be careful\n");
     _objNameResolver = resolver;
 }
 

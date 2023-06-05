@@ -76,9 +76,13 @@ void Ramulator::init()
 
 void Ramulator::startup() {
     DPRINTF(Ramulator, "Ramulator::startup()\n");
-    schedule(tick_event, clockEdge());
-}
 
+    if(tick_event.scheduled()){
+        schedule(tick_event, clockEdge());
+    }else{
+        reschedule(tick_event, clockEdge());
+    }
+}
 DrainState Ramulator::drain() {
     DPRINTF(Ramulator,
     "Ramulator draining... numOutstanding() == %d\n", numOutstanding());

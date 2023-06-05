@@ -99,7 +99,11 @@ DRAMSim2::startup()
     startTick = curTick();
 
     // kick off the clock ticks
-    schedule(tickEvent, clockEdge());
+    if(!tickEvent.scheduled()){
+        schedule(tickEvent, clockEdge());
+    }else{
+        reschedule(tickEvent, clockEdge());
+    }
 }
 
 void
