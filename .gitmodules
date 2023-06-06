@@ -2,10 +2,10 @@
 	path = ext/ramulator/Ramulator
 	url = ../ramulator.git
 	branch = lirmm-master
-[submodule "archisec-platform"]
-	path = archisec-platform
+[submodule "archisec"]
+	path = archisec
 	url = ../archisec-platform.git
 	branch = lirmm-master
 [submodule "simpoint"]
 	path = simpoint
-	url = git@gite.lirmm.fr:archi-sec/simpoint.git
+	url = ../simpoint.git
