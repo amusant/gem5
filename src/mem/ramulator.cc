@@ -77,7 +77,7 @@ void Ramulator::init()
 void Ramulator::startup() {
     DPRINTF(Ramulator, "Ramulator::startup()\n");
 
-    if(tick_event.scheduled()){
+    if(!tick_event.scheduled()){
         schedule(tick_event, clockEdge());
     }else{
         reschedule(tick_event, clockEdge());
