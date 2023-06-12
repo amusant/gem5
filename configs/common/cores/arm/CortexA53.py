@@ -156,7 +156,7 @@ def src(index):
 
 def int_reg(reg):
     def body(env):
-        ret = TimingExprReadIntReg()
+        ret =  TimingExprSrcReg()
         ret.reg = reg(env)
         return ret
     return body
