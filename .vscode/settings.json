@@ -49,5 +49,12 @@
         "utility": "cpp",
         "current.h": "c",
         "*.def": "cpp"
-    }
+    },
+    "C_Cpp.default.includePath": [
+        "src/",
+        "include"
+    ],
+    "python.analysis.extraPaths": [
+        "src/python/"
+    ],
 }
