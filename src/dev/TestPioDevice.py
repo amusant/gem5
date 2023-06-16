@@ -5,6 +5,7 @@ from m5.proxy import *
 from m5.util.fdthelper import *
 
 from m5.objects.Device import BasicPioDevice
+from m5.SimObject import cxxMethod
 
 class TestPioDevice(BasicPioDevice):
     type = "TestPioDevice"
@@ -22,4 +23,9 @@ class TestPioDevice(BasicPioDevice):
     #def generateBasicPioDeviceNode(
     #    self, state, name, pio_addr, size, interrupts=None
     #)
-    
+    def handlePacket(self,addr:Addr,data:bytes,size:Addr,write:Bool):
+        print("Default behavio for handlePacket")
+        
+    @cxxMethod
+    def tryHandlePacket(self,addr,data,size,write):
+        pass

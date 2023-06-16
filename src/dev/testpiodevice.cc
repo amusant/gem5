@@ -4,10 +4,12 @@
 #include "debug/TestPio.hh"
 #include <string>
 #include <stdlib.h>
+#include "pybind11/pybind11.h"
+#include "pybind11/stl.h"
 namespace gem5{
 
-    TestPioDevice::TestPioDevice(const Params &p): BasicPioDevice(p,p.pio_size) {
-
+    TestPioDevice::TestPioDevice(Params &p): BasicPioDevice(p,p.pio_size){
+    
     }
 
     
@@ -35,5 +37,14 @@ namespace gem5{
         DPRINTF(TestPio, "(@%llx) write register %#x with %s\n", pioAddr,daddr,data.c_str());
         return pioDelay;
     }
-
+    bool TestPioDevice::tryHandlePacket(Addr daddr,char* dataptr,size_t size,bool write){
+        return handlePacket(daddr,dataptr,size,write);
+    }
+    bool TestPioDevice::handlePacket(Addr daddr,char* dataptr,size_t size,bool write){
+        std::vector<char> data(dataptr,dataptr+size);
+        pybind11::object& obj=pyObj();
+        pybind11::object f=obj.attr("handlePacket");
+        bool ret=f(daddr,size,data,write).cast<bool>();
+        return ret;
+    }
 }

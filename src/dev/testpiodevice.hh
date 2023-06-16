@@ -12,12 +12,15 @@ namespace gem5
 {
 class TestPioDevice : public BasicPioDevice
 {
-
   public:
-    PARAMS(TestPioDevice);
-    TestPioDevice(const Params &p);
+  PARAMS(TestPioDevice);
+  public:
+    
+    TestPioDevice(Params &p);
     virtual Tick read(PacketPtr pkt);
     virtual Tick write(PacketPtr pkt);
+    bool handlePacket(Addr daddr,char* dataptr,size_t size,bool write);
+    bool tryHandlePacket(Addr daddr,char* dataptr,size_t size,bool write);
 };
 
 }
