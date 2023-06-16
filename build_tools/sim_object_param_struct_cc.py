@@ -90,7 +90,9 @@ ports = sim_object._ports.local
 if use_python:
 
     code(
-        """#include "pybind11/pybind11.h"
+        """
+#include "sim/sim_object.hh"
+#include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 
 #include <type_traits>
@@ -98,7 +100,7 @@ if use_python:
 #include "base/compiler.hh"
 #include "params/$sim_object.hh"
 #include "sim/init.hh"
-#include "sim/sim_object.hh"
+
 
 #include "${{sim_object.cxx_header}}"
 

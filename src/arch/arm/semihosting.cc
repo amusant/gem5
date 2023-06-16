@@ -146,7 +146,7 @@ ArmSemihosting::ArmSemihosting(const ArmSemihostingParams &p)
       cmdLine(p.cmd_line),
       memReserve(p.mem_reserve),
       stackSize(p.stack_size),
-      timeBase([p]{ struct tm t = p.time; return mkutctime(&t); }()),
+      timeBase([&p]{ struct tm t = p.time; return mkutctime(&t); }()),
       tickShift(calcTickShift()),
       semiErrno(0),
       filesRootDir(!p.files_root_dir.empty() &&

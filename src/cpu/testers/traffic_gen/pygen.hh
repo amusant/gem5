@@ -38,11 +38,12 @@
 #ifndef __CPU_TRAFFIC_GEN_PYGEN_HH__
 #define __CPU_TRAFFIC_GEN_PYGEN_HH__
 
-#include "pybind11/pybind11.h"
+
 
 #include "base/compiler.hh"
 #include "cpu/testers/traffic_gen/base.hh"
 #include "cpu/testers/traffic_gen/base_gen.hh"
+#include "pybind11/pybind11.h"
 
 namespace gem5
 {
