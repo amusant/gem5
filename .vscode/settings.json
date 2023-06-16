@@ -48,13 +48,19 @@
         "typeinfo": "cpp",
         "utility": "cpp",
         "current.h": "c",
-        "*.def": "cpp"
+        "*.def": "cpp",
+        "memory_resource": "cpp",
+        "*.ipp": "cpp",
+        "optional": "cpp"
     },
     "C_Cpp.default.includePath": [
         "src/",
-        "include"
+        "include",
+        "build/ARM/",
+        "ext/pybind11/include",
     ],
     "python.analysis.extraPaths": [
         "src/python/"
     ],
+    "C_Cpp.default.compilerPath": "/home/users/forcioli/HomeUsers/dev_gem5/building-archisec/deps/local/bin/gcc-10",
 }
