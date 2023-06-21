@@ -23,7 +23,7 @@ class TestPioDevice(BasicPioDevice):
     #def generateBasicPioDeviceNode(
     #    self, state, name, pio_addr, size, interrupts=None
     #)
-    def handlePacket(self,addr:Addr,data:bytes,size:Addr,write:Bool):
+    def handlePacket(self,pio_packet):
         print("Default behavio for handlePacket")
         
     @cxxMethod

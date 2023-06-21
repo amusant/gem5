@@ -51,7 +51,18 @@
         "*.def": "cpp",
         "memory_resource": "cpp",
         "*.ipp": "cpp",
-        "optional": "cpp"
+        "optional": "cpp",
+        "hash_map": "cpp",
+        "string_view": "cpp",
+        "ranges": "cpp",
+        "iterator": "cpp",
+        "string": "cpp",
+        "bit": "cpp",
+        "compare": "cpp",
+        "forward_list": "cpp",
+        "algorithm": "cpp",
+        "typeindex": "cpp",
+        "span": "cpp"
     },
     "C_Cpp.default.includePath": [
         "src/",
