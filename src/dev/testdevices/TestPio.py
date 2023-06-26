@@ -10,7 +10,7 @@ from m5.SimObject import cxxMethod
 class TestPioDevice(BasicPioDevice):
     type = "TestPioDevice"
     abstract = False
-    cxx_header = "dev/testpiodevice.hh"
+    cxx_header = "dev/testdevices/testpio.hh"
     cxx_class = "gem5::TestPioDevice"
     pio_size=Param.Addr("Device Size")
     #from BasicPioDevice
@@ -28,4 +28,28 @@ class TestPioDevice(BasicPioDevice):
         
     @cxxMethod
     def tryHandlePacket(self,addr,data,size,write):
+        pass
+
+
+class TestMaDevice(TestPioDevice):
+    type = "TestMaDevice"
+    abstract = False
+    cxx_header = "dev/testdevices/testma.hh"
+    cxx_class = "gem5::TestMaDevice"
+    ma = RequestPort("MA port")
+    sid = Param.Unsigned(
+        0,
+        "Stream identifier used by an IOMMU to distinguish amongst "
+        "several devices attached to it",
+    )
+    ssid = Param.Unsigned(
+        0,
+        "Substream identifier used by an IOMMU to distinguish amongst "
+        "several devices attached to it",
+    )
+    @cxxMethod
+    def maWrite(self,addr,data):
+        pass
+    @cxxMethod
+    def maWrite(self,addr,data):
         pass

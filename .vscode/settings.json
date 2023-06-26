@@ -62,7 +62,22 @@
         "forward_list": "cpp",
         "algorithm": "cpp",
         "typeindex": "cpp",
-        "span": "cpp"
+        "span": "cpp",
+        "strstream": "cpp",
+        "cinttypes": "cpp",
+        "concepts": "cpp",
+        "cstdarg": "cpp",
+        "map": "cpp",
+        "set": "cpp",
+        "netfwd": "cpp",
+        "random": "cpp",
+        "numbers": "cpp",
+        "semaphore": "cpp",
+        "stop_token": "cpp",
+        "valarray": "cpp",
+        "complex": "cpp",
+        "*.inc": "cpp",
+        "coroutine": "cpp"
     },
     "C_Cpp.default.includePath": [
         "src/",

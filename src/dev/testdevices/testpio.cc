@@ -1,6 +1,6 @@
 
 
-#include "dev/testpiodevice.hh"
+#include "dev/testdevices/testpio.hh"
 #include "debug/TestPio.hh"
 #include <string>
 #include <stdlib.h>
