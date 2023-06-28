@@ -46,7 +46,7 @@ Tick
 TestMaPort::maAction(Packet::Command cmd, Addr addr, int size,
                    uint8_t *data,Request::Flags flag)
 {
-    DPRINTF(TestMA, "Starting MA for addr: %#x size: %d ", addr, size);
+    DPRINTF(TestMA, "Starting MA for addr: %#x size: %d \n", addr, size);
 
     // One DMA request sender state for every action, that is then
     // split into many requests and packets based on the block size,
