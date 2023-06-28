@@ -137,9 +137,10 @@ BaseSimpleCPU::checkPcEventQueue()
 void
 BaseSimpleCPU::checkMmuWatchList(RequestPtr req, BaseMMU::Mode mode)
 {
-    if(req->hasPaddr() && req->hasVaddr()){
-        Addr paddr=req->getPaddr();
-        Addr vaddr=req->getVaddr();
+    if(req->hasPaddr() || req->hasVaddr()){
+        Addr paddr,vaddr;
+        paddr=(req->hasPaddr())?req->getPaddr():req->getVaddr();
+        vaddr =(req->hasVaddr())?req->getVaddr():req->getPaddr();
         size_t size=req->getSize();
         Addr pc=threadInfo[curThread]->thread->pcState().instAddr();
         threadInfo[curThread]->thread->mmuWatchList.service(
