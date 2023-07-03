@@ -1855,8 +1855,8 @@ BaseRemoteGDB::cmdSetHwBkpt(GdbCommand::Context &ctx)
 void
 BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access,const char* SRfmt)
 {
-    if (!checkBpKind(len))
-        throw BadClient("Invalid watchpoint length\n");
+    //if (!checkBpKind(len))
+    //    throw BadClient("Invalid watchpoint length\n");
 
     DPRINTF(GDBMisc, "Inserting watchpoint at %#x len=%li access=%i\n",
             addr,len,access);
@@ -1876,8 +1876,8 @@ BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access,const 
 void
 BaseRemoteGDB::removeHardWatch(Addr addr, size_t len,BaseMMU::Mode access)
 {
-    if (!checkBpKind(len))
-        throw BadClient("Invalid breakpoint length\n");
+    //if (!checkBpKind(len))
+    //    throw BadClient("Invalid breakpoint length\n");
 
     DPRINTF(GDBMisc, "Removing hardware watchpoint at %#x len=%li access=%i\n",
         addr,len,access);
