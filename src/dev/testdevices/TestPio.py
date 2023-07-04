@@ -51,5 +51,5 @@ class TestMaDevice(TestPioDevice):
     def maWrite(self,addr,data):
         pass
     @cxxMethod
-    def maWrite(self,addr,data):
+    def maRead(self,addr,data):
         pass

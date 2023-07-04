@@ -8,7 +8,7 @@
 #include "params/TestMaDevice.hh"
 #include "sim/drain.hh"
 #include "sim/system.hh"
-
+#include "dev/testdevices/datavec.hh"
 namespace gem5 {
     class ClockedObject;
 class TestMaPort : public RequestPort, public Drainable
@@ -134,17 +134,11 @@ class TestMaDevice : public TestPioDevice
     virtual ~TestMaDevice() = default;
 
     void
-    maWrite(Addr addr, std::vector<uint8_t>& data)
-    {
-        supplementaryDelay+=maPort.maAction(MemCmd::WriteReq, addr, data.size(), data.data());
-    }
+    maWrite(Addr addr, DataVec& data);
 
     void
-    maRead(Addr addr, std::vector<uint8_t>& data)
-    {
-        
-        supplementaryDelay+=maPort.maAction(MemCmd::ReadReq, addr,data.size(), data.data());
-    }
+    maRead(Addr addr, DataVec& data);
+
 
 
     void init() override;

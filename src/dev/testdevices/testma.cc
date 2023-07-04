@@ -12,7 +12,6 @@
 #include "debug/Drain.hh"
 #include "sim/clocked_object.hh"
 #include "sim/system.hh"
-
 namespace gem5{
 
 PacketPtr
@@ -98,7 +97,16 @@ TestMaPort::sendAtomicReq(MaReqState *state)
     DPRINTF(TestMA, "Sending  DMA for addr: %#x size: %d\n",
             state->gen.addr(), state->gen.size());
     Tick lat = sendAtomic(pkt);
-
+    if (gem5::debug::TestMA){
+        std::string dataview;uint8_t* ptr=pkt->getPtr<uint8_t>();
+        char  buff[8];
+        for (int i = 0; i < pkt->getSize(); i++) {
+            snprintf(buff,8,"%hx,",ptr[i]);
+            dataview.append(buff);
+        }
+        DPRINTF(TestMA, "Receive DMA for addr: %#x size: %d with (%s)\n",
+            state->gen.addr(), state->gen.size(),dataview);
+    }
     
     return handleRespPacket(pkt,lat);
     
@@ -175,6 +183,37 @@ TestMaPort::sendAtomicBdReq(MaReqState *state)
     }
     return delay;
 }
+
+void
+TestMaDevice::maWrite(Addr addr, DataVec& data)
+{
+    supplementaryDelay+=maPort.maAction(MemCmd::WriteReq, addr, data.d.size(), data.d.data());
+    if (gem5::debug::TestMA){
+        std::string dataview;char  buff[8];
+        for (auto a: data.d) {
+            snprintf(buff,8,"0x%hx,",a);
+            dataview.append(buff);
+        }
+        DPRINTF(TestMA, " maRead for addr: %#x size: %d with (%s)\n",
+          addr, data.d.size(),dataview);
+    }    
+}
+void
+TestMaDevice::maRead(Addr addr, DataVec& data)
+{
+    
+    supplementaryDelay+=maPort.maAction(MemCmd::ReadReq, addr,data.d.size(), data.d.data());
+    if (gem5::debug::TestMA){
+        std::string dataview;char  buff[8];
+        for (auto a: data.d) {
+            snprintf(buff,8,"0x%hx,",a);
+            dataview.append(buff);
+        }
+        DPRINTF(TestMA, " maRead for addr: %#x size: %d with (%s)\n",
+          addr, data.d.size(),dataview);
+    }
+}
+
 
 TestMaDevice::TestMaDevice(Params &p)
     : TestPioDevice(p), maPort(this, sys, p.sid, p.ssid)

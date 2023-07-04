@@ -8,34 +8,29 @@
 #include "pybind11/stl.h"
 #include <pybind11/stl_bind.h>
 #include "sim/init.hh"
+#include "dev/testdevices/datavec.hh"
 PYBIND11_MAKE_OPAQUE(std::vector<uint8_t>);
 
 namespace gem5{
-    class DataVec{
-        public:
-        std::vector<uint8_t> d;
-    };
     struct PioPacket{
         Addr daddr;
         DataVec data;
         size_t size;
         bool write;
+        PioPacket(){}
+        PioPacket(Addr daddr,size_t size,bool write):daddr(daddr),
+            data(size),size(size),write(write){}
+        PioPacket(Addr daddr,DataVec& data,size_t size,bool write):daddr(daddr),
+            data(data.d),size(size),write(write){}
     };
    
     namespace py= pybind11;
     static void pio_packet_module_init( py::module_ &m_internal){
-            //py::bind_vector<std::vector<uint8_t>>(m_internal, "DataVec",py::module_local());
-            py::class_<DataVec>(m_internal, "DataVec")
-            .def(py::init<>())
-            .def("__len__", [](const DataVec &v) { return v.d.size(); })
-            .def("__getitem__", [](DataVec &v,size_t i){return v.d[i];} ,py::arg("i"))
-            .def("__setitem__",[](DataVec &v,size_t i,uint8_t val){v.d[i]=val;} 
-                ,py::arg("i"),py::arg("__value__"));
             py::class_<PioPacket>(m_internal, "PioPacket")
             .def(py::init<>())
             .def_readwrite("daddr", &PioPacket::daddr)
             .def_readwrite("size", &PioPacket::size)
-            .def_readwrite("data", &PioPacket::data)
+            .def_readwrite("data", &PioPacket::data,py::return_value_policy::reference)
             .def_readwrite("write", &PioPacket::write);
             
     }
@@ -87,8 +82,8 @@ namespace gem5{
 
         pybind11::object& obj=pyObj();
         pybind11::object f=obj.attr("handlePacket");
-        DataVec vec={std::vector<uint8_t>(dataptr,dataptr+size)};
-        PioPacket p={daddr,vec,size,write};
+        DataVec vec{std::vector<uint8_t>(dataptr,dataptr+size)};
+        PioPacket p(daddr,vec,size,write);
         bool ret=f.operator()<py::return_value_policy::reference>(p).cast<bool>();
         memcpy(dataptr,p.data.d.data(),size);
         return ret;
