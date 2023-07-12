@@ -194,7 +194,7 @@ TestMaDevice::maWrite(Addr addr, DataVec& data)
             snprintf(buff,8,"0x%hx,",a);
             dataview.append(buff);
         }
-        DPRINTF(TestMA, " maRead for addr: %#x size: %d with (%s)\n",
+        DPRINTF(TestMA, " maWrite for addr: %#x size: %d with (%s)\n",
           addr, data.d.size(),dataview);
     }    
 }

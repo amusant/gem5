@@ -83,7 +83,7 @@ IsaFake::read(PacketPtr pkt)
              if (params().fake_mem)
                  std::memset(pkt->getPtr<uint8_t>(), 0, pkt->getSize());
              else
-                 panic("invalid access size! Device being accessed by cache?\n");
+                 warn("invalid access size! Device being accessed by cache?\n");
         }
     }
     return pioDelay;
@@ -109,7 +109,7 @@ IsaFake::write(PacketPtr pkt)
             data = pkt->getLE<uint8_t>();
             break;
           default:
-            panic("invalid access size: %u\n", pkt->getSize());
+            warn("invalid access size: %u\n", pkt->getSize());
         }
         warn("Device %s accessed by write to address %#x size=%d data=%#x\n",
                 name(), pkt->getAddr(), pkt->getSize(), data);
@@ -137,7 +137,7 @@ IsaFake::write(PacketPtr pkt)
                 retData8 = pkt->getLE<uint8_t>();
                 break;
               default:
-                panic("invalid access size!\n");
+                warn("invalid access size!\n");
             }
         }
     }
