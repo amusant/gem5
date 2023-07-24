@@ -28,6 +28,12 @@
 
 Import('*')
 
-SimObject('TestAmba.py', sim_objects=[
-    'TestAmbaPioDevice','TestAmbaIntDevice','TestAmbaDevice'])
-Source('testamba.cc')
+SimObject('PyPio.py', sim_objects=[
+    'PyPioDevice','PyDmaDevice'])
+Source('py_pio.cc')
+DebugFlag('PyPio')
+Source('py_dma.cc')
+DebugFlag('PyDMA')
+Source('datavec.cc')
+Source('py_map.cc')
+Source('py_packet.cc')

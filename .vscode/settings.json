@@ -77,12 +77,17 @@
         "valarray": "cpp",
         "complex": "cpp",
         "*.inc": "cpp",
-        "coroutine": "cpp"
+        "coroutine": "cpp",
+        "rope": "cpp",
+        "slist": "cpp",
+        "regex": "cpp",
+        "filesystem": "cpp",
+        "locale": "cpp"
     },
     "C_Cpp.default.includePath": [
-        "src/",
+        "src",
         "include",
-        "build/ARM/",
+        "build/ARM",
         "ext/pybind11/include",
     ],
     "python.analysis.extraPaths": [

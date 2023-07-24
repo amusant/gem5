@@ -554,6 +554,51 @@ mappingParamIn(CheckpointIn &cp, const char* sectionName,
     );
 }
 
+/**
+ * Serialize a mapping represented as unordered_map
+ *
+ * @param param unordered_map of values
+ */
+template <class T,
+    template<class K,class V>
+        class map
+>
+void
+mapParamOut(CheckpointOut &os, const char* sectionName,
+    map<std::string,T>& param)
+{
+    size_t size=param.size();
+    Serializable::ScopedCheckpointSection sec(os, sectionName);
+    paramOut(os,"size",size);
+    for (auto it = param.begin(); it !=param.end(); it++) {
+        paramOut(os, it->first, it->second);
+    }
+}
+
+/**
+ * Restore mapParamOut. Keys missing from the checkpoint are ignored.
+ */
+template <class T,
+template<class K,class V>
+class map
+>
+void
+mapParamIn(CheckpointIn &cp, const char* sectionName, map<std::string,T>& param)
+{
+    size_t size;
+    Serializable::ScopedCheckpointSection sec(cp, sectionName);
+    paramIn(cp,"size",size);
+    
+    cp.visitSection(
+        Serializable::currentSection(),
+        [&param](const std::string& key, const std::string& val)
+        {
+           ParseParam<T>::parse(val,param[key]);
+        }
+    );
+}
+
+
 //
 // These macros are streamlined to use in serialize/unserialize
 // functions.  It's assumed that serialize() has a parameter 'os' for
@@ -665,6 +710,18 @@ mappingParamIn(CheckpointIn &cp, const char* sectionName,
  */
 #define UNSERIALIZE_MAPPING(member, names, size) \
         ::gem5::mappingParamIn(cp, #member, names, member, size)
+
+/**
+ * \def SERIALIZE_MAPPING(member, names, size)
+ */
+#define SERIALIZE_MAP(member) \
+        ::gem5::mapParamOut(cp, #member, member)
+
+/**
+ * \def UNSERIALIZE_MAPPING(member, names, size)
+ */
+#define UNSERIALIZE_MAP(member) \
+        ::gem5::mapParamIn(cp, #member, member)
 
 } // namespace gem5
 

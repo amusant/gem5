@@ -1,4 +1,4 @@
-#include "dev/testdevices/testma.hh"
+#include "dev/pydevices/py_dma.hh"
 
 
 #include <algorithm>
@@ -8,14 +8,15 @@
 
 #include "base/logging.hh"
 #include "base/trace.hh"
-#include "debug/TestMA.hh"
+#include "debug/PyDMA.hh"
 #include "debug/Drain.hh"
 #include "sim/clocked_object.hh"
 #include "sim/system.hh"
+
 namespace gem5{
 
 PacketPtr
-TestMaPort::MaReqState::createPacket()
+PyDmaPort::PyDmaReqState::createPacket()
 {
     RequestPtr req = std::make_shared<Request>(
             gen.addr(), gen.size(), flags, id);
@@ -33,24 +34,24 @@ TestMaPort::MaReqState::createPacket()
 }
 
 
-TestMaPort::TestMaPort(ClockedObject *dev, System *s,
+PyDmaPort::PyDmaPort(ClockedObject *dev, System *s,
                  uint32_t sid, uint32_t ssid)
-    : RequestPort(dev->name() + ".ma", dev),
+    : RequestPort(dev->name() + ".dma", dev),
       device(dev), sys(s), requestorId(s->getRequestorId(dev)),
       defaultSid(sid), defaultSSid(ssid), cacheLineSize(s->cacheLineSize())
 { }
 
 
 Tick
-TestMaPort::maAction(Packet::Command cmd, Addr addr, int size,
+PyDmaPort::dmaAction(Packet::Command cmd, Addr addr, int size,
                    uint8_t *data,Request::Flags flag)
 {
-    DPRINTF(TestMA, "Starting MA for addr: %#x size: %d \n", addr, size);
+    DPRINTF(PyDMA, "Starting DMA for addr: %#x size: %d \n", addr, size);
 
     // One DMA request sender state for every action, that is then
     // split into many requests and packets based on the block size,
     // i.e. cache line size.
-    MaReqState state(cmd, addr, cacheLineSize, size,
+    PyDmaReqState state(cmd, addr, cacheLineSize, size,
                 data, flag, requestorId, defaultSid, defaultSSid);
 
     // In zero time, also initiate the sending of the packets for the request
@@ -67,16 +68,16 @@ TestMaPort::maAction(Packet::Command cmd, Addr addr, int size,
 }
 
 Port &
-TestMaDevice::getPort(const std::string &if_name, PortID idx)
+PyDmaDevice::getPort(const std::string &if_name, PortID idx)
 {
-    if (if_name == "ma") {
-        return maPort;
+    if (if_name == "dma") {
+        return dmaPort;
     }
     return PioDevice::getPort(if_name, idx);
 }
 
-Tick TestMaPort::handleRespPacket(PacketPtr pkt,Tick lat){
-    auto *state = dynamic_cast<MaReqState*>(pkt->senderState);
+Tick PyDmaPort::handleRespPacket(PacketPtr pkt,Tick lat){
+    auto *state = dynamic_cast<PyDmaReqState*>(pkt->senderState);
     assert(pkt->isResponse());
     // Update the number of bytes received based on the request rather
     // than the packet as the latter could be rounded up to line sizes.
@@ -84,27 +85,27 @@ Tick TestMaPort::handleRespPacket(PacketPtr pkt,Tick lat){
     delete pkt;
     return delay;
 }
-Tick TestMaPort::handleResp(MaReqState *state, Addr addr, Addr size, Tick lat){
+Tick PyDmaPort::handleResp(PyDmaReqState *state, Addr addr, Addr size, Tick lat){
     state->numBytes +=size;
     assert(state->totBytes >= state->numBytes);
     return lat;
 }
 
 Tick
-TestMaPort::sendAtomicReq(MaReqState *state)
+PyDmaPort::sendAtomicReq(PyDmaReqState *state)
 {
     PacketPtr pkt = state->createPacket();
-    DPRINTF(TestMA, "Sending  DMA for addr: %#x size: %d\n",
+    DPRINTF(PyDMA, "Sending  DMA for addr: %#x size: %d\n",
             state->gen.addr(), state->gen.size());
     Tick lat = sendAtomic(pkt);
-    if (gem5::debug::TestMA){
+    if (gem5::debug::PyDMA){
         std::string dataview;uint8_t* ptr=pkt->getPtr<uint8_t>();
         char  buff[8];
         for (int i = 0; i < pkt->getSize(); i++) {
             snprintf(buff,8,"%hx,",ptr[i]);
             dataview.append(buff);
         }
-        DPRINTF(TestMA, "Receive DMA for addr: %#x size: %d with (%s)\n",
+        DPRINTF(PyDMA, "Receive DMA for addr: %#x size: %d with (%s)\n",
             state->gen.addr(), state->gen.size(),dataview);
     }
     
@@ -116,7 +117,7 @@ TestMaPort::sendAtomicReq(MaReqState *state)
 
 
 Tick
-TestMaPort::sendAtomicBdReq(MaReqState *state)
+PyDmaPort::sendAtomicBdReq(PyDmaReqState *state)
 {
     Tick delay;
 
@@ -125,7 +126,7 @@ TestMaPort::sendAtomicBdReq(MaReqState *state)
         // We don't have a backdoor for this address, so use a packet.
 
         PacketPtr pkt = state->createPacket();
-        DPRINTF(TestMA, "Sending DMA for addr: %#x size: %d\n",
+        DPRINTF(PyDMA, "Sending DMA for addr: %#x size: %d\n",
                 state->gen.addr(), state->gen.size());
 
         MemBackdoorPtr bd = nullptr;
@@ -151,7 +152,7 @@ TestMaPort::sendAtomicBdReq(MaReqState *state)
         delay=handleRespPacket(pkt,lat);
     } else {
         // We have a backdoor that can at least partially satisfy this request.
-        DPRINTF(TestMA, "Handling DMA for addr: %#x size %d through backdoor\n",
+        DPRINTF(PyDMA, "Handling DMA for addr: %#x size %d through backdoor\n",
                 state->gen.addr(), state->gen.size());
 
         const auto *bd = bd_it->second;
@@ -185,48 +186,48 @@ TestMaPort::sendAtomicBdReq(MaReqState *state)
 }
 
 void
-TestMaDevice::maWrite(Addr addr, DataVec& data)
+PyDmaDevice::dmaWrite(Addr addr, DataVec& data)
 {
-    supplementaryDelay+=maPort.maAction(MemCmd::WriteReq, addr, data.d.size(), data.d.data());
-    if (gem5::debug::TestMA){
+    supplementaryDelay+=dmaPort.dmaAction(MemCmd::WriteReq, addr, data.d.size(), data.d.data());
+    if (gem5::debug::PyDMA){
         std::string dataview;char  buff[8];
         for (auto a: data.d) {
             snprintf(buff,8,"0x%hx,",a);
             dataview.append(buff);
         }
-        DPRINTF(TestMA, " maWrite for addr: %#x size: %d with (%s)\n",
+        DPRINTF(PyDMA, " dmaWrite for addr: %#x size: %d with (%s)\n",
           addr, data.d.size(),dataview);
     }    
 }
 void
-TestMaDevice::maRead(Addr addr, DataVec& data)
+PyDmaDevice::dmaRead(Addr addr, DataVec& data)
 {
     
-    supplementaryDelay+=maPort.maAction(MemCmd::ReadReq, addr,data.d.size(), data.d.data());
-    if (gem5::debug::TestMA){
+    supplementaryDelay+=dmaPort.dmaAction(MemCmd::ReadReq, addr,data.d.size(), data.d.data());
+    if (gem5::debug::PyDMA){
         std::string dataview;char  buff[8];
         for (auto a: data.d) {
             snprintf(buff,8,"0x%hx,",a);
             dataview.append(buff);
         }
-        DPRINTF(TestMA, " maRead for addr: %#x size: %d with (%s)\n",
+        DPRINTF(PyDMA, " dmaRead for addr: %#x size: %d with (%s)\n",
           addr, data.d.size(),dataview);
     }
 }
 
 
-TestMaDevice::TestMaDevice(Params &p)
-    : TestPioDevice(p), maPort(this, sys, p.sid, p.ssid)
+PyDmaDevice::PyDmaDevice(Params &p)
+    : PyPioDevice(p), dmaPort(this, sys, p.sid, p.ssid)
 { }
 void
-TestMaDevice::init()
+PyDmaDevice::init()
 {
-    panic_if(!maPort.isConnected(),
-             "MA port of %s not connected to anything!", name());
-    TestPioDevice::init();
+    panic_if(!dmaPort.isConnected(),
+             "DMA port of %s not connected to anything!", name());
+    PyPioDevice::init();
 }
 DrainState
-TestMaPort::drain()
+PyDmaPort::drain()
 {
         return DrainState::Drained;
 }

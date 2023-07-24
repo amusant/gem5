@@ -1,17 +1,17 @@
-#include "dev/testdevices/testpio.hh"
+#include "dev/pydevices/py_pio.hh"
 
 #include "base/addr_range_map.hh"
 #include "base/chunk_generator.hh"
 #include "base/circlebuf.hh"
 #include "dev/io_device.hh"
 #include "mem/backdoor.hh"
-#include "params/TestMaDevice.hh"
+#include "params/PyDmaDevice.hh"
 #include "sim/drain.hh"
 #include "sim/system.hh"
-#include "dev/testdevices/datavec.hh"
+
 namespace gem5 {
     class ClockedObject;
-class TestMaPort : public RequestPort, public Drainable
+class PyDmaPort : public RequestPort, public Drainable
 {
   /*
   This port allow simple memory access from TestDevices (It deoesn't implement full DMA transaction)
@@ -20,7 +20,7 @@ class TestMaPort : public RequestPort, public Drainable
     AddrRangeMap<MemBackdoorPtr, 1> memBackdoors;
 
 
-    struct MaReqState : public Packet::SenderState
+    struct PyDmaReqState : public Packet::SenderState
     {
 
         /** Total number of bytes that this transaction involves. */
@@ -48,7 +48,7 @@ class TestMaPort : public RequestPort, public Drainable
         /** Command for the request. */
         const Packet::Command cmd;
 
-        MaReqState(Packet::Command _cmd, Addr addr, Addr chunk_sz, Addr tb,
+        PyDmaReqState(Packet::Command _cmd, Addr addr, Addr chunk_sz, Addr tb,
                     uint8_t *_data, Request::Flags _flags, RequestorID _id,
                     uint32_t _sid, uint32_t _ssid)
             : totBytes(tb),
@@ -60,12 +60,12 @@ class TestMaPort : public RequestPort, public Drainable
     };
 
     /** Send the next packet from a DMA request in atomic mode. */
-    Tick sendAtomicReq(MaReqState *state);
+    Tick sendAtomicReq(PyDmaReqState *state);
     /**
      * Send the next packet from a DMA request in atomic mode, and request
      * and/or use memory backdoors if possible.
      */
-    Tick sendAtomicBdReq(MaReqState *state);
+    Tick sendAtomicBdReq(PyDmaReqState *state);
 
     /**
      * Handle a response packet by updating the corresponding DMA
@@ -78,7 +78,7 @@ class TestMaPort : public RequestPort, public Drainable
      * @param delay Additional delay for scheduling the completion event
      */
     Tick handleRespPacket(PacketPtr pkt,Tick lat=0);
-    Tick handleResp(MaReqState *state, Addr addr, Addr size, Tick lat=0);
+    Tick handleResp(PyDmaReqState *state, Addr addr, Addr size, Tick lat=0);
 
   public:
     /** The device that owns this port. */
@@ -103,41 +103,41 @@ class TestMaPort : public RequestPort, public Drainable
 
     protected:
     bool recvTimingResp(PacketPtr pkt) override{
-        panic("TestMaDevice doesn't use Timing Mode");
+        panic("PyDmaDevice doesn't use Timing Mode");
     };
     void recvReqRetry() override{
-        panic("TestMaDevice doesn't use Timing Mode");
+        panic("PyDmaDevice doesn't use Timing Mode");
     };
 
   public:
 
-    TestMaPort(ClockedObject *dev, System *s, uint32_t sid=0, uint32_t ssid=0);
+    PyDmaPort(ClockedObject *dev, System *s, uint32_t sid=0, uint32_t ssid=0);
 
-    //MaAction return the delay that was required to do this actions
+    //DmaAction return the delay that was required to do this actions
     Tick
-    maAction(Packet::Command cmd, Addr addr, int size,
+    dmaAction(Packet::Command cmd, Addr addr, int size,
               uint8_t *data, Request::Flags flag=0);
 
 
     DrainState drain() override;
 };
 
-class TestMaDevice : public TestPioDevice
+class PyDmaDevice : public PyPioDevice
 {
-    Tick supplementaryDelay;
+   Tick supplementaryDelay;
    protected:
-    TestMaPort maPort;
+    PyDmaPort dmaPort;
 
   public:
-    PARAMS(TestMaDevice);
-    TestMaDevice(Params &p);
-    virtual ~TestMaDevice() = default;
+    PARAMS(PyDmaDevice);
+    PyDmaDevice(Params &p);
+    virtual ~PyDmaDevice() = default;
 
     void
-    maWrite(Addr addr, DataVec& data);
+    dmaWrite(Addr addr, DataVec& data);
 
     void
-    maRead(Addr addr, DataVec& data);
+    dmaRead(Addr addr, DataVec& data);
 
 
 

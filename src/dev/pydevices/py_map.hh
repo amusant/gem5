@@ -1,0 +1,52 @@
+#include "pybind11/pybind11.h"
+#include "pybind11/stl.h"
+#include <pybind11/stl_bind.h>
+#ifndef __DEV_PYMAP_HH__
+#define __DEV_PYMAP_HH__
+
+namespace gem5{
+    namespace py= pybind11;
+    template<class K,class V>
+    class PyMap{
+        std::shared_ptr<std::map<K,V>> _map;
+        public:
+        PyMap(){}
+        //~PyMap(){}
+        PyMap(std::map<K,V>& m):_map(std::make_shared<std::map<K,V>>()){*_map=m;};
+        PyMap(std::map<K,V>&& m):_map(std::make_shared<std::map<K,V>>()){*_map=m;};
+        PyMap(py::dict &d):_map(std::make_shared<std::map<K,V>>()){*_map=std::map<K,V>(d);};
+        PyMap(const PyMap &dv)=delete;
+        PyMap(const PyMap &&dv)=delete;
+        std::map<K,V>& map(){return *_map; }
+        PyMap& operator=(const PyMap& v){_map=std::shared_ptr<std::map<K,V>>(v._map);return *this;};
+        //PyMap& operator=(const PyMap&& v){_map=v._map;return *this;}
+        //PyMap& operator=(const std::map<K,V>& v){_map=v;return *this;}
+        V& operator[](K k){return map()[k];}
+        size_t size(){return map().size();}
+        void delitem(K k){map().erase(k);}
+        V getitem(K k){ return map()[k];}
+        void setitem(K k,V val){map()[k]=val;}
+        std::vector<K> keys(){
+           std::vector<K> keys;
+            for(auto it : map()){
+                keys.push_back(it.first);
+            }
+            return keys;
+        }
+        std::vector<V> values(){
+           std::vector<V> values;
+            for(auto it : map()){
+                values.push_back(it.second);
+            }
+            return values;
+        }
+        auto begin(){return map().begin();}
+        auto end(){return map().end();}
+        bool contains(K k){
+            auto f=map().find(k);
+            return f!=map().end();
+        }
+    };
+
+}
+#endif// __DEV_PYMAP_HH__

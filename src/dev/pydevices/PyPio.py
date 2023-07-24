@@ -7,15 +7,21 @@ from m5.util.fdthelper import *
 from m5.objects.Device import BasicPioDevice
 from m5.SimObject import cxxMethod
 
-class TestPioDevice(BasicPioDevice):
-    type = "TestPioDevice"
+
+
+class PyPioDevice(BasicPioDevice):
+    type = "PyPioDevice"
     abstract = False
-    cxx_header = "dev/testdevices/testpio.hh"
-    cxx_class = "gem5::TestPioDevice"
-    pio_size=Param.Addr("Device Size")
+    cxx_header = "dev/pydevices/py_pio.hh"
+    cxx_class = "gem5::PyPioDevice"
     #from BasicPioDevice
     #pio_addr = Param.Addr("Device Address")
     #pio_latency = Param.Latency("100ns", "Programmed IO latency")
+    pio_size=Param.Addr("Device Size")
+    #these are serialized variable that can be modified from python
+    regs=Param.RegDict({},"Device registers")
+    config=Param.Dict({},"Device configuration")
+    
     #From Pio device
     #pio = ResponsePort("Programmed I/O port")
     #system = Param.System(Parent.any, "System this device is part of")
@@ -23,20 +29,23 @@ class TestPioDevice(BasicPioDevice):
     #def generateBasicPioDeviceNode(
     #    self, state, name, pio_addr, size, interrupts=None
     #)
+    def startup(self):
+        pass
+    
     def handlePacket(self,pio_packet):
-        print("Default behavio for handlePacket")
+        print("Default behavior for handlePacket")
         
     @cxxMethod
     def tryHandlePacket(self,addr,data,size,write):
         pass
 
 
-class TestMaDevice(TestPioDevice):
-    type = "TestMaDevice"
+class PyDmaDevice(PyPioDevice):
+    type = "PyDmaDevice"
     abstract = False
-    cxx_header = "dev/testdevices/testma.hh"
-    cxx_class = "gem5::TestMaDevice"
-    ma = RequestPort("MA port")
+    cxx_header = "dev/pydevices/py_dma.hh"
+    cxx_class = "gem5::PyDmaDevice"
+    dma = RequestPort("DMA port")
     sid = Param.Unsigned(
         0,
         "Stream identifier used by an IOMMU to distinguish amongst "
@@ -48,8 +57,8 @@ class TestMaDevice(TestPioDevice):
         "several devices attached to it",
     )
     @cxxMethod
-    def maWrite(self,addr,data):
+    def dmaWrite(self,addr,data):
         pass
     @cxxMethod
-    def maRead(self,addr,data):
+    def dmaRead(self,addr,data):
         pass

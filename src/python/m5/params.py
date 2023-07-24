@@ -1933,10 +1933,10 @@ class Dict(ParamValue):
     cxx_type = "std::map<std::string, std::string>"
     cmd_line_settable = True
 
-    def __init__(self, value):
-        self.value = {}
+    def __init__(self, value:dict):
+        self.value = value
 
-    def __call__(self, value):
+    def __call__(self, value:dict):
         self.__init__(value)
         return value
 
@@ -1948,13 +1948,89 @@ class Dict(ParamValue):
 
     def config_value(self):
         return self.value
+    #From dict python class
     def __setitem__(self, key, value):
         self.value[key] = value
-    def __getitem__(self, key, value):
+    def __getitem__(self, key):
         return self.value[key]
+    def keys(self):
+        self.value.keys()
+    def values(self):
+        return self.value.values()
+    def __repr__(self):
+        self.value.__repr__()
+    def __delitem__(self,k):
+        del self.value[k]
+    def __len__(self):
+        return len(self.value)
+    def __iter__(self):
+        return self.value.__iter__()
+    def __contains__(self,a):
+        return self.value.__contains__(a)
     @classmethod
     def cxx_predecls(cls, code):
         code('#include <map>')
+
+    @classmethod
+    def cxx_ini_predecls(cls, code):
+        # Assume that base/str.hh will be included anyway
+        # code('#include "base/str.hh"')
+        pass
+
+    @classmethod
+    def cxx_ini_parse(self, code, src, dest, ret):
+        code(f"{dest}[{src[0]}]={src[1]};")
+        code("%s true;" % ret)
+        
+class RegDict(ParamValue):
+    cxx_type = "PyMap<std::string,uint64_t>"
+    cmd_line_settable = True
+
+    def __init__(self, value):
+        
+        #print("debug:",str(self.value),len(self.value))
+        #a=_m5.PyRegDict(self.value)
+        #print("debug2:",len(a))
+        self.value = value
+
+    def __call__(self, value):
+        self.__init__(value)
+        return value
+
+    def __str__(self):
+        return str(self.value)
+
+    def getValue(self):
+        import _m5
+        if type(self.value)!=_m5.PyRegDict:
+            self.value=_m5.PyRegDict(self.value)
+        return self.value
+    def keys(self):
+        self.value.keys()
+    def config_value(self):
+        return self.value
+    #From dict python class
+    def __setitem__(self, key, value):
+        self.value[key] = value
+    def __getitem__(self, key):
+        return self.value[key]
+    def keys(self):
+        self.value.keys()
+    def values(self):
+        return self.value.values()
+    def __repr__(self):
+        self.value.__repr__()
+    def __delitem__(self,k):
+        del self.value[k]
+    def __len__(self):
+        return len(self.value)
+    def __iter__(self):
+        return self.value.__iter__()
+    def __contains__(self,a):
+        return self.value.__contains__(a)
+    @classmethod
+    def cxx_predecls(cls, code):
+        code('#include <dev/pydevices/py_map.hh>')
 
     @classmethod
     def cxx_ini_predecls(cls, code):
