@@ -1,5 +1,6 @@
 #include "dev/pydevices/arm/py_amba.hh"
 #include "debug/PyPio.hh"
+#include "debug/PyInterrupt.hh"
 
 const uint64_t AmbaVendor = 0xb105f00d00000000ULL;
 
@@ -17,7 +18,7 @@ PyAmbaIntDevice::PyAmbaIntDevice(Params &p)
 }
 void PyAmbaIntDevice::generateInterrupt(){
     interrupt->raise();
-    DPRINTF(PyPio, "Interrupt Generated\n");
+    DPRINTF(PyInterrupt, "Interrupt Generated\n");
 }
 bool PyAmbaIntDevice::triggerInt(){
     generateInterrupt();
@@ -31,7 +32,7 @@ PyAmbaDevice::PyAmbaDevice(Params &p)
 }
 void PyAmbaDevice::generateInterrupt(){
     interrupt->raise();
-    DPRINTF(PyPio, "Interrupt Generated\n");
+    DPRINTF(PyInterrupt, "Interrupt Generated\n");
 }
 bool PyAmbaDevice::triggerInt(){
     generateInterrupt();
