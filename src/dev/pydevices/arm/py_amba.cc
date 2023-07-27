@@ -10,33 +10,34 @@ PyAmbaPioDevice::PyAmbaPioDevice (Params &p)
     :PyPioDevice(p), ambaId(AmbaVendor | p.amba_id)
 {
 }
+PyAmbaIntAbstract::PyAmbaIntAbstract(ArmInterruptPinGen* interrupt)
+:interrupt(interrupt->get()){
+}
+bool PyAmbaIntAbstract::raiseInt(){
+    DPRINTF(PyInterrupt,"Raising interrupt: %i\n",interrupt->num());
+    interrupt->raise();
+    return true;
+}
+bool PyAmbaIntAbstract::clearInt(){
+    DPRINTF(PyInterrupt,"Clearing interrupt: %i\n",interrupt->num());
+    interrupt->clear();
+    return true;
+}
+bool PyAmbaIntAbstract::isIntActive(){
+    return interrupt->active();
+}
+
 
 PyAmbaIntDevice::PyAmbaIntDevice(Params &p)
-    :PyAmbaPioDevice(p),
-      interrupt(p.interrupt->get()), intDelay(p.int_delay)
-{
+    :PyAmbaPioDevice(p),PyAmbaIntAbstract(p.interrupt){
 }
-void PyAmbaIntDevice::generateInterrupt(){
-    interrupt->raise();
-    DPRINTF(PyInterrupt, "Interrupt Generated\n");
-}
-bool PyAmbaIntDevice::triggerInt(){
-    generateInterrupt();
-    return true;
-}
+
+
 
 PyAmbaDevice::PyAmbaDevice(Params &p)
-    : PyDmaDevice(p), ambaId(AmbaVendor | p.amba_id),
-     interrupt(p.interrupt->get())
+    : PyDmaDevice(p), PyAmbaIntAbstract(p.interrupt),ambaId(AmbaVendor | p.amba_id)
 {
-}
-void PyAmbaDevice::generateInterrupt(){
-    interrupt->raise();
-    DPRINTF(PyInterrupt, "Interrupt Generated\n");
-}
-bool PyAmbaDevice::triggerInt(){
-    generateInterrupt();
-    return true;
-}
 
+
+}
 }

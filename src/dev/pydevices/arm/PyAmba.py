@@ -20,11 +20,14 @@ class PyAmbaIntDevice(PyAmbaPioDevice):
     cxx_header = "dev/pydevices/arm/py_amba.hh"
     cxx_class = "gem5::PyAmbaIntDevice"
     interrupt = Param.ArmInterruptPin("Interrupt that connects to GIC")
-    int_delay = Param.Latency(
-        "100ns", "Time between action and interrupt generation by device"
-    )
     @cxxMethod
-    def triggerInt(self):
+    def raiseInt(self):
+        pass
+    @cxxMethod
+    def clearInt(self):
+        pass
+    @cxxMethod
+    def isIntActive(self):
         pass
 
 
@@ -36,6 +39,13 @@ class PyAmbaDevice(PyDmaDevice):
     
     interrupt = Param.ArmInterruptPin("Interrupt that connects to GIC")
     amba_id = Param.UInt32("ID of AMBA device for kernel detection")
+    
     @cxxMethod
-    def triggerInt(self):
+    def raiseInt(self):
+        pass
+    @cxxMethod
+    def clearInt(self):
+        pass
+    @cxxMethod
+    def isIntActive(self):
         pass

@@ -16,33 +16,33 @@ class PyAmbaPioDevice : public PyPioDevice, public AmbaDevice
     PyAmbaPioDevice(Params &p);
 };
 
-
-class PyAmbaIntDevice : public PyAmbaPioDevice
-{
-  protected:
+class PyAmbaIntAbstract{
+    protected:
     ArmInterruptPin* const interrupt;
-    Tick intDelay;
-
-  public:
-    PARAMS(PyAmbaIntDevice)
-    PyAmbaIntDevice(Params &p);
-
-    bool triggerInt();
-    void generateInterrupt();
+    public:
+    PyAmbaIntAbstract(ArmInterruptPinGen* interrupt);
+    bool raiseInt();
+    bool clearInt();
+    bool isIntActive();
 };
 
-class PyAmbaDevice : public PyDmaDevice, public AmbaDevice
+class PyAmbaIntDevice : public PyAmbaPioDevice, public PyAmbaIntAbstract
+{
+  
+  public:
+    PARAMS(PyAmbaIntDevice);
+    PyAmbaIntDevice(Params &p);
+
+};
+
+class PyAmbaDevice : public PyDmaDevice, public AmbaDevice, public PyAmbaIntAbstract
 {
   protected:
     uint64_t ambaId;
-    ArmInterruptPin* const interrupt;
 
   public:
     PARAMS(PyAmbaDevice);
     PyAmbaDevice(Params &p);
-
-    bool triggerInt();
-    void generateInterrupt();
 };
 
 }

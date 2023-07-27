@@ -82,7 +82,8 @@
         "slist": "cpp",
         "regex": "cpp",
         "filesystem": "cpp",
-        "locale": "cpp"
+        "locale": "cpp",
+        "future": "cpp"
     },
     "C_Cpp.default.includePath": [
         "src",
