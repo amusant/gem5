@@ -83,7 +83,8 @@
         "regex": "cpp",
         "filesystem": "cpp",
         "locale": "cpp",
-        "future": "cpp"
+        "future": "cpp",
+        "cassert": "cpp"
     },
     "C_Cpp.default.includePath": [
         "src",
