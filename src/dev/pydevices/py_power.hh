@@ -17,9 +17,13 @@
 //Operation on power domain and power state
 namespace gem5 {
 class PyPowerState: public PowerState {
+    public:
     PARAMS(PyPowerState);
-    PyPowerState(Params p);
+    PyPowerState(Params& p);
     void set(enums::PwrState p);
-    void powerOnCpu();
+    private:
+    ClockedObject* getParent();
+    void powerOn();
+    void powerOff();
 };
 }

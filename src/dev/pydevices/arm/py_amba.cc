@@ -32,12 +32,10 @@ PyAmbaIntDevice::PyAmbaIntDevice(Params &p)
     :PyAmbaPioDevice(p),PyAmbaIntAbstract(p.interrupt){
 }
 
-
+PyAmbaDmaDevice::PyAmbaDmaDevice(Params &p): PyDmaDevice(p),ambaId(AmbaVendor | p.amba_id){
+}
 
 PyAmbaDevice::PyAmbaDevice(Params &p)
-    : PyDmaDevice(p), PyAmbaIntAbstract(p.interrupt),ambaId(AmbaVendor | p.amba_id)
-{
-
-
-}
+    : PyAmbaDmaDevice(p), PyAmbaIntAbstract(p.interrupt)
+{}
 }

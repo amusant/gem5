@@ -694,7 +694,8 @@ TimingSimpleCPU::fetch()
         //if(!curStaticInst->isMicroop() || curStaticInst->isFirstMicroop())
             checkPcEventQueue();
     }
-
+    //updating threads to reflect power status
+    checkPowerState();
     // We must have just got suspended by a PC event
     if (_status == Idle)
         return;

@@ -295,7 +295,7 @@ class BaseCPU(ClockedObject):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.power_state.possible_states = ["ON", "CLK_GATED", "OFF"]
+        self.power_state.possible_states = ["ON", "CLK_GATED", "OFF","FORCE_OFF"]
 
         self._cached_ports = self._cached_ports + self.ArchMMU.walkerPorts()
 

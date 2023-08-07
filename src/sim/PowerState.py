@@ -50,8 +50,9 @@ from m5.proxy import *
 #   Sram_retention: The SRAMs within the logic blocks are pulled into retention
 #                   state to reduce leakage energy further.
 #   Off: The logic block is power gated and is not consuming any energy.
+#   Force_Off: The logic block is powered off from an outside handler (in cannot power ON by itself).
 class PwrState(Enum):
-    vals = ["UNDEFINED", "ON", "CLK_GATED", "SRAM_RETENTION", "OFF"]
+    vals = ["UNDEFINED", "ON", "CLK_GATED", "SRAM_RETENTION", "OFF","FORCE_OFF"]
 
 
 class PowerState(SimObject):

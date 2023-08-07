@@ -658,6 +658,7 @@ AtomicSimpleCPU::tick()
             }
         }
 
+        checkPowerState();//suspension is handle after this
         // We must have just got suspended by a PC event
         if (_status == Idle) {
             tryCompleteDrain();

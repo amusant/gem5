@@ -35,10 +35,19 @@ class PyAmbaIntDevice : public PyAmbaPioDevice, public PyAmbaIntAbstract
 
 };
 
-class PyAmbaDevice : public PyDmaDevice, public AmbaDevice, public PyAmbaIntAbstract
+class PyAmbaDmaDevice : public PyDmaDevice, public AmbaDevice
 {
   protected:
     uint64_t ambaId;
+
+  public:
+    PARAMS(PyAmbaDmaDevice);
+    PyAmbaDmaDevice(Params &p);
+};
+
+
+class PyAmbaDevice : public PyAmbaDmaDevice, public PyAmbaIntAbstract
+{
 
   public:
     PARAMS(PyAmbaDevice);

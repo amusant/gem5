@@ -484,10 +484,12 @@ BaseCPU::activateContext(ThreadID thread_num)
     // Squash enter power gating event while cpu gets activated
     if (enterPwrGatingEvent.scheduled())
         deschedule(enterPwrGatingEvent);
-    // For any active thread running, update CPU power state to active (ON)
-    powerState->set(enums::PwrState::ON);
-
-    updateCycleCounters(CPU_STATE_WAKEUP);
+    
+    if(powerState->get() != enums::PwrState::FORCE_OFF){
+        // For any active thread running, update CPU power state to active (ON)
+        powerState->set(enums::PwrState::ON);
+        updateCycleCounters(CPU_STATE_WAKEUP);
+    }
 }
 
 void
@@ -506,7 +508,8 @@ BaseCPU::suspendContext(ThreadID thread_num)
     updateCycleCounters(CPU_STATE_SLEEP);
 
     // All CPU threads suspended, enter lower power state for the CPU
-    powerState->set(enums::PwrState::CLK_GATED);
+    if (powerState->get() ==enums::PwrState::ON)
+        powerState->set(enums::PwrState::CLK_GATED);
 
     // If pwrGatingLatency is set to 0 then this mechanism is disabled
     if (powerGatingOnIdle) {
@@ -526,6 +529,19 @@ void
 BaseCPU::enterPwrGating(void)
 {
     powerState->set(enums::PwrState::OFF);
+}
+bool 
+BaseCPU::checkPowerState(void){
+    //verify if we power allow execution to progress or shutdown all thread.
+     if(powerState->get() ==enums::PwrState::FORCE_OFF){
+            DPRINTF(Thread, "CPU is forced OFF, cannot fetch instruction\n");
+            updateCycleCounters(BaseCPU::CPU_STATE_SLEEP);
+            for(auto thread : threadContexts){
+                thread->suspend();
+            }
+        return false;//not allowed to continue
+    }
+    return true; //allowed to continue
 }
 
 void

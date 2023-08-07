@@ -713,10 +713,6 @@ void
 BaseRemoteGDB::incomingData(int revent)
 {
     TrapEvent& trapEvent=getTrapEvent(tc->contextId());
-    if (trapEvent.scheduled()) {
-        warn("GDB trap event has already been scheduled!");
-        return;
-    }
 
     if (revent & POLLIN) {
         scheduleTrapEvent(tc->contextId(),GDBSignal::ILL,0,"");
@@ -1138,10 +1134,14 @@ BaseRemoteGDB::scheduleTrapEvent(ContextID id,GDBSignal sig,int delta,
     panic_if(_tc==nullptr, "Unknown context id :%i",id);
     ev.type(sig);
     ev.stopReason(stopReason);
-    if (!ev.scheduled())
-        scheduleInstCommitEvent(&ev, delta,_tc);
-    else
-        DPRINTF(GDBMisc,"trap event already scheduled\n");
+    if (!ev.scheduled()){
+        scheduleInstCommitEvent(&ev, delta,_tc);  
+    }else{
+        warn("GDB trap event already scheduled\n");
+        _tc=threads[ev.getid()];//trying to wake up the receiving thread
+        _tc->activate();
+    }
+   
 }
 bool
 BaseRemoteGDB::scheduleUserTrapEvent(ContextID id,GDBSignal sig,int delta,
@@ -1175,6 +1175,8 @@ BaseRemoteGDB::scheduleInstCommitEvent(Event *ev, int delta,ThreadContext* _tc)
         DPRINTF(GDBMisc,"schedule inst commit event (c:%x) => %x\n",_tc->getCurrentInstCount(),
              _tc->getCurrentInstCount() + delta);
         _tc->scheduleInstCountEvent(ev, _tc->getCurrentInstCount() + delta);
+        _tc->activate();//ensuring tc is activated (if it is active nothing will happen)
+        //(a GDB event should reactivate a suspended thread anyway)
     }
 }
 

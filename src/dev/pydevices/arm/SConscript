@@ -29,5 +29,5 @@
 Import('*')
 
 SimObject('PyAmba.py', sim_objects=[
-    'PyAmbaPioDevice','PyAmbaIntDevice','PyAmbaDevice'])
+    'PyAmbaPioDevice','PyAmbaIntDevice','PyAmbaDevice','PyAmbaDmaDevice'])
 Source('py_amba.cc')

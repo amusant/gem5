@@ -124,7 +124,9 @@ class MinorCPU : public BaseCPU
 
     /** Return a reference to the instruction port. */
     Port &getInstPort() override;
-
+    
+    /**Try PcEvent implemenation**/
+    bool tryPCEvents(ThreadID thread_id);
   public:
     MinorCPU(const BaseMinorCPUParams &params);
 

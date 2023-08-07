@@ -30,8 +30,16 @@ class PyAmbaIntDevice(PyAmbaPioDevice):
     def isIntActive(self):
         pass
 
+class PyAmbaDmaDevice(PyDmaDevice):
+    type = "PyAmbaDmaDevice"
+    abstract = False
+    cxx_header ="dev/pydevices/arm/py_amba.hh"
+    cxx_class = "gem5::PyAmbaDmaDevice"
+    
+    amba_id = Param.UInt32("ID of AMBA device for kernel detection")
+    
 
-class PyAmbaDevice(PyDmaDevice):
+class PyAmbaDevice(PyAmbaDmaDevice):
     type = "PyAmbaDevice"
     abstract = False
     cxx_header ="dev/pydevices/arm/py_amba.hh"

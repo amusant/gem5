@@ -653,6 +653,10 @@ class BaseCPU : public ClockedObject
         panic("htmSendAbortSignal not implemented");
     }
 
+  public:
+  //return false if power state prevent CPU from executing/fetching instructions
+  bool checkPowerState();
+
   // Enables CPU to enter power gating on a configurable cycle count
   protected:
     void enterPwrGating();

@@ -38,3 +38,6 @@ DebugFlag('PyInterrupt')
 Source('datavec.cc')
 Source('py_map.cc')
 Source('py_packet.cc')
+Source('py_power.cc')
+SimObject('PyPower.py', sim_objects=[
+    'PyPowerState'])
