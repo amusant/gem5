@@ -12,8 +12,12 @@ class PyPowerState(PowerState):
     cxx_header = "dev/pydevices/py_power.hh"
     cxx_class = "gem5::PyPowerState"
     @cxxMethod
-    def set(pwrState):
+    def set(self,pwrState):
         pass
     @cxxMethod
-    def get():
+    def get(self):
+        pass
+    
+    def updateCallback(self):
+        #this function is called when power stated is updated
         pass

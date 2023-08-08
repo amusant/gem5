@@ -82,14 +82,11 @@ ArmSystem::ArmSystem(const Params &p)
       release(p.release),
       multiProc(p.multi_proc)
 {
-    if (p.auto_reset_addr) {
-        _resetAddr = workload->getEntry();
-    } else {
-        _resetAddr = p.reset_addr;
-        warn_if(workload->getEntry() != _resetAddr,
+        warn_if(workload->getEntry() != resetAddr(),
                 "Workload entry point %#x and reset address %#x are different",
-                workload->getEntry(), _resetAddr);
-    }
+                workload->getEntry(),resetAddr());
+    
+    
 
     bool wl_is_64 = (workload->getArch() == loader::Arm64);
     if (wl_is_64 != _highestELIs64) {
@@ -141,6 +138,15 @@ ArmSystem::haveEL(ThreadContext *tc, ExceptionLevel el)
       default:
         warn("Unimplemented Exception Level\n");
         return false;
+    }
+}
+Addr
+ArmSystem::resetAddr() const
+{ 
+     if (params().auto_reset_addr) {
+        return workload->getEntry();
+    } else {
+        return params().reset_addr;
     }
 }
 

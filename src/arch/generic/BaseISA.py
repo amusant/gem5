@@ -24,7 +24,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from m5.params import *
-from m5.SimObject import SimObject
+from m5.SimObject import SimObject,cxxMethod
 
 
 class BaseISA(SimObject):
@@ -32,3 +32,6 @@ class BaseISA(SimObject):
     abstract = True
     cxx_header = "arch/generic/isa.hh"
     cxx_class = "gem5::BaseISA"
+    @cxxMethod
+    def clear():
+        pass

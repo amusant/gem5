@@ -30,4 +30,7 @@ Import('*')
 
 SimObject('PyAmba.py', sim_objects=[
     'PyAmbaPioDevice','PyAmbaIntDevice','PyAmbaDevice','PyAmbaDmaDevice'])
+SimObject('PyAmbaPower.py', sim_objects=[
+    'PyAmbaPowerState'])
 Source('py_amba.cc')
+Source('py_amba_power.cc')

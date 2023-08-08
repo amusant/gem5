@@ -103,10 +103,6 @@ class ArmSystem : public System
      */
     FVPBasePwrCtrl *_pwrCtrl;
 
-    /**
-     * Reset address (ARMv8)
-     */
-    Addr _resetAddr;
 
     /**
      * True if the register width of the highest implemented exception level is
@@ -196,8 +192,7 @@ class ArmSystem : public System
 
     /** Returns the reset address if the highest implemented exception level is
      * 64 bits (ARMv8) */
-    Addr resetAddr() const { return _resetAddr; }
-    void setResetAddr(Addr addr) { _resetAddr = addr; }
+    Addr resetAddr() const;
 
     /** Returns true if ASID is 16 bits in AArch64 (ARMv8) */
     bool haveLargeAsid64() const { return _haveLargeAsid64; }

@@ -17,13 +17,22 @@
 //Operation on power domain and power state
 namespace gem5 {
 class PyPowerState: public PowerState {
+    bool _incallback;
+    protected:
+    void callCallback();
+    protected:
+    //indicate if the device is receiving power from external sources
+    bool _powered;
     public:
     PARAMS(PyPowerState);
     PyPowerState(Params& p);
     void set(enums::PwrState p);
-    private:
+    protected:
     ClockedObject* getParent();
-    void powerOn();
-    void powerOff();
+    //Powered on routine: what happens when external power is turned on
+    virtual void powerOn();
+
+    //Powered off routine :what happens when external power is removed
+    virtual void powerOff();
 };
 }
