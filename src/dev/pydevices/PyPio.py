@@ -32,13 +32,11 @@ class PyPioDevice(BasicPioDevice):
     def startup(self):
         pass
     
-    def handlePacket(self,pio_packet):
-        print("Default behavior for handlePacket")
-        
-    @cxxMethod
-    def tryHandlePacket(self,addr,data,size,write):
-        pass
+    def read(self,daddr,data):
+        print(self,"Default behavior for read")
 
+    def write(self,daddr,data):
+        print(self,"Default behavior for write")
 
 class PyDmaDevice(PyPioDevice):
     type = "PyDmaDevice"

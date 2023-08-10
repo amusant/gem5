@@ -78,7 +78,7 @@ class PowerState : public SimObject
     /**
      * Change the power state of this object to the power state p
      */
-    void set(enums::PwrState p);
+    virtual void set(enums::PwrState p);
 
 
     inline enums::PwrState get() const

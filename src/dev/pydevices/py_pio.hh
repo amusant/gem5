@@ -6,7 +6,7 @@
 #include "mem/packet.hh"
 #include "mem/packet_access.hh"
 #include "params/PyPioDevice.hh"
-#include "dev/pydevices/py_packet.hh"
+#include "dev/pydevices/datavec.hh"
 
 
 namespace gem5
@@ -23,8 +23,6 @@ class PyPioDevice : public BasicPioDevice
     PyPioDevice(Params &p);
     virtual Tick read(PacketPtr pkt);
     virtual Tick write(PacketPtr pkt);
-    bool handlePacket(Addr daddr,char* dataptr,size_t size,bool write);
-    bool tryHandlePacket(Addr daddr,char* dataptr,size_t size,bool write);
     /**
       * Serialize this object to the given output stream.
       * @param os The stream to serialize to.

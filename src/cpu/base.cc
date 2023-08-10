@@ -507,8 +507,15 @@ BaseCPU::suspendContext(ThreadID thread_num)
     // All CPU thread are suspended, update cycle count
     updateCycleCounters(CPU_STATE_SLEEP);
 
+    auto powerst = powerState->get(); 
+    if (powerst==enums::PwrState::OFF || powerst==enums::PwrState::FORCE_OFF) {
+        return;
+    }
     // All CPU threads suspended, enter lower power state for the CPU
-    if (powerState->get() ==enums::PwrState::ON)
+    if (powerst==enums::PwrState::FORCE_ON){
+        return;// cannot enter lower power state (we don't control our power)
+    }
+    if (powerst==enums::PwrState::ON)
         powerState->set(enums::PwrState::CLK_GATED);
 
     // If pwrGatingLatency is set to 0 then this mechanism is disabled

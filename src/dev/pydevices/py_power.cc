@@ -29,6 +29,7 @@ PyPowerState::set(enums::PwrState p){
     case enums::PwrState::OFF:
     case enums::PwrState::UNDEFINED:
     case enums::PwrState::ON:
+    case enums::PwrState::FORCE_ON:
         if(!_powered){
             DPRINTF(PyPower, "Switching power ON\n");
             powerOn();

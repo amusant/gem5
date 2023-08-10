@@ -34,7 +34,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 from m5.params import *
-from m5.SimObject import SimObject
+from m5.SimObject import SimObject,cxxMethod
 from m5.proxy import *
 
 
@@ -44,6 +44,9 @@ class ClockDomain(SimObject):
     cxx_header = "sim/clock_domain.hh"
     cxx_class = "gem5::ClockDomain"
     abstract = True
+    @cxxMethod
+    def clockPeriod():
+        pass
 
 
 # Source clock domain with an actual clock, and a list of voltage and frequency

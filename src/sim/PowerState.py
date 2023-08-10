@@ -52,7 +52,7 @@ from m5.proxy import *
 #   Off: The logic block is power gated and is not consuming any energy.
 #   Force_Off: The logic block is powered off from an outside handler (in cannot power ON by itself).
 class PwrState(Enum):
-    vals = ["UNDEFINED", "ON", "CLK_GATED", "SRAM_RETENTION", "OFF","FORCE_OFF"]
+    vals = ["UNDEFINED", "ON", "CLK_GATED", "SRAM_RETENTION", "OFF","FORCE_OFF","FORCE_ON"]
 
 
 class PowerState(SimObject):

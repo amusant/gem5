@@ -31,7 +31,14 @@ namespace gem5{
         Addr daddr = pkt->getAddr() - pioAddr;
         DPRINTF(PyPio, "(@%llx) read register %#x\n", pioAddr,daddr);
         memset((void*)pkt->getPtr<char>(),0,pkt->getSize());
-        handlePacket(daddr,pkt->getPtr<char>(),pkt->getSize(),false);
+        
+        pybind11::object& obj=pyObj();
+        pybind11::object f=obj.attr("read");
+        DataVec vec{std::vector<uint8_t>(pkt->getPtr<char>(),pkt->getPtr<char>()+pkt->getSize())};
+        [[maybe_unused]] bool ret=f.operator()<py::return_value_policy::reference>(daddr,vec).cast<bool>();
+        //copying response to the packet
+        memcpy(pkt->getPtr<char>(),vec.data(),vec.size());
+
         pkt->makeAtomicResponse();
        
         return pioDelay;
@@ -51,26 +58,18 @@ namespace gem5{
             }
             DPRINTF(PyPio, "(@%llx) write register %#x with %s\n", pioAddr,daddr,data.c_str());
         }
-        handlePacket(daddr,pkt->getPtr<char>(),pkt->getSize(),true);
+
+        pybind11::object& obj=pyObj();
+        pybind11::object f=obj.attr("write");
+        DataVec vec{std::vector<uint8_t>(pkt->getPtr<char>(),pkt->getPtr<char>()+pkt->getSize())};
+        [[maybe_unused]] bool ret=f.operator()<py::return_value_policy::reference>(daddr,vec).cast<bool>();
+        
+
         pkt->makeAtomicResponse();
         
         return pioDelay;
     }
-    bool PyPioDevice::tryHandlePacket(Addr daddr,char* dataptr,size_t size,bool write){
-        return handlePacket(daddr,dataptr,size,write);
-    }
 
-    bool PyPioDevice::handlePacket(Addr daddr,char* dataptr,size_t size,bool write){
-        //std::vector<char> data(dataptr,dataptr+size);
-
-        pybind11::object& obj=pyObj();
-        pybind11::object f=obj.attr("handlePacket");
-        DataVec vec{std::vector<uint8_t>(dataptr,dataptr+size)};
-        PyPioPacket p(daddr,vec,size,write);
-        bool ret=f.operator()<py::return_value_policy::reference>(p).cast<bool>();
-        memcpy(dataptr,p.data.d.data(),size);
-        return ret;
-    }
     void PyPioDevice::serialize( CheckpointOut &cp) const
     {   
         SERIALIZE_MAP(regs);

@@ -26,7 +26,7 @@ class PyPowerState: public PowerState {
     public:
     PARAMS(PyPowerState);
     PyPowerState(Params& p);
-    void set(enums::PwrState p);
+    void set(enums::PwrState p)override;
     protected:
     ClockedObject* getParent();
     //Powered on routine: what happens when external power is turned on
