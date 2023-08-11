@@ -3,6 +3,16 @@
 #include "pybind11/pybind11.h"
 #include "debug/PyPower.hh"
 namespace gem5{
+
+struct bool_lock{
+    bool& _ref;
+    bool_lock(bool& a):_ref(a){
+        _ref=true;
+    }
+    ~bool_lock(){
+        _ref=false;
+    }
+};
 PyPowerState::PyPowerState(Params& p):PowerState(p) {
      _powered=(p.default_state!=enums::PwrState::FORCE_OFF);
     _incallback=false;
@@ -71,11 +81,14 @@ PyPowerState::powerOn(){
 };
 void 
 PyPowerState::callCallback(){
-    if(_incallback) return;
-    _incallback=true;
-    pyObj().attr("updateCallback")();
-    _incallback=false;
-    
+    if(_incallback){
+        DPRINTF(PyPower, "prevented a recursive callback call\n");
+        return;
+    }
+    {
+        [[maybe_unused]]bool_lock lock(_incallback);
+        pyObj().attr("updateCallback")();
+    }
 }
 
 ClockedObject*
