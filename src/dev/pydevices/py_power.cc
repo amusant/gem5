@@ -85,10 +85,13 @@ PyPowerState::callCallback(){
         DPRINTF(PyPower, "prevented a recursive callback call\n");
         return;
     }
+    
     {
         [[maybe_unused]]bool_lock lock(_incallback);
+        DPRINTF(PyPower, "callback call : _incallback=%i\n",_incallback);
         pyObj().attr("updateCallback")();
     }
+    DPRINTF(PyPower, "callback return : _incallback=%i\n",_incallback);
 }
 
 ClockedObject*
