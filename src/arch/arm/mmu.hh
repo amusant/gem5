@@ -481,6 +481,9 @@ class MMU : public BaseMMU
         ThreadContext *tc, ArmTranslationType tran_type,
         bool stage2);
 
+    bool annotateTranslation(){
+        return ((ArmMMUParams&)params()).annotate_translation;
+    }
   protected:
     ContextID miscRegContext;
 

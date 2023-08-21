@@ -15,7 +15,7 @@ class PyPioDevice : public BasicPioDevice
 {
   private:
     PyMap<std::string,uint64_t>& regs;
-    std::map<std::string,std::string>& config;
+    PyMap<std::string,std::string>& saved;
   public:
   PARAMS(PyPioDevice);
   public:

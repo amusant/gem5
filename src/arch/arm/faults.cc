@@ -780,6 +780,7 @@ Reset::invoke(ThreadContext *tc, const StaticInstPtr &inst)
         tc->getCpuPtr()->clearInterrupts(tc->threadId());
         tc->clearArchRegs();
     }
+    DPRINTF(Faults, "Invoking Fault : Reset\n");
     if (!ArmSystem::highestELIs64(tc)) {
         ArmFault::invoke(tc, inst);
         tc->setMiscReg(MISCREG_VMPIDR,

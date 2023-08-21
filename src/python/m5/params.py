@@ -1982,15 +1982,8 @@ class Dict(ParamValue):
         code(f"{dest}[{src[0]}]={src[1]};")
         code("%s true;" % ret)
         
-class RegDict(ParamValue):
-    cxx_type = "PyMap<std::string,uint64_t>"
-    cmd_line_settable = True
-
+class PyDict(ParamValue):
     def __init__(self, value):
-        
-        #print("debug:",str(self.value),len(self.value))
-        #a=_m5.PyRegDict(self.value)
-        #print("debug2:",len(a))
         self.value = value
 
     def __call__(self, value):
@@ -1999,12 +1992,6 @@ class RegDict(ParamValue):
 
     def __str__(self):
         return str(self.value)
-
-    def getValue(self):
-        import _m5
-        if type(self.value)!=_m5.PyRegDict:
-            self.value=_m5.PyRegDict(self.value)
-        return self.value
     def keys(self):
         self.value.keys()
     def config_value(self):
@@ -2042,6 +2029,30 @@ class RegDict(ParamValue):
     def cxx_ini_parse(self, code, src, dest, ret):
         code(f"{dest}[{src[0]}]={src[1]};")
         code("%s true;" % ret)
+class RegDict(PyDict):
+    cxx_type = "PyMap<std::string,uint64_t>"
+    cmd_line_settable = True
+
+    def __init__(self, value):
+        self.value = value
+
+    def getValue(self):
+        import _m5
+        if type(self.value)!=_m5.PyRegDict:
+            self.value=_m5.PyRegDict(self.value)
+        return self.value
+class StrDict(PyDict):
+    cxx_type = "PyMap<std::string,std::string>"
+    cmd_line_settable = True
+
+    def __init__(self, value):
+        self.value = value
+
+    def getValue(self):
+        import _m5
+        if type(self.value)!=_m5.PyStrDict:
+            self.value=_m5.PyStrDict(self.value)
+        return self.value
 
 #####################################################################
 #

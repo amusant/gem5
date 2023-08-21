@@ -20,7 +20,7 @@ class PyPioDevice(BasicPioDevice):
     pio_size=Param.Addr("Device Size")
     #these are serialized variable that can be modified from python
     regs=Param.RegDict({},"Device registers")
-    config=Param.Dict({},"Device configuration")
+    saved=Param.StrDict({},"Device saved strings")
     
     #From Pio device
     #pio = ResponsePort("Programmed I/O port")

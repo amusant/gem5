@@ -928,7 +928,9 @@ MMU::translateMmuOn(ThreadContext* tc, const RequestPtr &req, Mode mode,
     }
 
     if (fault == NoFault) {
-        req->_mmu_translation_info=csprintf("VA=%lx;",req->getVaddr());
+        //anotating translation only if enabled by the param (that is rechecked if modified)
+        if (annotateTranslation())
+            req->_mmu_translation_info=csprintf("VA=%lx;",req->getVaddr());
         // Don't try to finalize a physical address unless the
         // translation has completed (i.e., there is a table entry).
         return te ? finalizePhysical(req, tc, mode) : NoFault;

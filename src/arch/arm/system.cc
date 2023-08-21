@@ -51,6 +51,8 @@
 #include "dev/arm/gic_v2.hh"
 #include "mem/physical.hh"
 #include "params/ArmRelease.hh"
+#include "dev/pydevices/arm/py_amba_power.hh"
+#include "cpu/base.hh"
 
 namespace gem5
 {
@@ -204,24 +206,41 @@ ArmSystem::callSemihosting(ThreadContext *tc, bool gem5_ops)
 void
 ArmSystem::callSetStandByWfi(ThreadContext *tc)
 {
-    if (FVPBasePwrCtrl *pwr_ctrl = getArmSystem(tc)->getPowerController())
+    if (FVPBasePwrCtrl *pwr_ctrl = getArmSystem(tc)->getPowerController()){
         pwr_ctrl->setStandByWfi(tc);
+    }else {
+        //amba Power implementation
+        PyAmbaPowerState* pstate= dynamic_cast<PyAmbaPowerState*>(tc->getCpuPtr()->powerState);
+        if(pstate){
+            pstate->setStandByWfi();
+        }
+    }
 }
 
 void
 ArmSystem::callClearStandByWfi(ThreadContext *tc)
 {
-    if (FVPBasePwrCtrl *pwr_ctrl = getArmSystem(tc)->getPowerController())
+    if (FVPBasePwrCtrl *pwr_ctrl = getArmSystem(tc)->getPowerController()){
         pwr_ctrl->clearStandByWfi(tc);
+    }else{//amba Power implementation
+        PyAmbaPowerState* pstate= dynamic_cast<PyAmbaPowerState*>(tc->getCpuPtr()->powerState);
+        if(pstate){
+            pstate->clearStandByWfi();
+        }
+    }
 }
 
 bool
 ArmSystem::callSetWakeRequest(ThreadContext *tc)
 {
-    if (FVPBasePwrCtrl *pwr_ctrl = getArmSystem(tc)->getPowerController())
+    if (FVPBasePwrCtrl *pwr_ctrl = getArmSystem(tc)->getPowerController()){
         return pwr_ctrl->setWakeRequest(tc);
-    else
-        return true;
+    }
+    PyAmbaPowerState* pstate= dynamic_cast<PyAmbaPowerState*>(tc->getCpuPtr()->powerState);
+    if(pstate){
+            return pstate->setWakeRequest();
+    }
+    return true;
 }
 
 void
@@ -229,6 +248,12 @@ ArmSystem::callClearWakeRequest(ThreadContext *tc)
 {
     if (FVPBasePwrCtrl *pwr_ctrl = getArmSystem(tc)->getPowerController())
         pwr_ctrl->clearWakeRequest(tc);
+    else{
+        PyAmbaPowerState* pstate= dynamic_cast<PyAmbaPowerState*>(tc->getCpuPtr()->powerState);
+        if(pstate){
+            pstate->clearWakeRequest();
+        }
+    }
 }
 
 } // namespace gem5

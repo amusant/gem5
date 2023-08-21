@@ -6,9 +6,19 @@ class PyAmbaPowerState: public PyPowerState{
     public:
     PARAMS(PyAmbaPowerState);
     PyAmbaPowerState(Params &p):PyPowerState(p){}
-    protected:
-    virtual void powerOn() override;
-    virtual void powerOff() override;
+    public:
+    void setStandByWfi();//this function calls are sent back to python
+    void clearStandByWfi();//this function calls are sent back to python
+    bool setWakeRequest();//this function calls are sent back to python
+    void clearWakeRequest();//this function calls are sent back to python
+
+    //CPU functions
+    //reset an associated CPU
+    void cpuReset();
+    // Handle supending an associated CPU
+    void cpuSuspend();
+    // Handle resuming an associated CPU
+    void cpuResume();
 };
 
 }

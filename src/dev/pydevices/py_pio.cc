@@ -13,10 +13,10 @@ PYBIND11_MAKE_OPAQUE(std::vector<uint8_t>);
 namespace gem5{
     namespace py= pybind11;
     PyPioDevice::PyPioDevice(Params &p):BasicPioDevice(p,p.pio_size),
-            regs(p.regs),config(p.config)
+            regs(p.regs),saved(p.saved)
         {
 
-             DPRINTF(PyPio, "PyPioDevice created: r=%i, c=%i\n",p.regs.size(),p.config.size());
+             DPRINTF(PyPio, "PyPioDevice created: r=%i, c=%i\n",p.regs.size(),p.saved.size());
     }
     void PyPioDevice::startup(){
         py::object& obj=pyObj();
@@ -73,13 +73,13 @@ namespace gem5{
     void PyPioDevice::serialize( CheckpointOut &cp) const
     {   
         SERIALIZE_MAP(regs);
-        SERIALIZE_MAP(config);
+        SERIALIZE_MAP(saved);
     }
 
     void PyPioDevice::unserialize( CheckpointIn &cp)
     {
         UNSERIALIZE_MAP(regs);
-        UNSERIALIZE_MAP(config);
+        UNSERIALIZE_MAP(saved);
        
     }
 

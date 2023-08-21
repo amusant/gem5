@@ -98,7 +98,8 @@ class ArmMMU(BaseMMU):
         Parent.isa[0].release_se,
         "Set of features/extensions to use in SE mode",
     )
-
+    annotate_translation=Param.Bool(False,"Enable annotating translation with VA information")
+    
     @classmethod
     def walkerPorts(cls):
         return [
