@@ -1934,7 +1934,7 @@ class Dict(ParamValue):
     cmd_line_settable = True
 
     def __init__(self, value:dict):
-        self.value = value
+        self.value = value.copy()
 
     def __call__(self, value:dict):
         self.__init__(value)
@@ -1984,7 +1984,7 @@ class Dict(ParamValue):
         
 class PyDict(ParamValue):
     def __init__(self, value):
-        self.value = value
+        self.value = value.copy()
 
     def __call__(self, value):
         self.__init__(value)
@@ -1992,8 +1992,7 @@ class PyDict(ParamValue):
 
     def __str__(self):
         return str(self.value)
-    def keys(self):
-        self.value.keys()
+
     def config_value(self):
         return self.value
     #From dict python class
@@ -2002,11 +2001,11 @@ class PyDict(ParamValue):
     def __getitem__(self, key):
         return self.value[key]
     def keys(self):
-        self.value.keys()
+        return self.value.keys()
     def values(self):
         return self.value.values()
     def __repr__(self):
-        self.value.__repr__()
+        return self.value.__repr__()
     def __delitem__(self,k):
         del self.value[k]
     def __len__(self):
