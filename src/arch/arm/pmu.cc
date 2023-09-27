@@ -519,7 +519,8 @@ PMU::CounterState::detach()
         sourceEvent->detachEvent(this);
         sourceEvent = nullptr;
     } else {
-        debugCounter("detaching event not currently attached"
+        if(debug::PMUVerbose)
+            debugCounter("detaching event not currently attached"
             " to any event\n");
     }
 }
@@ -541,7 +542,8 @@ PMU::CounterState::getValue() const
     if (sourceEvent) {
         sourceEvent->updateAttachedCounters();
     } else {
-        debugCounter("attempted to get value from a counter without"
+        if(debug::PMUVerbose)
+            debugCounter("attempted to get value from a counter without"
             " an associated event\n");
     }
     return value;
@@ -556,7 +558,8 @@ PMU::CounterState::setValue(uint64_t val)
     if (sourceEvent) {
         sourceEvent->updateAttachedCounters();
     } else {
-        debugCounter("attempted to set value from a counter without"
+        if(debug::PMUVerbose)
+            debugCounter("attempted to set value from a counter without"
             " an associated event\n");
     }
 }
@@ -575,7 +578,7 @@ PMU::updateCounter(CounterState &ctr)
 
         auto sourceEvent = eventMap.find(ctr.eventId);
         if (sourceEvent == eventMap.end()) {
-            warn("Can't enable PMU counter of type '0x%x': "
+            DPRINTF(PMUVerbose,"Can't enable PMU counter of type '0x%x': "
                  "No such event type.\n", ctr.eventId);
         } else {
             ctr.attach(sourceEvent->second);

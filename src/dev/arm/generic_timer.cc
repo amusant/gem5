@@ -540,8 +540,8 @@ GenericTimer::setMiscReg(int reg, unsigned cpu, RegVal val)
       case MISCREG_CNTFRQ:
       case MISCREG_CNTFRQ_EL0:
         core.cntfrq = val;
-        warn_if(core.cntfrq != systemCounter.freq(), "CNTFRQ configured freq "
-                "does not match the system counter freq\n");
+        warn_if(core.cntfrq != systemCounter.freq(), "CNTFRQ configured freq (%x) "
+                "does not match the system counter freq (%x)\n",core.cntfrq,systemCounter.freq());
         return;
       case MISCREG_CNTKCTL:
       case MISCREG_CNTKCTL_EL1:
