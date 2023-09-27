@@ -134,10 +134,10 @@ class PyDmaDevice : public PyPioDevice
     virtual ~PyDmaDevice() = default;
 
     void
-    dmaWrite(Addr addr, DataVec& data);
+    dmaWrite(Addr addr, DataVec& data, bool secure);
 
     void
-    dmaRead(Addr addr, DataVec& data);
+    dmaRead(Addr addr, DataVec& data, bool secure);
 
 
 

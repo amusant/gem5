@@ -32,10 +32,10 @@ class PyPioDevice(BasicPioDevice):
     def startup(self):
         pass
     
-    def read(self,daddr,data):
+    def read(self,daddr,data,secure):
         print(self,"Default behavior for read")
 
-    def write(self,daddr,data):
+    def write(self,daddr,data,secure):
         print(self,"Default behavior for write")
 
 class PyDmaDevice(PyPioDevice):
@@ -55,8 +55,8 @@ class PyDmaDevice(PyPioDevice):
         "several devices attached to it",
     )
     @cxxMethod
-    def dmaWrite(self,addr,data):
+    def dmaWrite(self,addr,data,secure):
         pass
     @cxxMethod
-    def dmaRead(self,addr,data):
+    def dmaRead(self,addr,data,secure):
         pass

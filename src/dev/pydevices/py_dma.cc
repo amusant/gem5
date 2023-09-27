@@ -186,9 +186,12 @@ PyDmaPort::sendAtomicBdReq(PyDmaReqState *state)
 }
 
 void
-PyDmaDevice::dmaWrite(Addr addr, DataVec& data)
+PyDmaDevice::dmaWrite(Addr addr, DataVec& data, bool secure)
 {
-    supplementaryDelay+=dmaPort.dmaAction(MemCmd::WriteReq, addr, data.d.size(), data.d.data());
+     Request::Flags flags=0;
+    if(secure)
+        flags.set(Request::SECURE);
+    supplementaryDelay+=dmaPort.dmaAction(MemCmd::WriteReq, addr, data.d.size(), data.d.data(),flags);
     if (gem5::debug::PyDMA){
         std::string dataview;char  buff[8];
         for (auto a: data.d) {
@@ -200,10 +203,12 @@ PyDmaDevice::dmaWrite(Addr addr, DataVec& data)
     }    
 }
 void
-PyDmaDevice::dmaRead(Addr addr, DataVec& data)
+PyDmaDevice::dmaRead(Addr addr, DataVec& data, bool secure)
 {
-    
-    supplementaryDelay+=dmaPort.dmaAction(MemCmd::ReadReq, addr,data.d.size(), data.d.data());
+    Request::Flags flags=0;
+    if(secure)
+        flags.set(Request::SECURE);
+    supplementaryDelay+=dmaPort.dmaAction(MemCmd::ReadReq, addr,data.d.size(), data.d.data(),flags);
     if (gem5::debug::PyDMA){
         std::string dataview;char  buff[8];
         for (auto a: data.d) {
