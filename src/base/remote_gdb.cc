@@ -224,20 +224,27 @@ class HardWatchpoint : public MMUWatchPoint
         }
 
         const std::string name() const override { return gdb->name() + ".wtbkpt"; }
-
+        void clean(){
+            if(wtchpt){
+                wtchpt->bkpt=nullptr;
+            }
+            //detaching the breakpoint from the watchpoint 
+            //avoiding any deletion that would come because of it
+            wtchpt=nullptr;
+        }
         bool
         process(ThreadContext *tc) override
         {
             DPRINTF(GDBMisc, "handling watchpoint breakpoint at %#x r:%s\n", pc(),stopReason);
             //if (tc == gdb->tc)
-            wtchpt->bkpt=nullptr;//anticipating the delete after the trap,
-            //detaching the breakpoint from the watchpoint avoiding any deletion that would comme because of it
-
-            return gdb->trap(tc->contextId(), GDBSignal::STOP,stopReason);
+            clean();//anticipating the delete after the trap,
             delete this;
+            return gdb->trap(tc->contextId(), GDBSignal::TRAP,stopReason);
+            
         }
+        
         ~WatchBreakpoint(){
-            wtchpt->bkpt=nullptr;
+            clean();
         }
         };
     BaseRemoteGDB *gdb;
@@ -599,9 +606,11 @@ BaseRemoteGDB::addThreadContext(ThreadContext *_tc)
     [[maybe_unused]] auto it_success = threads.insert({_tc->contextId(), _tc});
     assert(it_success.second);
     // If no ThreadContext is current selected, select this one.
-    if (!tc)
-        assert(selectThreadContext(_tc->contextId()));
-
+    if (!tc){
+        [[maybe_unused]] bool res=selectThreadContext(_tc->contextId());
+        assert(res);
+    }
+    panic_if(!tc,"no tc set");
     // Now that we have a thread, we can start listening.
     if (!listener.islistening())
         listen();
@@ -1864,7 +1873,7 @@ BaseRemoteGDB::insertHardWatch(Addr addr, size_t len,BaseMMU::Mode access,const 
             addr,len,access);
 
     HardWatchpoint *&bkpt = hardWatchMap[addr]; // create a watchpoint map
-    if (bkpt == 0){
+    if (bkpt == NULL){
         bkpt = new HardWatchpoint(this, sys, AddrRange(addr,addr+len),access);
         bkpt->stopReasonFmt=SRfmt;
     }
