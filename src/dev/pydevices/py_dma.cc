@@ -186,7 +186,7 @@ PyDmaPort::sendAtomicBdReq(PyDmaReqState *state)
 }
 
 void
-PyDmaDevice::dmaWrite(Addr addr, DataVec& data, bool secure)
+PyDmaDevice::dmaWrite(Addr addr, PyData& data, bool secure)
 {
      Request::Flags flags=0;
     if(secure)
@@ -203,7 +203,7 @@ PyDmaDevice::dmaWrite(Addr addr, DataVec& data, bool secure)
     }    
 }
 void
-PyDmaDevice::dmaRead(Addr addr, DataVec& data, bool secure)
+PyDmaDevice::dmaRead(Addr addr, PyData& data, bool secure)
 {
     Request::Flags flags=0;
     if(secure)

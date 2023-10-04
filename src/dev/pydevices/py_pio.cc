@@ -34,7 +34,7 @@ namespace gem5{
         
         pybind11::object& obj=pyObj();
         pybind11::object f=obj.attr("read");
-        DataVec vec{std::vector<uint8_t>(pkt->getPtr<char>(),pkt->getPtr<char>()+pkt->getSize())};
+        PyData vec{std::vector<uint8_t>(pkt->getPtr<char>(),pkt->getPtr<char>()+pkt->getSize())};
         //From python read(self,daddr,data,secure)
         [[maybe_unused]] bool ret=
             f.operator()<py::return_value_policy::reference>(daddr,vec,pkt->isSecure()).cast<bool>();
@@ -63,7 +63,7 @@ namespace gem5{
 
         pybind11::object& obj=pyObj();
         pybind11::object f=obj.attr("write");
-        DataVec vec{std::vector<uint8_t>(pkt->getPtr<char>(),pkt->getPtr<char>()+pkt->getSize())};
+        PyData vec{std::vector<uint8_t>(pkt->getPtr<char>(),pkt->getPtr<char>()+pkt->getSize())};
         //From python write(self,daddr,data,secure)
         [[maybe_unused]] bool ret=
             f.operator()<py::return_value_policy::reference>(daddr,vec,pkt->isSecure()).cast<bool>();

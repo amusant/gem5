@@ -1,8 +1,11 @@
-#include "dev/pydevices/py_map.hh"
+#include "base/py_types.hh"
 #include "sim/init.hh"
+#include "pybind11/pybind11.h"
+#include "pybind11/stl.h"
 
 namespace py= pybind11;
 
+//MACRO to implement a string map to a type store_t
 #define MACRO_PY_MAP(name,store_t,m_internal) \
      py::class_<PyMap<std::string,store_t>>(m_internal, name) \
             .def(py::init<>()) \
@@ -20,13 +23,30 @@ namespace py= pybind11;
             py::implicitly_convertible<std::map<std::string,store_t>,PyMap<std::string,store_t>>();\
             py::implicitly_convertible<py::dict,PyMap<std::string,store_t>>();\
 
- namespace gem5{
-using RegMap=PyMap<std::string,uint64_t>;
 
- static void pymap_init( py::module_ &m_internal){
+ namespace gem5{
+    static void py_data_init( py::module_ &m_internal){
+               py::class_<PyData>(m_internal, "PyData")
+               .def(py::init<const size_t&>())
+               .def("__len__", [](const PyData &v) { return v.d.size(); })
+               .def("__getitem__", [](PyData &v,size_t i){return v.d[i];} ,py::arg("i"))
+               .def("__setitem__",[](PyData &v,size_t i,uint8_t val){v.d[i]=val;} 
+                   ,py::arg("i"),py::arg("__value__"))
+               .def("__repr__",[](PyData &v) {std::string dataview;char  buff[8];
+                   for (auto a:v.d) {
+                       snprintf(buff,8,"0x%hx,",a);
+                       dataview.append(buff);
+                   }
+                   return "["+dataview+"]";
+               });
+               
+       }
+
+    static void pytypes_init( py::module_ &m_internal){
+            py_data_init(m_internal);
             MACRO_PY_MAP("PyRegDict",uint64_t,m_internal);
             MACRO_PY_MAP("PyStrDict",std::string,m_internal);
     }
 
-    static EmbeddedPyBind embed_obj("PyMap",pymap_init,"");
+    static EmbeddedPyBind embed_obj("types",pytypes_init,"");
 }

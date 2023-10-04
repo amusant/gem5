@@ -1,11 +1,16 @@
-#include "pybind11/pybind11.h"
-#include "pybind11/stl.h"
-#include <pybind11/stl_bind.h>
-#ifndef __DEV_PYMAP_HH__
-#define __DEV_PYMAP_HH__
 
+#ifndef __DEV_PY_TYPES_HH__
+#define __DEV_PY_TYPES_HH__
+#include <map>
+#include <vector>
+#include <stdint.h>
+#include <cstddef>
+#include <memory>
+/*
+This types are used to overide C++ types and communicate data with python without breaking compatibility
+ with code suing the std types
+*/
 namespace gem5{
-    namespace py= pybind11;
     template<class K,class V>
     class PyMap{
         std::shared_ptr<std::map<K,V>> _map;
@@ -14,7 +19,7 @@ namespace gem5{
         //~PyMap(){}
         PyMap(std::map<K,V>& m):_map(std::make_shared<std::map<K,V>>()){*_map=m;};
         PyMap(std::map<K,V>&& m):_map(std::make_shared<std::map<K,V>>()){*_map=m;};
-        PyMap(py::dict &d):_map(std::make_shared<std::map<K,V>>()){*_map=std::map<K,V>(d);};
+        //PyMap(py::dict &d):_map(std::make_shared<std::map<K,V>>()){*_map=std::map<K,V>(d);};
         PyMap(const PyMap &dv)=delete;
         PyMap(const PyMap &&dv)=delete;
         std::map<K,V>& map(){return *_map; }
@@ -48,5 +53,21 @@ namespace gem5{
         }
     };
 
+    class PyData{
+        //DataPtr type (handle vector property)
+        public:
+        std::vector<uint8_t> d;
+        public:
+        PyData(){}
+        PyData(const size_t& s):d(s){}
+        PyData(std::vector<uint8_t>& d_i):d(d_i){}
+        PyData(std::vector<uint8_t>&& d_i):d(d_i){}
+        PyData(PyData &dv)=delete;
+        PyData(PyData &&dv)=delete;
+        PyData& operator=(const gem5::PyData& v){d=v.d;return *this;}
+        size_t size(){return d.size();};
+        uint8_t* data(){return d.data();};
+    };
+
 }
-#endif// __DEV_PYMAP_HH__
+#endif// __DEV_PY_TYPES_HH__

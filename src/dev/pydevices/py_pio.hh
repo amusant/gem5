@@ -6,7 +6,7 @@
 #include "mem/packet.hh"
 #include "mem/packet_access.hh"
 #include "params/PyPioDevice.hh"
-#include "dev/pydevices/datavec.hh"
+#include "base/py_types.hh"
 
 
 namespace gem5
