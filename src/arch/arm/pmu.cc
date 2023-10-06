@@ -289,7 +289,8 @@ PMU::setMiscReg(int misc_reg, RegVal val)
         panic("Unexpected PMU register: %i\n", miscRegName[misc_reg]);
     }
 
-    warn("Not doing anything for write to miscreg %s\n",
+    warn("Not doing anything for write [%lx] to miscreg %s\n",
+         val,
          miscRegName[misc_reg]);
 }
 

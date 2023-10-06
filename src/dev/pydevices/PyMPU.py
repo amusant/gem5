@@ -21,7 +21,7 @@ class PyMemProtect(PyPioDevice):
     #    pass
     #def write(self,daddr,data):
     #    pass
-
+    
     
     mem_side_port = RequestPort(
         "This port sends requests and " "receives responses"
@@ -29,3 +29,12 @@ class PyMemProtect(PyPioDevice):
     cpu_side_port = ResponsePort(
         "This port receives requests and " "sends responses"
     )
+    
+    def add_filter(self,range):
+        pass
+    def remove_filter(self,range):
+        pass
+    def filter(self,addr,data,write,secure):
+        #This function is called a packet is filtered
+        #every argument is a reference
+        return True#return False to discard packet

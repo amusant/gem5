@@ -62,7 +62,7 @@ BaseIndexingPolicy::BaseIndexingPolicy(const Params &p)
       tagShift(setShift + floorLog2(numSets))
 {
     fatal_if(!isPowerOf2(numSets), "# of sets must be non-zero and a power " \
-             "of 2");
+             "of 2, entry_size=%i, assoc=%i,size=0x%lx",p.entry_size,p.assoc,p.size);
     fatal_if(assoc <= 0, "associativity must be greater than zero");
 
     // Make space for the entries
