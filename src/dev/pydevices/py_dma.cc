@@ -38,8 +38,10 @@ PyDmaPort::PyDmaPort(ClockedObject *dev, System *s,
                  uint32_t sid, uint32_t ssid)
     : RequestPort(dev->name() + ".dma", dev),
       device(dev), sys(s), requestorId(s->getRequestorId(dev)),
-      defaultSid(sid), defaultSSid(ssid), cacheLineSize(s->cacheLineSize())
-{ }
+      defaultSid(sid), defaultSSid(ssid),cacheLineSize(s->cacheLineSize())
+{ 
+    
+}
 
 
 Tick
@@ -47,7 +49,7 @@ PyDmaPort::dmaAction(Packet::Command cmd, Addr addr, int size,
                    uint8_t *data,Request::Flags flag)
 {
     DPRINTF(PyDMA, "Starting DMA for addr: %#x size: %d \n", addr, size);
-
+    Tick delay=0;
     // One DMA request sender state for every action, that is then
     // split into many requests and packets based on the block size,
     // i.e. cache line size.
@@ -57,15 +59,29 @@ PyDmaPort::dmaAction(Packet::Command cmd, Addr addr, int size,
     // In zero time, also initiate the sending of the packets for the request
     // we have just created. For atomic this involves actually completing all
     // the requests.
-    
-    Tick delay=0;
-    const bool bypass = sys->bypassCaches();
-   do{
-        delay+=bypass ? sendAtomicBdReq(&state) : sendAtomicReq(&state);
-        // Check if we're done, since handleResp may delete state.
-   }while (state.gen.next());
-   return  delay;
+
+    //if (sys->isTimingMode()) {
+    //      
+    //    trySendTimingReq(&state);
+    //    simulate();// we have to simulate here until our packet is finish then
+    //    then using a simulation exitEventAsOurFinalEvent we can continue from here
+    //  (we also have to) 
+    //}else
+    {
+         const bool bypass = sys->bypassCaches();
+        do{
+             delay+=bypass ? sendAtomicBdReq(&state) : sendAtomicReq(&state);
+             // Check if we're done, since handleResp may delete state.
+        }while (state.gen.next());
+    }
+    return  delay;
 }
+//void 
+//PyDmaPort::trySendTimingReq(PyDmaReqState* state){
+//        PacketPtr pkt = inRetry ? inRetry : state->createPacket();
+//        inRetry = nullptr;
+//}
+
 
 Port &
 PyDmaDevice::getPort(const std::string &if_name, PortID idx)
@@ -188,7 +204,7 @@ PyDmaPort::sendAtomicBdReq(PyDmaReqState *state)
 void
 PyDmaDevice::dmaWrite(Addr addr, PyData& data, bool secure)
 {
-     Request::Flags flags=0;
+     Request::Flags flags=reqflags;
     if(secure)
         flags.set(Request::SECURE);
     supplementaryDelay+=dmaPort.dmaAction(MemCmd::WriteReq, addr, data.d.size(), data.d.data(),flags);
@@ -205,7 +221,7 @@ PyDmaDevice::dmaWrite(Addr addr, PyData& data, bool secure)
 void
 PyDmaDevice::dmaRead(Addr addr, PyData& data, bool secure)
 {
-    Request::Flags flags=0;
+    Request::Flags flags=reqflags;
     if(secure)
         flags.set(Request::SECURE);
     supplementaryDelay+=dmaPort.dmaAction(MemCmd::ReadReq, addr,data.d.size(), data.d.data(),flags);
@@ -222,8 +238,11 @@ PyDmaDevice::dmaRead(Addr addr, PyData& data, bool secure)
 
 
 PyDmaDevice::PyDmaDevice(Params &p)
-    : PyPioDevice(p), dmaPort(this, sys, p.sid, p.ssid)
-{ }
+    : PyPioDevice(p), dmaPort(this, sys, p.sid, p.ssid),reqflags(0)
+{ 
+    if(p.uncacheable_dma)
+        reqflags.set(Request::UNCACHEABLE);
+}
 void
 PyDmaDevice::init()
 {

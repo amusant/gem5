@@ -98,6 +98,7 @@ class PyDmaPort : public RequestPort, public Drainable
 
     /** Default substreamId */
     const uint32_t defaultSSid;
+    
 
     const int cacheLineSize;
 
@@ -127,6 +128,8 @@ class PyDmaDevice : public PyPioDevice
    Tick supplementaryDelay;
    protected:
     PyDmaPort dmaPort;
+    /** The flags to use for requests. */
+    Request::Flags reqflags;
 
   public:
     PARAMS(PyDmaDevice);

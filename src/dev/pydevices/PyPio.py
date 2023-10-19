@@ -54,6 +54,7 @@ class PyDmaDevice(PyPioDevice):
         "Substream identifier used by an IOMMU to distinguish amongst "
         "several devices attached to it",
     )
+    uncacheable_dma=Param.Bool(True,"DMA access are un cacheable")
     @cxxMethod
     def dmaWrite(self,addr,data,secure):
         pass
