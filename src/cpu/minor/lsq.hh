@@ -114,7 +114,8 @@ class LSQ : public Named
 
         void recvTimingSnoopReq(PacketPtr pkt) override
         { return lsq.recvTimingSnoopReq(pkt); }
-
+        Tick recvAtomicSnoop(PacketPtr pkt) override{
+          { return lsq.recvAtomicSnoop(pkt); }};
         void recvFunctionalSnoop(PacketPtr pkt) override { }
     };
 
@@ -727,6 +728,7 @@ class LSQ : public Named
     bool recvTimingResp(PacketPtr pkt);
     void recvReqRetry();
     void recvTimingSnoopReq(PacketPtr pkt);
+    Tick recvAtomicSnoop(PacketPtr pkt);
 
     /** Return the raw-bindable port */
     MinorCPU::MinorCPUPort &getDcachePort() { return dcachePort; }

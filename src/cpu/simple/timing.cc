@@ -1132,7 +1132,6 @@ TimingSimpleCPU::DcachePort::recvTimingSnoopReq(PacketPtr pkt)
         }
     }
 }
-
 void
 TimingSimpleCPU::DcachePort::recvFunctionalSnoop(PacketPtr pkt)
 {
@@ -1141,7 +1140,44 @@ TimingSimpleCPU::DcachePort::recvFunctionalSnoop(PacketPtr pkt)
             cpu->wakeup(tid);
         }
     }
+    
 }
+
+Tick
+TimingSimpleCPU::DcachePort::recvAtomicSnoop(PacketPtr pkt)
+{
+    for (ThreadID tid = 0; tid < cpu->numThreads; tid++) {
+        if (cpu->getCpuAddrMonitor(tid)->doMonitor(pkt)) {
+            cpu->wakeup(tid);
+        }
+    }
+    if (pkt->isInvalidate()) {
+        for (auto &t_info : cpu->threadInfo) {
+            t_info->thread->getIsaPtr()->handleLockedSnoop(pkt,
+                    cacheBlockMask);
+        }
+    }else{
+         if (pkt->req && pkt->req->isTlbiExtSync()) {
+        // We received a TLBI_EXT_SYNC request.
+        // In a detailed sim we would wait for memory ops to complete,
+        // but in our simple case we just respond immediately
+        auto reply_req = Request::createMemManagement(
+            Request::TLBI_EXT_SYNC_COMP,
+            cpu->dataRequestorId());
+
+        // Extra Data = the transaction ID of the Sync we're completing
+        reply_req->setExtraData(pkt->req->getExtraData());
+        PacketPtr reply_pkt = Packet::createRead(reply_req);
+
+        // TODO - reserve some credit for these responses?
+        if (!sendTimingReq(reply_pkt)) {
+            panic("Couldn't send TLBI_EXT_SYNC_COMP message");
+        }
+    }
+    }
+    return 0;
+}
+
 
 bool
 TimingSimpleCPU::DcachePort::recvTimingResp(PacketPtr pkt)

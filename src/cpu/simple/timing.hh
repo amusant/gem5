@@ -232,7 +232,7 @@ class TimingSimpleCPU : public BaseSimpleCPU
          */
         virtual void recvTimingSnoopReq(PacketPtr pkt);
         virtual void recvFunctionalSnoop(PacketPtr pkt);
-
+        virtual Tick recvAtomicSnoop(PacketPtr pkt);
         virtual bool recvTimingResp(PacketPtr pkt);
 
         virtual void recvReqRetry();

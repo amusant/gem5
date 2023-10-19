@@ -1778,6 +1778,11 @@ LSQ::recvTimingSnoopReq(PacketPtr pkt)
         }
     }
 }
+Tick 
+LSQ::recvAtomicSnoop(PacketPtr pkt){
+    LSQ::recvTimingSnoopReq(pkt);
+    return 0;
+}
 
 void
 LSQ::threadSnoop(LSQRequestPtr request)

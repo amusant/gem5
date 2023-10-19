@@ -1424,6 +1424,17 @@ LSQ::DcachePort::recvTimingSnoopReq(PacketPtr pkt)
     }
     lsq->recvTimingSnoopReq(pkt);
 }
+Tick
+LSQ::DcachePort::recvAtomicSnoop(PacketPtr pkt)
+{
+    for (ThreadID tid = 0; tid < cpu->numThreads; tid++) {
+        if (cpu->getCpuAddrMonitor(tid)->doMonitor(pkt)) {
+            cpu->wakeup(tid);
+        }
+    }
+    lsq->recvTimingSnoopReq(pkt);
+    return 0;
+}
 
 void
 LSQ::DcachePort::recvReqRetry()

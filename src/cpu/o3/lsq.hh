@@ -100,12 +100,15 @@ class LSQ
         virtual bool recvTimingResp(PacketPtr pkt);
         virtual void recvTimingSnoopReq(PacketPtr pkt);
 
+        /*Atomic version for system that have DMA operating in Atomic*/
+        virtual Tick recvAtomicSnoop(PacketPtr pkt);
+
         virtual void
         recvFunctionalSnoop(PacketPtr pkt)
         {
             // @todo: Is there a need for potential invalidation here?
         }
-
+        
         /** Handles doing a retry of the previous send. */
         virtual void recvReqRetry();
 
