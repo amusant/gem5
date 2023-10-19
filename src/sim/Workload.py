@@ -74,6 +74,10 @@ class Workload(SimObject):
     def getGDBStopReason(self):
         """return the pending StopReason in GDB"""
         pass
+    @cxxMethod
+    def loadSymbolFromElf(self,elf_name,offset):
+        """Load all symbol from an elfFile"""
+        pass
 
 
 class StubWorkload(Workload):

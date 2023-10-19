@@ -30,6 +30,7 @@
 #include "base/remote_gdb.hh"
 #include "cpu/thread_context.hh"
 #include "sim/debug.hh"
+#include "base/loader/elf_object.hh"
 
 namespace gem5
 {
@@ -131,6 +132,23 @@ Workload::startup()
         gdb->connect();
     }
 }
+bool
+Workload::loadSymbolFromElf(std::string elfFileName,Addr offset){
+    //ImageFileDataPtr is a shared_ptr
+    loader::ImageFileDataPtr ifd(new loader::ImageFileData(elfFileName));
+    loader::ElfObjectFormat formatloader{};
 
+    loader::ElfObject* elf=dynamic_cast<loader::ElfObject*>(formatloader.load(ifd));
+    if(!elf)
+        return false;
+    for(auto s: elf->symtab()){
+        loader::Symbol s_c=s;
+        s_c.address+=offset;
+        insertSymbol(s_c);
+        loader::debugSymbolTable.insert(s_c);
+    }
+    delete elf;
+    return true;
+}
 
 } // namespace gem5

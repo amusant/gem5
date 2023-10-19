@@ -111,6 +111,7 @@ class Workload : public SimObject
 
     virtual const loader::SymbolTable &symtab(ThreadContext *tc) = 0;
     virtual bool insertSymbol(const loader::Symbol &symbol) = 0;
+    virtual bool loadSymbolFromElf(std::string filename,Addr offset);
 
     virtual void
     syscall(ThreadContext *tc)
