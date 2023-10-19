@@ -87,6 +87,7 @@ class MemCmd
         ReadResp,
         ReadRespWithInvalidate,
         WriteReq,
+        RawWriteReq,
         WriteResp,
         WriteCompleteResp,
         WritebackDirty,

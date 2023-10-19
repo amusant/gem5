@@ -78,6 +78,9 @@ MemCmd::commandInfo[] =
     /* WriteReq */
     { {IsWrite, NeedsWritable, IsRequest, NeedsResponse, HasData},
             WriteResp, "WriteReq" },
+    /* RawWriteReq */
+    { {IsWrite, NeedsWritable, IsRequest, NeedsResponse, HasData, IsInvalidate},
+            WriteResp, "RawWriteReq" },
     /* WriteResp */
     { {IsWrite, IsResponse}, InvalidCmd, "WriteResp" },
     /* WriteCompleteResp - The WriteCompleteResp command is needed

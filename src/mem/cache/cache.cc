@@ -1104,11 +1104,14 @@ Cache::handleSnoop(PacketPtr pkt, CacheBlk *blk, bool is_timing,
 
     bool respond = false;
     bool blk_valid = blk && blk->isValid();
-    if (pkt->isClean()) {
+    bool is_raw_write = pkt->needsResponse() && !invalidate 
+        && !pkt->hasSharers() && pkt->needsWritable();
+    if (pkt->isClean() || (is_raw_write)) {
         if (blk_valid && blk->isSet(CacheBlk::DirtyBit)) {
             DPRINTF(CacheVerbose, "%s: packet (snoop) %s found block: %s\n",
                     __func__, pkt->print(), blk->print());
-            PacketPtr wb_pkt =
+            PacketPtr wb_pkt;
+                wb_pkt =
                 writecleanBlk(blk, pkt->req->getDest(), pkt->id);
             PacketList writebacks;
             writebacks.push_back(wb_pkt);
@@ -1122,7 +1125,8 @@ Cache::handleSnoop(PacketPtr pkt, CacheBlk *blk, bool is_timing,
             } else {
                 doWritebacksAtomic(writebacks);
             }
-            pkt->setSatisfied();
+            if(pkt->isClean())
+                pkt->setSatisfied();
         }
     } else if (!blk_valid) {
         DPRINTF(CacheVerbose, "%s: snoop miss for %s\n", __func__,
@@ -1211,6 +1215,13 @@ Cache::handleSnoop(PacketPtr pkt, CacheBlk *blk, bool is_timing,
         panic_if(!invalidate && !pkt->hasSharers(),
                  "%s is passing a Modified line through %s, "
                  "but keeping the block", name(), pkt->print());
+        //@QF:guessing invalidation if pkt lack sharer
+        //(it was probably issued direclty from a CPU)
+        //@QF we need to upgrade the packet to do that
+        //if(!pkt->hasSharers() && pkt->cmd==MemCmd::WriteReq){
+        //   //pkt->cmd =MemCmd::RawWriteReq;
+        //   //pending_inval=true;
+        //}
 
         if (is_timing) {
             doTimingSupplyResponse(pkt, blk->data, is_deferred, pending_inval);
