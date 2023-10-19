@@ -78,6 +78,7 @@ SnoopFilter::lookupRequest(const Packet* cpkt, const ResponsePort&
         line_addr |= LineSecure;
     }
     SnoopMask req_port = portToMask(cpu_side_port);
+    pushLookupResult();
     reqLookupResult.it = cachedLocations.find(line_addr);
     bool is_hit = (reqLookupResult.it != cachedLocations.end());
 
@@ -108,8 +109,8 @@ SnoopFilter::lookupRequest(const Packet* cpkt, const ResponsePort&
             stats.hitMultiRequests++;
     }
 
-    DPRINTF(SnoopFilter, "%s:   SF value %x.%x\n",
-            __func__, sf_item.requested, sf_item.holder);
+    DPRINTF(SnoopFilter, "%s:   SF[%lx] value %x.%x\n",
+            __func__,reqLookupResult.it->first ,sf_item.requested, sf_item.holder);
 
     // If we are not allocating, we are done
     if (!allocate)
@@ -159,6 +160,8 @@ SnoopFilter::lookupRequest(const Packet* cpkt, const ResponsePort&
 void
 SnoopFilter::finishRequest(bool will_retry, Addr addr, bool is_secure)
 {
+    DPRINTF(SnoopFilter, "%s: addr=%lx retry=%i valid=%i\n",
+            __func__,addr,will_retry,reqLookupResult.it != cachedLocations.end());
     if (reqLookupResult.it != cachedLocations.end()) {
         // since we rely on the caller, do a basic check to ensure
         // that finishRequest is being called following lookupRequest
@@ -179,6 +182,32 @@ SnoopFilter::finishRequest(bool will_retry, Addr addr, bool is_secure)
         }
 
         eraseIfNullEntry(reqLookupResult.it);
+        //cleaning request and restoring last lookupResult if exits
+        // otherwise put cachedLocations.end() in lookupResult
+        popLookupResult();
+    }
+}
+
+SnoopFilter::SavedLookupResult::SavedLookupResult(ReqLookupResult& lr):
+ line_addr(lr.it->first),retryItem(lr.retryItem),previous(std::move(lr.previousLR)){}
+void SnoopFilter::pushLookupResult(){
+    if(reqLookupResult.it != cachedLocations.end()){
+        std::unique_ptr<SavedLookupResult> previous=
+        std::make_unique<SavedLookupResult>(reqLookupResult);
+        reqLookupResult.it= cachedLocations.end();
+        reqLookupResult.previousLR=std::move(previous);
+    }
+}
+void SnoopFilter::popLookupResult(){
+    if(reqLookupResult.previousLR){//is previous pointer valid
+        //restoiring previous LookupResult
+        reqLookupResult.retryItem=reqLookupResult.previousLR->retryItem;
+        reqLookupResult.it=cachedLocations.find(reqLookupResult.previousLR->line_addr);
+        reqLookupResult.previousLR=std::move(reqLookupResult.previousLR->previous);
+        //Panic if we doesn't find the associated cache location
+        panic_if(reqLookupResult.it==cachedLocations.end(),"LookupResult restoration failed");
+    }else{
+        reqLookupResult.it= cachedLocations.end();
     }
 }
 

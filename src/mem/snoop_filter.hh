@@ -272,18 +272,19 @@ class SnoopFilter : public SimObject
      * made to the snoop filter while performing the lookup must be undone.
      * This structure keeps track of the state previous to such changes.
      */
+    struct SavedLookupResult;
+
     struct ReqLookupResult
     {
         /** Iterator used to store the result from lookupRequest. */
         SnoopFilterCache::iterator it;
-
         /**
          * Variable to temporarily store value of snoopfilter entry
          * in case finishRequest needs to undo changes made in lookupRequest
          * (because of crossbar retry)
          */
         SnoopItem retryItem;
-
+        std::unique_ptr<struct SavedLookupResult> previousLR;
         /**
          * The constructor must be informed of the internal cache's end
          * iterator, so do not allow the compiler to implictly define it.
@@ -291,11 +292,23 @@ class SnoopFilter : public SimObject
          * @param end_it Iterator to the end of the internal cache.
          */
         ReqLookupResult(SnoopFilterCache::iterator end_it)
-            : it(end_it), retryItem{0, 0}
+            : it(end_it), retryItem{0, 0},previousLR()
         {
         }
         ReqLookupResult() = delete;
     } reqLookupResult;
+    struct SavedLookupResult{
+            Addr line_addr;
+            SnoopItem retryItem;
+            std::unique_ptr<SavedLookupResult> previous;
+            SavedLookupResult(ReqLookupResult& lr);
+            SavedLookupResult() = delete;
+    };
+    //push current lookup result ensuring current result is invalid
+    //an can be filled with data
+    void pushLookupResult();
+    //restore previous LookupResult;
+    void popLookupResult();
 
     /** List of all attached snooping CPU-side ports. */
     SnoopList cpuSidePorts;
