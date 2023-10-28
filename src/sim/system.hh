@@ -566,6 +566,7 @@ class System : public SimObject, public PCEventScope, public MMUWatchScope
 
     void workItemEnd(uint32_t tid, uint32_t workid);
 
+    /*Call GDB trap right now*/
     /* Returns whether we successfully trapped into GDB. */
     bool trapToGdb(GDBSignal signal, ContextID ctx_id) const;
 
