@@ -835,16 +835,32 @@ ISA::readMiscReg(RegIndex idx)
       case MISCREG_AIDR:  // AUX ID set to 0
       case MISCREG_TCMTR: // No TCM's
         return 0;
-
+      case MISCREG_CLIDR_EL1:
       case MISCREG_CLIDR:
-        warn_once("The clidr register always reports 0 caches.\n");
-        warn_once("clidr LoUIS field of 0b001 to match current "
-                  "ARM implementations.\n");
-        return 0x00200000;
+        //system->trapToGdb(GDBSignal::EMT,this->tc->contextId());
+        //warn_once("The clidr register always reports 0 caches.\n");
+        //warn_once("clidr LoUIS field of 0b001 to match current "
+        //          "ARM implementations.\n");
+        warn("reading CLIDR from params: %x\n",params().clidr);
+        return params().clidr;
+      case MISCREG_CCSIDR_EL1:
       case MISCREG_CCSIDR:
-        warn_once("The ccsidr register isn't implemented and "
-                "always reads as 0.\n");
-        break;
+        {
+          //warn_once("The ccsidr register isn't implemented and "
+          //        "always reads as 0.\n");
+
+          //system->trapToGdb(GDBSignal::EMT,this->tc->contextId());
+          uint32_t csselr=readMiscRegNoEffect(MISCREG_CSSELR);
+          if (params().ccsidr.contains(csselr)){
+              uint32_t cssidr=params().ccsidr.getitem(csselr);
+              warn("reading CCSIDR for csselr=%x from params: %x\n",csselr,cssidr);
+              return cssidr;
+          }else{
+            warn("unknow CCSIDR value for csselr=%x\n",csselr);
+            return 0;
+          }
+          return 0;
+        }
       case MISCREG_CTR:                 // AArch32, ARMv7, top bit set
       case MISCREG_CTR_EL0:             // AArch64
         {
@@ -1248,8 +1264,12 @@ ISA::setMiscReg(RegIndex idx, RegVal val)
                         miscRegName[idx], newVal);
             }
             break;
+          case MISCREG_CSSELR_EL1:
+          case MISCREG_CSSELR_NS:
+          case MISCREG_CSSELR_S:
           case MISCREG_CSSELR:
-            warn_once("The csselr register isn't implemented.\n");
+            //warn_once("The csselr register isn't implemented.\n");
+            setMiscRegNoEffect(MISCREG_CSSELR, newVal);
             return;
 
           case MISCREG_DC_ZVA_Xt:

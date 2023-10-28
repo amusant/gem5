@@ -151,7 +151,10 @@ class ArmISA(BaseISA):
     id_aa64mmfr2_el1 = Param.UInt64(
         0x0000000000010010, "AArch64 Memory Model Feature Register 2"
     )
+    clidr=Param.UInt64(0x0,"CLIDR/CLIDR_EL1 (Cache Level ID Register) value ")
 
+    ccsidr=Param.Uint64Map({},"CCSIDR/CCSIDR_EL1 (Cache Size ID Register) map on CSSELR_EL1 values (CSSELR_EL1 -> CCSIDR_EL1)")
+    
     # Any access (read/write) to an unimplemented
     # Implementation Defined registers is not causing an Undefined Instruction.
     # It is rather executed as a NOP.
