@@ -88,10 +88,15 @@ def fromSeconds(value):
         )
     return int_value
 
+def fromAny(value):
+    from m5.util import convert
+    ticks=convert.anyToLatency(value)
+    return fromSeconds(ticks)
 
 __all__ = [
     "setGlobalFrequency",
     "fixGlobalFrequency",
     "fromSeconds",
+    "fromAny",
     "frequency_tolerance",
 ]
