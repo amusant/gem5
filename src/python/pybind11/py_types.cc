@@ -6,22 +6,22 @@
 namespace py= pybind11;
 
 //MACRO to implement a string map to a type store_t
-#define MACRO_PY_MAP(name,store_t,m_internal) \
-     py::class_<PyMap<std::string,store_t>>(m_internal, name) \
+#define MACRO_PY_MAP(name,key_t,store_t,m_internal) \
+     py::class_<PyMap<key_t,store_t>>(m_internal, name) \
             .def(py::init<>()) \
-            .def(py::init<std::map<std::string,store_t>>())\
-            .def("__len__", &PyMap<std::string,store_t>::size) \
-            .def("__getitem__", &PyMap<std::string,store_t>::getitem ,py::arg("k"))\
-            .def("__setitem__", &PyMap<std::string,store_t>::setitem,py::arg("key"),py::arg("__value__"))\
-            .def("__delitem__",&PyMap<std::string,store_t>::delitem,py::arg("key"))\
-            .def("__contains__",&PyMap<std::string,store_t>::contains,py::arg("key"))\
-            .def("keys",&PyMap<std::string,store_t>::keys)\
-            .def("values",&PyMap<std::string,store_t>::values)\
-            .def("__iter__", [](PyMap<std::string,store_t> &r) { return py::make_iterator(r.begin(), r.end()); },\
+            .def(py::init<std::map<key_t,store_t>>())\
+            .def("__len__", &PyMap<key_t,store_t>::size) \
+            .def("__getitem__", &PyMap<key_t,store_t>::getitem ,py::arg("k"))\
+            .def("__setitem__", &PyMap<key_t,store_t>::setitem,py::arg("key"),py::arg("__value__"))\
+            .def("__delitem__",&PyMap<key_t,store_t>::delitem,py::arg("key"))\
+            .def("__contains__",&PyMap<key_t,store_t>::contains,py::arg("key"))\
+            .def("keys",&PyMap<key_t,store_t>::keys)\
+            .def("values",&PyMap<key_t,store_t>::values)\
+            .def("__iter__", [](PyMap<key_t,store_t> &r) { return py::make_iterator(r.begin(), r.end()); },\
                          py::keep_alive<0, 1>() /* Essential: keep object alive while iterator exists */)\
             ;\
-            py::implicitly_convertible<std::map<std::string,store_t>,PyMap<std::string,store_t>>();\
-            py::implicitly_convertible<py::dict,PyMap<std::string,store_t>>();\
+            py::implicitly_convertible<std::map<key_t,store_t>,PyMap<key_t,store_t>>();\
+            py::implicitly_convertible<py::dict,PyMap<key_t,store_t>>();\
 
 
  namespace gem5{
@@ -44,8 +44,9 @@ namespace py= pybind11;
 
     static void pytypes_init( py::module_ &m_internal){
             py_data_init(m_internal);
-            MACRO_PY_MAP("PyRegDict",uint64_t,m_internal);
-            MACRO_PY_MAP("PyStrDict",std::string,m_internal);
+            MACRO_PY_MAP("PyRegDict",std::string,uint64_t,m_internal);
+            MACRO_PY_MAP("PyUint64Map",uint64_t,uint64_t,m_internal);
+            MACRO_PY_MAP("PyStrDict",std::string,std::string,m_internal);
     }
 
     static EmbeddedPyBind embed_obj("types",pytypes_init,"");

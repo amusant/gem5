@@ -22,34 +22,35 @@ namespace gem5{
         //PyMap(py::dict &d):_map(std::make_shared<std::map<K,V>>()){*_map=std::map<K,V>(d);};
         PyMap(const PyMap &dv)=delete;
         PyMap(const PyMap &&dv)=delete;
-        std::map<K,V>& map(){return *_map; }
+        const std::map<K,V>& const_map() const{return *_map; }
+        std::map<K,V>& map() {return *_map; }
         PyMap& operator=(const PyMap& v){_map=std::shared_ptr<std::map<K,V>>(v._map);return *this;};
         //PyMap& operator=(const PyMap&& v){_map=v._map;return *this;}
         //PyMap& operator=(const std::map<K,V>& v){_map=v;return *this;}
         V& operator[](K k){return map()[k];}
-        size_t size(){return map().size();}
+        size_t size()const {return const_map().size();}
         void delitem(K k){map().erase(k);}
-        V getitem(K k){ return map()[k];}
+        V getitem(K k)const { return const_map().at(k);}
         void setitem(K k,V val){map()[k]=val;}
-        std::vector<K> keys(){
+        std::vector<K> keys() const{
            std::vector<K> keys;
-            for(auto it : map()){
+            for(auto it : const_map()){
                 keys.push_back(it.first);
             }
             return keys;
         }
-        std::vector<V> values(){
+        std::vector<V> values() const{
            std::vector<V> values;
-            for(auto it : map()){
+            for(auto it : const_map()){
                 values.push_back(it.second);
             }
             return values;
         }
-        auto begin(){return map().begin();}
-        auto end(){return map().end();}
-        bool contains(K k){
-            auto f=map().find(k);
-            return f!=map().end();
+        auto begin() const{return const_map().begin();}
+        auto end() const{return const_map().end();}
+        bool contains(K k)const{
+            auto f=const_map().find(k);
+            return f!=const_map().end();
         }
     };
 

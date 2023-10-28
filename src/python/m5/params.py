@@ -1983,21 +1983,21 @@ class Dict(ParamValue):
         code("%s true;" % ret)
         
 class PyDict(ParamValue):
+    m5_type="PyStrDict"
     def __init__(self, value):
         self.value = value.copy()
 
     def __call__(self, value):
         self.__init__(value)
         return value
-
     def __str__(self):
         return str(self.value)
-
     def config_value(self):
         return self.value
     #From dict python class
     def __setitem__(self, key, value):
         self.value[key] = value
+
     def __getitem__(self, key):
         return self.value[key]
     def keys(self):
@@ -2028,30 +2028,29 @@ class PyDict(ParamValue):
     def cxx_ini_parse(self, code, src, dest, ret):
         code(f"{dest}[{src[0]}]={src[1]};")
         code("%s true;" % ret)
+    #use m5_type
+    def getValue(self):
+        import _m5
+        m5_type=getattr(_m5,self.m5_type)
+        if type(self.value)!=m5_type:
+            self.value=m5_type(self.value)
+        return self.value
 class RegDict(PyDict):
     cxx_type = "PyMap<std::string,uint64_t>"
     cmd_line_settable = True
-
-    def __init__(self, value):
-        self.value = value
-
-    def getValue(self):
-        import _m5
-        if type(self.value)!=_m5.PyRegDict:
-            self.value=_m5.PyRegDict(self.value)
-        return self.value
+    m5_type="PyRegDict"
+    
 class StrDict(PyDict):
     cxx_type = "PyMap<std::string,std::string>"
     cmd_line_settable = True
+    m5_type="PyStrDict"
 
-    def __init__(self, value):
-        self.value = value
+class Uint64Map(PyDict):
+    cxx_type = "PyMap<uint64_t,uint64_t>"
+    cmd_line_settable = True
+    m5_type="PyUint64Map"
 
-    def getValue(self):
-        import _m5
-        if type(self.value)!=_m5.PyStrDict:
-            self.value=_m5.PyStrDict(self.value)
-        return self.value
+
 
 #####################################################################
 #
