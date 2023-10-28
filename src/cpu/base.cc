@@ -512,9 +512,9 @@ BaseCPU::suspendContext(ThreadID thread_num)
         return;
     }
     // All CPU threads suspended, enter lower power state for the CPU
-    if (powerst==enums::PwrState::FORCE_ON){
-        return;// cannot enter lower power state (we don't control our power)
-    }
+    //if (powerst==enums::PwrState::FORCE_ON){
+    //    return;// cannot enter lower power state (we don't control our power)
+    //}
     if (powerst==enums::PwrState::ON)
         powerState->set(enums::PwrState::CLK_GATED);
 
