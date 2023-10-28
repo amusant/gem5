@@ -1714,7 +1714,7 @@ BaseRemoteGDB::cmdQueryVar(GdbCommand::Context &ctx)
 std::vector<std::string>
 BaseRemoteGDB::availableFeatures() const
 {
-    return {"hwbreak+"};
+    return {"hwbreak+","qXfer:btrace:read","qXfer:btrace-conf:read"};
 };
 
 bool
