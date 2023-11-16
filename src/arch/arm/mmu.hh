@@ -480,7 +480,7 @@ class MMU : public BaseMMU
     CachedState& updateMiscReg(
         ThreadContext *tc, ArmTranslationType tran_type,
         bool stage2);
-
+ public:
     bool annotateTranslation(){
         return ((ArmMMUParams&)params()).annotate_translation;
     }
