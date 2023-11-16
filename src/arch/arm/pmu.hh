@@ -176,6 +176,19 @@ class PMU : public SimObject, public ArmISA::BaseISADevice
         Bitfield<31> p;
     EndBitUnion(PMEVTYPER_t)
 
+    BitUnion32(PMUSERENR_t)
+      //Traps EL0 accesses to the Performance Monitors registers
+      Bitfield<0> en;
+      // Software increment write trap control( if PMUSERENR.EN is also 0.)
+      Bitfield<1> sw;
+      //Cycle counter read trap control( if PMUSERENR.EN is also 0.)
+      Bitfield<2> cr;
+      //Event counter read trap control( if PMUSERENR.EN is also 0.)
+      Bitfield<0> er;
+       //Reserved
+       Bitfield<31, 4> res;
+    EndBitUnion(PMUSERENR_t)
+
     /**
      * Counter ID within the PMU.
      *
@@ -576,7 +589,8 @@ class PMU : public SimObject, public ArmISA::BaseISADevice
   protected: /* State that needs to be serialized */
     /** Performance Monitor Count Enable Register */
     RegVal reg_pmcnten;
-
+    /*erformance Monitors User Enable Register*/
+    PMUSERENR_t reg_pmuserenr;
     /** Performance Monitor Control Register */
     PMCR_t reg_pmcr;
 
