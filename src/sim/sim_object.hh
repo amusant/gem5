@@ -168,7 +168,7 @@ class SimObject : public EventManager, public Serializable, public Drainable,
 
   protected:
     /**
-     * Cached copy of the object parameters.
+     * Cached refence of the object parameters.
      *
      * @ingroup api_simobject
      */
@@ -180,7 +180,7 @@ class SimObject : public EventManager, public Serializable, public Drainable,
   public:
     typedef SimObjectParams Params;
     /**
-     * @return This function returns the cached copy of the object parameters.
+     * @return This function returns the cached referenced of the object parameters.
      *
      * @ingroup api_simobject
      */
