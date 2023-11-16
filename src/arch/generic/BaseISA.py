@@ -35,3 +35,7 @@ class BaseISA(SimObject):
     @cxxMethod
     def clear():
         pass
+    @cxxMethod
+    def reset():
+        pass
+    

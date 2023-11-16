@@ -165,7 +165,7 @@ namespace ArmISA
 
       public:
         void clear() override;
-
+        void reset() override {ArmISA::Reset().invoke(tc);}
       protected:
         void clear32(const ArmISAParams &p, const SCTLR &sctlr_rst);
         void clear64(const ArmISAParams &p);

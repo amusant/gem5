@@ -69,7 +69,10 @@ class BaseISA : public SimObject
   public:
     virtual PCStateBase *newPCState(Addr new_inst_addr=0) const = 0;
     virtual void clear() {}
-
+    /**
+     * Invoke a reset fault res
+    */
+    virtual void reset(){ warn("CPU reset: Not implemented");};
     virtual RegVal readMiscRegNoEffect(RegIndex idx) const = 0;
     virtual RegVal readMiscReg(RegIndex idx) = 0;
 
