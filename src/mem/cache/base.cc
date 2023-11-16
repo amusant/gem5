@@ -1719,6 +1719,7 @@ BaseCache::writebackBlk(CacheBlk *blk)
 
     if (blk->isSecure())
         req->setFlags(Request::SECURE);
+    req->_mmu_translation_info=blk->_mmu_translation_info;
 
     req->taskId(blk->getTaskId());
 
@@ -1763,6 +1764,7 @@ BaseCache::writecleanBlk(CacheBlk *blk, Request::Flags dest, PacketId id)
     if (blk->isSecure()) {
         req->setFlags(Request::SECURE);
     }
+    req->_mmu_translation_info=blk->_mmu_translation_info;
     req->taskId(blk->getTaskId());
 
     PacketPtr pkt = new Packet(req, MemCmd::WriteClean, blkSize, id);
