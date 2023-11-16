@@ -694,6 +694,17 @@ BaseCPU::getCurrentInstCount(ThreadID tid)
     return threadContexts[tid]->getCurrentInstCount();
 }
 
+void
+BaseCPU::resume(ThreadID tid)
+{
+    return threadContexts[tid]->activate();
+}
+void
+BaseCPU::suspend(ThreadID tid)
+{
+    return threadContexts[tid]->suspend();
+}
+
 AddressMonitor::AddressMonitor()
 {
     armed = false;

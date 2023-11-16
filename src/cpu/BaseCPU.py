@@ -73,6 +73,8 @@ class BaseCPU(ClockedObject):
         PyBindMethod("getCurrentInstCount"),
         PyBindMethod("scheduleSimpointsInstStop"),
         PyBindMethod("scheduleInstStopAnyThread"),
+        PyBindMethod("resume"),
+        PyBindMethod("suspend"),
     ]
 
     @classmethod

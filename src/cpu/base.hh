@@ -467,6 +467,16 @@ class BaseCPU : public ClockedObject
      * @return Number of instructions executed
      */
     uint64_t getCurrentInstCount(ThreadID tid);
+    /**
+    * Suspend Thread Context (thus suspending exeuction)
+    * @param tid Thread monitor
+    */
+    void suspend(ThreadID tid);
+    /**
+    * Activate Thread Context (thus resuming exeuction)
+    * @param tid Thread monitor
+    */
+    void resume(ThreadID tid);
 
   public:
     /**
