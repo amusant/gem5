@@ -144,3 +144,12 @@ class FALRU(BaseTags):
 
     # This tag uses its own embedded indexing
     indexing_policy = NULL
+class AutoLockTags(BaseTags):
+    type = "AutoLockTags"
+    cxx_header = "mem/cache/tags/autolock.hh"
+    cxx_class = "gem5::AutoLockTags"
+
+    tags = Param.BaseTags(NULL, "tags in which we are laid on top")
+    replacement_policy = Param.BaseReplacementPolicy(
+        Parent.replacement_policy, "Replacement policy"
+    )

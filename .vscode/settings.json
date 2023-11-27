@@ -84,7 +84,13 @@
         "filesystem": "cpp",
         "locale": "cpp",
         "future": "cpp",
-        "cassert": "cpp"
+        "cassert": "cpp",
+        "charconv": "cpp",
+        "format": "cpp",
+        "scoped_allocator": "cpp",
+        "hash_set": "cpp",
+        "*.in": "cpp",
+        "any": "cpp"
     },
     "C_Cpp.default.includePath": [
         "src",

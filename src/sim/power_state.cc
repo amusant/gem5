@@ -116,7 +116,7 @@ PowerState::set(enums::PwrState p)
     // to this function.
     if (prvEvalTick == curTick() && curTick() != 0) {
         warn("PowerState: More than one power state change request "
-             "encountered within the same simulation tick");
+             "encountered within the same simulation tick (%s)",name());
         _currState = p;
         return;
     }

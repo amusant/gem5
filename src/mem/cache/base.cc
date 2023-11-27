@@ -1694,6 +1694,13 @@ BaseCache::invalidateBlock(CacheBlk *blk)
         tempBlock->invalidate();
     }
 }
+void
+BaseCache::invalidateAddr(Addr addr){
+    CacheBlk *blk = tags->findBlock(addr, false);
+    //trying secure
+    blk=(blk)?blk:tags->findBlock(addr, true);
+    invalidateBlock(blk);
+}
 
 void
 BaseCache::evictBlock(CacheBlk *blk, PacketList &writebacks)
@@ -1854,7 +1861,7 @@ void
 BaseCache::invalidateVisitor(CacheBlk &blk)
 {
     if (blk.isSet(CacheBlk::DirtyBit))
-        warn_once("Invalidating dirty cache lines. " \
+        warn("Invalidating dirty cache lines. " \
                   "Expect things to break.\n");
 
     if (blk.isValid()) {

@@ -1382,6 +1382,10 @@ class BaseCache : public ClockedObject
     void applyCacheFilter(CacheBlk* blk);
 
     public:
+     /**
+     * Invalidate a specific address;
+    */
+    void invalidateAddr(Addr addr);
     bool registerFilter(Addr addr);
     bool unregisterFilter(Addr addr);
     
