@@ -339,6 +339,19 @@ class BaseTags : public ClockedObject
     virtual void forEachBlk(std::function<void(CacheBlk &)> visitor) = 0;
 
     /**
+     * Visit each block in the tags and apply a visitor
+     *
+     * The visitor should be a std::function that takes a cache block
+     * reference as its parameter.
+     *
+     * @param visitor Visitor to call on each block.
+     * @param only_evictable set to skip block that can't be evicted
+     */
+    virtual void forEachBlk(std::function<void(CacheBlk &)> visitor,bool only_evictable){
+        forEachBlk(visitor);
+    };
+
+    /**
      * Find if any of the blocks satisfies a condition
      *
      * The visitor should be a std::function that takes a cache block

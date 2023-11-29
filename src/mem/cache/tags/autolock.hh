@@ -235,6 +235,18 @@ class AutoLockTags : public BaseTags
         integratedTags->forEachBlk(visitor);
     }
 
+    void forEachBlk(std::function<void(CacheBlk &)> visitor,bool only_evictable) override {
+        std::function<void(CacheBlk &)>  meta_visitor=
+        [&](CacheBlk &b){
+            replacement_policy::AutoLockData* ptr=std::static_pointer_cast<replacement_policy::AutoLockData>(b.replacementData).get();
+            if(ptr->evictable()){
+                visitor(b);
+            }
+        };
+        integratedTags->forEachBlk(meta_visitor);
+    }
+
+
     bool anyBlk(std::function<bool(CacheBlk &)> visitor) override {
         return integratedTags->anyBlk(visitor);
     }

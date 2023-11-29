@@ -1821,6 +1821,12 @@ BaseCache::memInvalidate()
     tags->forEachBlk([this](CacheBlk &blk) { invalidateVisitor(blk); });
 }
 
+void
+BaseCache::memEvict()
+{
+    tags->forEachBlk([this](CacheBlk &blk) { writebackVisitor(blk);invalidateVisitor(blk); },true);
+}
+
 bool
 BaseCache::isDirty() const
 {

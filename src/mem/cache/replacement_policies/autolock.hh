@@ -58,6 +58,7 @@ struct AutoLockData : public ReplacementData
   bool valid=false;
   bool isZomby(){return !valid && addr!=-1;}
   bool isCleared(){return !valid && addr==-1;}
+  virtual bool evictable(){return true;}
   /**
          * Default constructor. Invalidate data.
      */
@@ -70,6 +71,7 @@ struct AutoLockL2Data : public AutoLockData
         /**
          * Default constructor. Invalidate data.
          */
+        bool evictable()override{return peers.empty();}
         AutoLockL2Data() : AutoLockData(),peers(){}
         
 };
@@ -81,6 +83,7 @@ struct AutoLockL1Data : public AutoLockData
          */
         void zombify();
         void clear();
+        
         AutoLockL1Data() : AutoLockData(),l2peer(nullptr){}
 };
 class AutoLock : public Base{

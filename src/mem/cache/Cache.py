@@ -176,6 +176,10 @@ class BaseCache(ClockedObject):
     # File for tags state display
     tag_state_file = Param.String("","file in which tag")
     @cxxMethod
+    def memEvict(self):
+        """evict all possible entry"""
+        pass
+    @cxxMethod
     def dumpCacheTags(self):
         """return CacheTags: str"""
         pass

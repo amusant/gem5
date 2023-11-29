@@ -862,6 +862,7 @@ class BaseCache : public ClockedObject
      */
     virtual void memInvalidate() override;
 
+   
     /**
      * Determine if there are any dirty blocks in the cache.
      *
@@ -1382,6 +1383,12 @@ class BaseCache : public ClockedObject
     void applyCacheFilter(CacheBlk* blk);
 
     public:
+
+    /**
+     * Evict all the block that can be evicted 
+     * (often equivalent of Writeback+invalidate)
+     */
+    virtual void memEvict();
      /**
      * Invalidate a specific address;
     */
