@@ -29,7 +29,7 @@
 Import('*')
 
 SimObject('Tags.py', sim_objects=[
-    'BaseTags', 'BaseSetAssoc', 'SectorTags', 'CompressedTags', 'FALRU','AutoLockTags'])
+    'BaseTags', 'BaseSetAssoc', 'SectorTags', 'CompressedTags', 'FALRU','AutoLockTags','TagTracker'])
 
 Source('base.cc')
 Source('base_set_assoc.cc')

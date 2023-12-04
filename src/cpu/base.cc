@@ -479,8 +479,9 @@ BaseCPU::findContext(ThreadContext *tc)
 void
 BaseCPU::activateContext(ThreadID thread_num)
 {
-    DPRINTF(Thread, "activate contextId %d\n",
-            threadContexts[thread_num]->contextId());
+    DPRINTF(Thread, "activate contextId %d; powerState:%s\n",
+            threadContexts[thread_num]->contextId(),
+            powerState->getName());
     // Squash enter power gating event while cpu gets activated
     if (enterPwrGatingEvent.scheduled())
         deschedule(enterPwrGatingEvent);

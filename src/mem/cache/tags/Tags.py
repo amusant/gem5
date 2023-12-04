@@ -36,6 +36,7 @@
 from m5.params import *
 from m5.proxy import *
 from m5.objects.ClockedObject import ClockedObject
+from m5.SimObject import cxxMethod
 from m5.objects.IndexingPolicies import *
 
 
@@ -153,3 +154,16 @@ class AutoLockTags(BaseTags):
     replacement_policy = Param.BaseReplacementPolicy(
         Parent.replacement_policy, "Replacement policy"
     )
+
+class TagTracker(BaseTags):
+    type = "TagTracker"
+    cxx_header = "mem/cache/tags/tag_tracker.hh"
+    cxx_class = "gem5::TagTracker"
+
+    tags = Param.BaseTags(NULL, "tags in which we are laid on top")
+    @cxxMethod
+    def startTracking():
+        pass
+    @cxxMethod
+    def finishTracking():
+        return ""

@@ -43,8 +43,8 @@
  * Declaration of a base set associative tag store.
  */
 
-#ifndef __MEM_CACHE_TAGS_BASE_SET_ASSOC_HH__
-#define __MEM_CACHE_TAGS_BASE_SET_ASSOC_HH__
+#ifndef __MEM_CACHE_TAGS_AUTOLOCK_HH__
+#define __MEM_CACHE_TAGS_AUTOLOCK_HH__
 
 #include <cstdint>
 #include <functional>
@@ -254,4 +254,4 @@ class AutoLockTags : public BaseTags
 
 } // namespace gem5
 
-#endif //__MEM_CACHE_TAGS_BASE_SET_ASSOC_HH__
+#endif //__MEM_CACHE_TAGS_AUTOLOCK_HH__
