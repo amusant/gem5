@@ -270,7 +270,7 @@ MMU::translateSe(const RequestPtr &req, ThreadContext *tc, Mode mode,
     if (!p->pTable->translate(vaddr, paddr))
         return std::make_shared<GenericPageTableFault>(vaddr_tainted);
     req->setPaddr(paddr);
-    req->_mmu_translation_info=csprintf("VA=%lx;",req->getVaddr());
+    req->_mmu_translation_info=csprintf("VA=0x%lx;",req->getVaddr());
     return finalizePhysical(req, tc, mode);
 }
 
@@ -930,7 +930,7 @@ MMU::translateMmuOn(ThreadContext* tc, const RequestPtr &req, Mode mode,
     if (fault == NoFault) {
         //anotating translation only if enabled by the param (that is rechecked if modified)
         if (annotateTranslation())
-            req->_mmu_translation_info=csprintf("VA=%lx;",req->getVaddr());
+            req->_mmu_translation_info=csprintf("VA=0x%lx;",req->getVaddr());
         // Don't try to finalize a physical address unless the
         // translation has completed (i.e., there is a table entry).
         return te ? finalizePhysical(req, tc, mode) : NoFault;
