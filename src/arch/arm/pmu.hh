@@ -177,7 +177,7 @@ class PMU : public SimObject, public ArmISA::BaseISADevice
     EndBitUnion(PMEVTYPER_t)
 
     BitUnion32(PMUSERENR_t)
-      //Traps EL0 accesses to the Performance Monitors registers
+      //Enable EL0 access
       Bitfield<0> en;
       // Software increment write trap control( if PMUSERENR.EN is also 0.)
       Bitfield<1> sw;
