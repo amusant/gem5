@@ -713,7 +713,12 @@ BaseCache::recvAtomic(PacketPtr pkt)
 
     return lat * clockPeriod();
 }
-
+void BaseCache::recvFunctionalSnoop(PacketPtr pkt){
+    // functional snoop (note that in contrast to atomic we don't have
+    // a specific functionalSnoop method, as they have the same
+    // behaviour regardless)
+    functionalAccess(pkt, false);
+}
 void
 BaseCache::functionalAccess(PacketPtr pkt, bool from_cpu_side)
 {
@@ -767,7 +772,9 @@ BaseCache::functionalAccess(PacketPtr pkt, bool from_cpu_side)
     pkt->popLabel();
 
     if (done) {
-        pkt->makeResponse();
+        if(pkt->needsResponse()){
+            pkt->makeResponse();
+        }
     } else {
         // if it came as a request from the CPU side then make sure it
         // continues towards the memory side
@@ -1538,7 +1545,8 @@ BaseCache::handleFill(PacketPtr pkt, CacheBlk *blk, PacketList &writebacks,
 
     if (!blk) {
         // better have read new data...
-        assert(pkt->hasData() || pkt->cmd == MemCmd::InvalidateResp);
+        assert(pkt->hasData() || pkt->cmd == MemCmd::InvalidateResp 
+         || pkt->cmd == MemCmd::UpgradeResp);
 
         // need to do a replacement if allocating, otherwise we stick
         // with the temporary storage
@@ -1824,7 +1832,7 @@ BaseCache::memInvalidate()
 void
 BaseCache::memEvict()
 {
-    tags->forEachBlk([this](CacheBlk &blk) { writebackVisitor(blk);invalidateVisitor(blk); },true);
+    tags->forEachBlk([this](CacheBlk &blk) { evictVisitor(blk); },true);
 }
 
 bool
@@ -1860,6 +1868,25 @@ BaseCache::writebackVisitor(CacheBlk &blk)
         memSidePort.sendFunctional(&packet);
 
         blk.clearCoherenceBits(CacheBlk::DirtyBit);
+    }
+}
+void
+BaseCache::evictVisitor(CacheBlk &blk)
+{
+    if(blk.isValid()){
+        RequestPtr request = std::make_shared<Request>(
+            regenerateBlkAddr(&blk), blkSize, 0, Request::funcRequestorId);
+        request->taskId(blk.getTaskId());
+        if (blk.isSecure()) {
+            request->setFlags(Request::SECURE);
+        }
+        MemCmd cmd=(blk.isSet(CacheBlk::DirtyBit))?MemCmd::WritebackDirty:MemCmd::WritebackClean;
+        blk.clearCoherenceBits(CacheBlk::DirtyBit);
+        Packet packet(request, cmd);
+        packet.dataStatic(blk.data);
+        memSidePort.sendFunctional(&packet);
+        assert(!blk.isSet(CacheBlk::DirtyBit));
+        invalidateBlock(&blk);
     }
 }
 
@@ -2751,11 +2778,10 @@ BaseCache::MemSidePort::recvFunctionalSnoop(PacketPtr pkt)
     // Snoops shouldn't happen when bypassing caches
     assert(!cache->system->bypassCaches());
 
-    // functional snoop (note that in contrast to atomic we don't have
-    // a specific functionalSnoop method, as they have the same
-    // behaviour regardless)
-    cache->functionalAccess(pkt, false);
+
+    cache->recvFunctionalSnoop(pkt);
 }
+
 
 void
 BaseCache::CacheReqPacketQueue::sendDeferredPacket()

@@ -604,6 +604,12 @@ class BaseCache : public ClockedObject
     virtual Tick recvAtomicSnoop(PacketPtr pkt) = 0;
 
     /**
+     * Snoop for the provided request in the cache.
+     * @param pkt The memory request to snoop
+     */
+    virtual void recvFunctionalSnoop(PacketPtr pkt);
+
+    /**
      * Performs the access specified by the request.
      *
      * @param pkt The request to perform.
@@ -1336,6 +1342,10 @@ class BaseCache : public ClockedObject
      */
     void invalidateVisitor(CacheBlk &blk);
 
+    /**
+     * Functionally evict block
+    */
+    void evictVisitor(CacheBlk &blk);
     /**
      * Take an MSHR, turn it into a suitable downstream packet, and
      * send it out. This construct allows a queue entry to choose a suitable

@@ -515,7 +515,11 @@ AbstractMemory::functionalAccess(PacketPtr pkt)
                 pkt->writeData(host_addr);
             }
             TRACE_PACKET("Write");
-            pkt->makeResponse();
+
+            //Write Packet not necessarily need response
+            if (pkt->needsResponse()) {
+                pkt->makeResponse();
+            }
         }
     } else if (pkt->isPrint()) {
         Packet::PrintReqState *prs =

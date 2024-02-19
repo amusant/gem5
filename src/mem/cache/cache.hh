@@ -115,6 +115,8 @@ class Cache : public BaseCache
 
     Tick recvAtomicSnoop(PacketPtr pkt) override;
 
+    void recvFunctionalSnoop(PacketPtr pkt) override;
+
     void satisfyRequest(PacketPtr pkt, CacheBlk *blk,
                         bool deferred_response = false,
                         bool pending_downgrade = false) override;

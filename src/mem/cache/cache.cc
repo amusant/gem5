@@ -968,7 +968,7 @@ Cache::cleanEvictBlk(CacheBlk *blk)
 
     if (blk->isSecure())
         req->setFlags(Request::SECURE);
-
+    req->_mmu_translation_info=blk->_mmu_translation_info;
     req->taskId(blk->getTaskId());
 
     PacketPtr pkt = new Packet(req, MemCmd::CleanEvict);
@@ -1385,6 +1385,17 @@ Cache::recvAtomicSnoop(PacketPtr pkt)
     CacheBlk *blk = tags->findBlock(pkt->getAddr(), pkt->isSecure());
     uint32_t snoop_delay = handleSnoop(pkt, blk, false, false, false);
     return snoop_delay + lookupLatency * clockPeriod();
+}
+void
+Cache::recvFunctionalSnoop(PacketPtr pkt)
+{
+    // no need to snoop requests that are not in range.
+    if (!inRange(pkt->getAddr())) {
+        return;
+    }
+    CacheBlk *blk = tags->findBlock(pkt->getAddr(), pkt->isSecure());
+    handleSnoop(pkt, blk, false, false, false);
+    BaseCache::recvFunctionalSnoop(pkt);
 }
 
 bool
