@@ -189,6 +189,8 @@ class BaseTags : public ClockedObject
      */
     std::string print();
 
+    virtual std::string printBlk(CacheBlk &blk) const;
+
     /**
      * Finds the block in the cache without touching it.
      *

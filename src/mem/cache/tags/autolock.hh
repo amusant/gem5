@@ -74,7 +74,7 @@ class AutoLockTags : public BaseTags
     BaseTags* integratedTags;
 
     /** Replacement policy */
-    replacement_policy::AutoLock *replacementPolicy;
+    replacement_policy::AutoLockBase *replacementPolicy;
 
 
   public:
@@ -88,7 +88,7 @@ class AutoLockTags : public BaseTags
     AutoLockTags(const Params &p):
     BaseTags(p),
     integratedTags(p.tags),
-    replacementPolicy(dynamic_cast<replacement_policy::AutoLock*>(p.replacement_policy))
+    replacementPolicy(dynamic_cast<replacement_policy::AutoLockBase*>(p.replacement_policy))
     {
         assert(replacementPolicy);
         assert(integratedTags);
@@ -98,7 +98,12 @@ class AutoLockTags : public BaseTags
      * Destructor
      */
     virtual ~AutoLockTags() {};
-
+    
+    virtual std::string printBlk(CacheBlk &blk)const override
+    {
+        replacement_policy::AutoLockData* ptr=std::static_pointer_cast<replacement_policy::AutoLockData>(blk.replacementData).get();
+        return csprintf("autolocked: %i ",!ptr->evictable())+integratedTags->printBlk(blk);
+    }
     /**
      * Initialize blocks as CacheBlk instances.
      */

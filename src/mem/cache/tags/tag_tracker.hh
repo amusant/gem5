@@ -79,6 +79,7 @@ class TagTracker : public BaseTags
     struct TrackingEntry{
         uint32_t set;
         uint32_t way;
+        bool secure;
         Addr pa;
         std::string pk_info;
         bool inserted;//if false it implies that this entry is leaving cache
@@ -106,17 +107,24 @@ class TagTracker : public BaseTags
     virtual ~TagTracker() {};
     public:
     void startTracking(){
-        warn("Tracking is already ON. You are probably not finishing tracking correctly");
+        if(tracking){
+            warn("Tracking is already ON. You are probably not finishing tracking correctly");
+        }
         track_buffer.clear();
         tracking=true;
+    }
+
+    virtual std::string printBlk(CacheBlk &blk)const override
+    {
+        return integratedTags->printBlk(blk);
     }
     std::string finishTracking(){
         std::string out="";
         if(tracking){
             
             for(auto e:track_buffer){
-                out+=csprintf("%s way:0x%x set:0x%x pa:0x%llx info:%s\n",
-                (e.inserted)?"IN":"OUT",e.way,e.set,
+                out+=csprintf("%s way:0x%x set:0x%x secure:%i pa:0x%llx info:%s\n",
+                (e.inserted)?"IN":"OUT",e.way,e.set,e.secure,
                 e.pa,e.pk_info);
             };
             tracking=false;
@@ -144,6 +152,7 @@ class TagTracker : public BaseTags
             TrackingEntry te={
                 .set=blk->getSet(),
                 .way=blk->getWay(),
+                .secure=blk->isSecure(),
                 .pa=regenerateBlkAddr(blk),
                 .pk_info=blk->_mmu_translation_info,
                 .inserted=false};
@@ -206,6 +215,7 @@ class TagTracker : public BaseTags
             TrackingEntry te={
             .set=blk->getSet(),
             .way=blk->getWay(),
+            .secure=pkt->isSecure(),
             .pa=pkt->getAddr(),
             .pk_info=pkt->req->_mmu_translation_info,
             .inserted=true};

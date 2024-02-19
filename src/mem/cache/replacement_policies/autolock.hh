@@ -36,9 +36,11 @@
 
 #include "mem/cache/replacement_policies/base.hh"
 #include "sim/system.hh"
+
 namespace gem5 {
 struct AutoLockL1Params;
 struct AutoLockL2Params;
+struct AutoLockBaseParams;
 class BaseCache;
 GEM5_DEPRECATED_NAMESPACE(ReplacementPolicy, replacement_policy);
 namespace replacement_policy {
@@ -51,10 +53,14 @@ class AutoLockL1;
 
 struct AutoLockData : public ReplacementData
 {
+  /** **/
+  Base * basePolicy;
+  std::shared_ptr<ReplacementData> base_policy_data;
   /** Tick on which the entry was last touched. */
-  Tick lastTouchTick;
   Addr addr;
-  //when not valid it means that entries are still connected but not autorized to
+  //when not valid it means that entries are still connected 
+  //but not autorized to
+  //be evicted (locked)
   bool valid=false;
   bool isZomby(){return !valid && addr!=-1;}
   bool isCleared(){return !valid && addr==-1;}
@@ -62,7 +68,9 @@ struct AutoLockData : public ReplacementData
   /**
          * Default constructor. Invalidate data.
      */
-  AutoLockData() : lastTouchTick(0), addr(-1),valid(false){}
+  AutoLockData(Base * basePolicy) :  basePolicy(basePolicy),addr(-1),valid(false){
+    base_policy_data=basePolicy->instantiateEntry();
+  }
 };
 struct AutoLockL2Data : public AutoLockData
 {
@@ -72,7 +80,7 @@ struct AutoLockL2Data : public AutoLockData
          * Default constructor. Invalidate data.
          */
         bool evictable()override{return peers.empty();}
-        AutoLockL2Data() : AutoLockData(),peers(){}
+        AutoLockL2Data(Base * basePolicy) : AutoLockData(basePolicy),peers(){}
         
 };
 struct AutoLockL1Data : public AutoLockData
@@ -84,13 +92,17 @@ struct AutoLockL1Data : public AutoLockData
         void zombify();
         void clear();
         
-        AutoLockL1Data() : AutoLockData(),l2peer(nullptr){}
+        AutoLockL1Data(Base * basePolicy) : AutoLockData(basePolicy),l2peer(nullptr){}
 };
-class AutoLock : public Base{
+
+
+class AutoLockBase : public Base{
+  protected:
+   Base * basePolicy;
    public:
     
-    typedef BaseReplacementPolicyParams Params;
-    AutoLock(const Params &p):Base(p){}
+    typedef AutoLockBaseParams Params;
+    AutoLockBase(const Params &p);
     /*
       return if the Block can be find or has to be ignore and forgot
     */
@@ -99,8 +111,40 @@ class AutoLock : public Base{
         replacement_data).get();
       return ptr->addr!=-1;
     };
+       /**
+     * Touch an entry to update its replacement data.
+     * Sets its last touch tick as the current tick.
+     *
+     * @param replacement_data Replacement data to be touched.
+     */
+    virtual void touch(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt) override;
+        void touch(const std::shared_ptr<ReplacementData>& replacement_data) const override {
+      panic("SHOULD NOT BE USED\n");
+    }
+     /**
+     * Invalidate replacement data to set it as the next probable victim.
+     * Sets its last touch tick as the starting tick.
+     *
+     * @param replacement_data Replacement data to be invalidated.
+     */
+    virtual void invalidate(const std::shared_ptr<ReplacementData>& replacement_data) override;
+        /*
+     * Reset replacement data. Used when an entry is inserted.
+     * Sets its last touch tick as the current tick.
+     *
+     * @param replacement_data Replacement data to be reset.
+     */
+    virtual void reset(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt) 
+                                                                     override;
+    void reset(const std::shared_ptr<ReplacementData>& replacement_data ) const
+                                                                     override
+    {
+      panic("SHOULD NOT BE USED\n");
+    }
+    ReplaceableEntry* getBaseVictim(const ReplacementCandidates& candidates) const;
 };
-class AutoLockL2: public AutoLock
+
+class AutoLockL2: public AutoLockBase
 {
   protected:
     System* system;
@@ -140,30 +184,10 @@ class AutoLockL2: public AutoLock
     void invalidate(const std::shared_ptr<ReplacementData>& replacement_data)
                                                                     override;
 
-   /**
-     * Touch an entry to update its replacement data.
-     * Sets its last touch tick as the current tick.
-     *
-     * @param replacement_data Replacement data to be touched.
-     */
-    void touch(const std::shared_ptr<ReplacementData>&replacement_data, const PacketPtr pkt) 
-                                                                     override;
-    void touch(const std::shared_ptr<ReplacementData>& replacement_data) const override {
-      panic("SHOULD NOT BE USED\n");
-    }
-    /*
-     * Reset replacement data. Used when an entry is inserted.
-     * Sets its last touch tick as the current tick.
-     *
-     * @param replacement_data Replacement data to be reset.
-     */
     void reset(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt) 
                                                                      override;
-    void reset(const std::shared_ptr<ReplacementData>& replacement_data ) const
-                                                                     override
-    {
-      panic("SHOULD NOT BE USED\n");
-    }
+
+
 
     /**
      * Find replacement victim using LRU timestamps.
@@ -182,7 +206,7 @@ class AutoLockL2: public AutoLock
     std::shared_ptr<ReplacementData> instantiateEntry() override;
 };
 
-class AutoLockL1: public AutoLock
+class AutoLockL1: public AutoLockBase
 {
   protected:
   AutoLockL2* l2peer;//This is inited with parms
@@ -205,18 +229,6 @@ class AutoLockL1: public AutoLock
                                                                     override;
 
     /**
-     * Touch an entry to update its replacement data.
-     * Sets its last touch tick as the current tick.
-     *
-     * @param replacement_data Replacement data to be touched.
-     * @param pkt Packet that generated this access.
-     */
-    void touch(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt)
-                                                                     override;
-    void touch(const std::shared_ptr<ReplacementData>& replacement_data) const override {
-      panic("SHOULD NOT BE USED\n");
-    }
-    /**
      * Reset replacement data. Used when an entry is inserted.
      * Sets its last touch tick as the current tick.
      *
@@ -227,11 +239,6 @@ class AutoLockL1: public AutoLock
      */
     void reset(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt) 
                                                                      override;
-    void reset(const std::shared_ptr<ReplacementData>& replacement_data ) const
-                                                                     override
-    {
-      panic("SHOULD NOT BE USED\n");
-    }
     /**
      * Find replacement victim using LRU timestamps.
      *

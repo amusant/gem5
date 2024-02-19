@@ -35,6 +35,7 @@
 #include "debug/AutoLock.hh"
 #include "params/AutoLockL1.hh"
 #include "params/AutoLockL2.hh"
+#include "params/AutoLockBase.hh"
 #include "sim/cur_tick.hh"
 #include "mem/cache/base.hh"
 
@@ -47,21 +48,62 @@ namespace replacement_policy
 
 void AutoLockL1Data::zombify(){
     valid=false;
-    // Reset last touch timestamp
-    lastTouchTick = Tick(0);
+    //invalidating
+    //base Policy
+    basePolicy->invalidate(base_policy_data);
+  
 }
 void AutoLockL1Data::clear(){
     valid=false;
     addr=-1;
     l2peer=nullptr;
-    // Reset last touch timestamp
-    lastTouchTick = Tick(0);
+    //invalidating
+    basePolicy->invalidate(base_policy_data);
+}
+
+AutoLockBase:: AutoLockBase(const Params &p):Base(p){
+    assert(p.policy);
+    basePolicy=p.policy;
+}
+
+void AutoLockBase::touch(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt){
+    AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(
+        replacement_data).get();
+    basePolicy->touch(ptr->base_policy_data,pkt);
+}
+void AutoLockBase::invalidate(const std::shared_ptr<ReplacementData>& replacement_data){
+    AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(
+        replacement_data).get();
+    basePolicy->invalidate(ptr->base_policy_data);
+}
+
+void AutoLockBase::reset(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt){
+    AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(
+        replacement_data).get();
+    basePolicy->reset(ptr->base_policy_data,pkt);
+}
+
+//replacementData trickery
+ReplaceableEntry* AutoLockBase::getBaseVictim(const ReplacementCandidates& candidates) const{
+    std::map<ReplaceableEntry*, std::shared_ptr<ReplacementData>> restoremap;
+    ReplaceableEntry* victim;
+    for (const auto& candidate : candidates) {
+        AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(candidate->replacementData).get();
+        restoremap[candidate]=candidate->replacementData;
+        candidate->replacementData=ptr->base_policy_data;
+    }
+    victim=basePolicy->getVictim(candidates);
+    //reverting
+    for (auto& item:restoremap) {
+        item.first->replacementData=item.second;
+    }
+    return victim; 
 }
 
 
 
 AutoLockL1::AutoLockL1(const Params &p)
-  : AutoLock(p),l2peer(p.l2_policy)
+  : AutoLockBase(p),l2peer(p.l2_policy)
 {
     assert(l2peer);
 }
@@ -77,30 +119,21 @@ AutoLockL1::invalidate(const std::shared_ptr<ReplacementData>& replacement_data)
     ptr->addr,ptr->isZomby());
     
     if(!l2peer->reset_peer(ptr)){
-        panic(" L2 peer not reset while invalidating l1 repl_entry[%lx,%i]", 
+        panic("L2 peer not reset while                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                invalidating l1 repl_entry[%lx,%i]", 
         ptr->addr,ptr->isZomby());
     }
     ptr->clear();
+    AutoLockBase::invalidate(replacement_data);
 }
 
-void
-AutoLockL1::touch(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt) 
-{
-    
-    AutoLockL1Data* ptr=std::static_pointer_cast<AutoLockL1Data>(
-        replacement_data).get();
-    // Update last touch timestamp
-    ptr->lastTouchTick = curTick();
-
-}
 
 void
 AutoLockL1::reset(const std::shared_ptr<ReplacementData>& replacement_data, const PacketPtr pkt)
 {
     AutoLockL1Data* ptr=std::static_pointer_cast<AutoLockL1Data>(
         replacement_data).get();
-    // Set last touch timestamp
-    ptr->lastTouchTick = curTick();
+    AutoLockBase::reset(replacement_data,pkt);
+
     DPRINTF(AutoLock, "l1 repl_entry[%lx,%i] reset\n", 
     ptr->addr,ptr->isZomby());
 
@@ -123,36 +156,20 @@ AutoLockL1::reset(const std::shared_ptr<ReplacementData>& replacement_data, cons
 ReplaceableEntry*
 AutoLockL1::getVictim(const ReplacementCandidates& candidates) const
 {
-    // There must be at least one replacement candidate
-    assert(candidates.size() > 0);
 
-    // Visit all candidates to find victim
-    ReplaceableEntry* victim = candidates[0];
-    for (const auto& candidate : candidates) {
-        // Update victim entry if necessary
-        if (std::static_pointer_cast<AutoLockL1Data>(
-                    candidate->replacementData)->lastTouchTick <
-                std::static_pointer_cast<AutoLockL1Data>(
-                    victim->replacementData)->lastTouchTick) {
-            victim = candidate;
-        }
-    }
-
-    return victim;
+    //for (const auto& candidate : candidates) {
+    //    AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(candidate->replacementData).get();
+    //}
+    return getBaseVictim(candidates);
 }
 
-std::shared_ptr<ReplacementData>
-AutoLockL1::instantiateEntry()
-{
-    return std::shared_ptr<ReplacementData>(new AutoLockL1Data());
-}
 
 //L2 AutoLock
 
 AutoLockL2::AutoLockL2(const Params &p)
-  : AutoLock(p),system(p.system),peers(0)
+  : AutoLockBase(p),system(p.system),peers(0)
 {
-}
+}    
 bool AutoLockL2::reset_peer(AutoLockL1Data* peer){
     if(peer->addr==-1){
         //no entry paired
@@ -174,7 +191,6 @@ bool AutoLockL2::reset_peer(AutoLockL1Data* peer){
                   clear(l2entry);
         }
     return true;
-
 }
 bool AutoLockL2::pair_data(AutoLockL1Data* peer){
     Addr addr=peer->addr&~(system->cacheLineSize()-1);
@@ -224,8 +240,7 @@ void AutoLockL2::zombify(AutoLockL2Data* ptr){
 void AutoLockL2::invalidate(const std::shared_ptr<ReplacementData>& replacement_data){
      AutoLockL2Data* ptr=std::static_pointer_cast<AutoLockL2Data>(
         replacement_data).get();
-    // Reset last touch timestamp
-    ptr->lastTouchTick = Tick(0);
+    AutoLockBase::invalidate(replacement_data);
     ptr->valid=false;
     DPRINTF(AutoLock, "l2 repl_entry[%lx,%i] invalidated [remaining peers=%i]\n", 
     ptr->addr,ptr->isZomby(),ptr->peers.size());
@@ -235,17 +250,11 @@ void AutoLockL2::invalidate(const std::shared_ptr<ReplacementData>& replacement_
         zombify(ptr);
     }
 }
-void AutoLockL2::touch(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt){
-    AutoLockL2Data* ptr=std::static_pointer_cast<AutoLockL2Data>(
-        replacement_data).get();
-    // Update last touch timestamp
-    ptr->lastTouchTick = curTick();
-}
+
 void AutoLockL2::reset(const std::shared_ptr<ReplacementData>& replacement_data , const PacketPtr pkt){
     AutoLockL2Data* ptr=std::static_pointer_cast<AutoLockL2Data>(
         replacement_data).get();
-    // Set last touch timestamp
-    ptr->lastTouchTick = curTick();
+    AutoLockBase::reset(replacement_data,pkt);
     clear(ptr);
 
     //creating entry
@@ -256,58 +265,41 @@ void AutoLockL2::reset(const std::shared_ptr<ReplacementData>& replacement_data 
     DPRINTF(AutoLock, "l2 repl_entry[%lx,%i] created\n",
     ptr->addr,ptr->isZomby());
 }
+
 ReplaceableEntry* AutoLockL2::getVictim(const ReplacementCandidates& candidates) const
 {
-    // There must be at least one replacement candidate
     assert(candidates.size() > 0);
-
-    //
-    // Visit all candidates to find the default victim
-    ReplaceableEntry* victim = nullptr;
-    for (const auto& candidate : candidates) {
-        //skip candiate that have peer in l1
-        if (std::static_pointer_cast<AutoLockL2Data>(
-                    candidate->replacementData)->peers.empty()){
-            victim=candidate;break;
-        }
+    ReplacementCandidates filtered_candidates;
+    for(auto& candidate: candidates){
+            AutoLockL2Data* ptr=std::static_pointer_cast<AutoLockL2Data>(
+        candidate->replacementData).get();
+        if(ptr->evictable())
+            filtered_candidates.push_back(candidate);
     }
-    //Fiding another victim According to LRU
-    for (const auto& candidate : candidates) {
-        //skip candiate that have peer in l1
-        if (std::static_pointer_cast<AutoLockL2Data>(
-                    candidate->replacementData)->peers.empty()){
-
-            // Update victim entry if necessary
-
-            if (std::static_pointer_cast<AutoLockL2Data>(
-                        candidate->replacementData)->lastTouchTick <
-                    std::static_pointer_cast<AutoLockL2Data>(
-                        victim->replacementData)->lastTouchTick) {
-                victim = candidate;
-            }
-        }
+    ReplaceableEntry* victim=getBaseVictim(filtered_candidates);
+    if(!victim){
+        victim=getBaseVictim(candidates);
     }
-    if(!victim){//falling back to default behavior
-        victim = candidates[0];
-        for (const auto& candidate : candidates) {
-            // Update victim entry if necessary
-            if (std::static_pointer_cast<AutoLockL2Data>(
-                        candidate->replacementData)->lastTouchTick <
-                    std::static_pointer_cast<AutoLockL2Data>(
-                        victim->replacementData)->lastTouchTick) {
-                victim = candidate;
-            }
-        }
-    }
+
     panic_if(!victim,"No Victim found! what happened?");
 
     return victim;
 }
+
+
 std::shared_ptr<ReplacementData>
 AutoLockL2::instantiateEntry()
 {
-    return std::shared_ptr<ReplacementData>(new AutoLockL2Data());
+    return std::shared_ptr<ReplacementData>(new AutoLockL2Data(basePolicy));
 }
+
+std::shared_ptr<ReplacementData>
+AutoLockL1::instantiateEntry()
+{
+    return std::shared_ptr<ReplacementData>(new AutoLockL1Data(basePolicy));
+}
+
+
 
 } // namespace replacement_policy
 } // namespace gem5

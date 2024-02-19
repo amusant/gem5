@@ -33,7 +33,7 @@ SimObject('ReplacementPolicies.py', sim_objects=[
     'LFURP', 'LRURP', 'BIPRP', 'MRURP', 'RandomRP', 'BRRIPRP', 'SHiPRP',
     'SHiPMemRP', 'SHiPPCRP', 'TreePLRURP', 'WeightedLRURP'])
 SimObject('AutoLock.py', sim_objects=[
-    'AutoLockL1','AutoLockL2'])
+    'AutoLockL1','AutoLockL2','AutoLockBase'])
 Source('bip_rp.cc')
 Source('brrip_rp.cc')
 Source('dueling_rp.cc')
