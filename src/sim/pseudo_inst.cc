@@ -474,9 +474,10 @@ m5env(ThreadContext *tc, Addr vaddr, uint64_t len,
     if (env.find(varname)==env.end()) {
         return 0;
     }
-
     std::string out(env.at(varname));
-    virt_proxy.writeBlob(vaddr, (char*)(out.c_str()), out.length());
+    if(vaddr){
+        virt_proxy.writeBlob(vaddr, (char*)(out.c_str()), out.length());
+    }
     return (uint64_t)out.length();
 }
 
