@@ -107,7 +107,7 @@ class PCEventQueue : public PCEventScope
 
   protected:
     Map pcMap;
-
+    //return true if service should stop for this CPU cycle
     bool doService(Addr pc, ThreadContext *tc);
 
   public:
@@ -116,7 +116,9 @@ class PCEventQueue : public PCEventScope
 
     bool remove(PCEvent *event) override;
     bool schedule(PCEvent *event) override;
+
     //service return true if one of the event 
+    //want to exit servicing
     bool service(Addr pc, ThreadContext *tc)
     {
         if (pcMap.empty())
