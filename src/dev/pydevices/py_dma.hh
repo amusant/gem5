@@ -58,6 +58,7 @@ class PyDmaPort : public RequestPort, public Drainable
 
         PacketPtr createPacket();
     };
+    Tick sendFunctionalReq(PyDmaReqState *state);
 
     /** Send the next packet from a DMA request in atomic mode. */
     Tick sendAtomicReq(PyDmaReqState *state);

@@ -60,13 +60,11 @@ PyDmaPort::dmaAction(Packet::Command cmd, Addr addr, int size,
     // we have just created. For atomic this involves actually completing all
     // the requests.
 
-    //if (sys->isTimingMode()) {
-    //      
-    //    trySendTimingReq(&state);
-    //    simulate();// we have to simulate here until our packet is finish then
-    //    then using a simulation exitEventAsOurFinalEvent we can continue from here
-    //  (we also have to) 
-    //}else
+    if (sys->isTimingMode()) {
+      do{
+        delay+=sendFunctionalReq(&state);
+       }while (state.gen.next());
+    }else
     {
          const bool bypass = sys->bypassCaches();
         do{
@@ -129,6 +127,27 @@ PyDmaPort::sendAtomicReq(PyDmaReqState *state)
     
 }
 
+Tick
+PyDmaPort::sendFunctionalReq(PyDmaReqState *state)
+{
+    PacketPtr pkt = state->createPacket();
+    DPRINTF(PyDMA, "Sending  DMA for addr: %#x size: %d\n",
+            state->gen.addr(), state->gen.size());
+    sendFunctional(pkt);
+    if (gem5::debug::PyDMA){
+        std::string dataview;uint8_t* ptr=pkt->getPtr<uint8_t>();
+        char  buff[8];
+        for (int i = 0; i < pkt->getSize(); i++) {
+            snprintf(buff,8,"%hx,",ptr[i]);
+            dataview.append(buff);
+        }
+        DPRINTF(PyDMA, "Receive DMA for addr: %#x size: %d with (%s)\n",
+            state->gen.addr(), state->gen.size(),dataview);
+    }
+    
+    return handleRespPacket(pkt,0);
+    
+}
 
 
 
