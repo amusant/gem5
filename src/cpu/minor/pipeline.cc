@@ -128,6 +128,11 @@ Pipeline::evaluate()
     if(cpu.checkPowerState()){
         /** We tick the CPU to update the BaseCPU cycle counters */
         cpu.tick();
+    }else{
+        if (needToSignalDrained){
+            stop();
+            return;
+        }
     }
     /* Note that it's important to evaluate the stages in order to allow
      *  'immediate', 0-time-offset TimeBuffer activity to be visible from

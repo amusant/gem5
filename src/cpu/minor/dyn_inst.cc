@@ -113,9 +113,12 @@ MinorDynInst::reportData(std::ostream &os) const
 std::ostream &
 operator <<(std::ostream &os, const MinorDynInst &inst)
 {
+    if(inst.pc){
     os << inst.id << " pc: 0x"
         << std::hex << inst.pc->instAddr() << std::dec << " (";
-
+    }else{
+        os << inst.id << " pc: illegal (";
+    }
     if (inst.isFault())
         os << "fault: \"" << inst.fault->name() << '"';
     else if (inst.translationFault != NoFault)
