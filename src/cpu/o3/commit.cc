@@ -63,6 +63,7 @@
 #include "debug/ExecFaulting.hh"
 #include "debug/HtmCpu.hh"
 #include "debug/O3PipeView.hh"
+#include "debug/PCEvent.hh"
 #include "params/BaseO3CPU.hh"
 #include "sim/faults.hh"
 #include "sim/full_system.hh"
@@ -1066,6 +1067,9 @@ Commit::commitInsts()
 
                 head_inst->staticInst->advancePC(*pc[tid]);
 
+                //Checking inst commit Event after PC was incremented
+                //This prevent SingleStep to land on the same instruction
+                thread[tid]->comInstEventQueue.serviceEvents(thread[tid]->numInst);
                 // Keep track of the last sequence number commited
                 lastCommitedSeqNum[tid] = head_inst->seqNum;
 
@@ -1099,7 +1103,12 @@ Commit::commitInsts()
                     assert(!thread[tid]->noSquashFromTC &&
                            !thread[tid]->trapPending);
                     
-                    
+                    DPRINTF(PCEvent,
+                                "O3 Boundary on pc=0x%lx: µop:%i, last_µop:%i delayed:%i\n",
+                                pc[tid]->instAddr(),
+                                head_inst->isMicroop() ,
+                                head_inst->isLastMicroop(),
+                                head_inst->isDelayedCommit());
                     do {
                         oldpc = pc[tid]->instAddr();
                         if(thread[tid]->pcEventQueue.service(

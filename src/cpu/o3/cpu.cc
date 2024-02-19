@@ -448,7 +448,7 @@ CPU::tick()
     DPRINTF(O3CPU, "\n\nO3CPU: Ticking main, O3CPU.\n");
     assert(!switchedOut());
     assert(drainState() != DrainState::Drained);
-    checkPowerState();
+    
 
     ++baseStats.numCycles;
     updateCycleCounters(BaseCPU::CPU_STATE_ON);
@@ -480,7 +480,16 @@ CPU::tick()
         cleanUpRemovedInsts();
     }
 
+    bool powered_on=checkPowerState();
+    if(!powered_on && tickEvent.scheduled()){
+        deschedule(tickEvent);
+    }
     if (!tickEvent.scheduled()) {
+        if(!powered_on){
+            DPRINTF(O3CPU, "Powered off!\n");
+            // increment stat
+            lastRunningCycle = curCycle();
+        }
         if (_status == SwitchedOut) {
             DPRINTF(O3CPU, "Switched out!\n");
             // increment stat
@@ -1231,7 +1240,7 @@ CPU::instDone(ThreadID tid, const DynInstPtr &inst)
         cpuStats.committedInsts[tid]++;
 
         // Check for instruction-count-based events.
-        thread[tid]->comInstEventQueue.serviceEvents(thread[tid]->numInst);
+        //thread[tid]->comInstEventQueue.serviceEvents(thread[tid]->numInst);
     }
     thread[tid]->numOp++;
     thread[tid]->threadStats.numOps++;
