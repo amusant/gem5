@@ -149,15 +149,15 @@ def if_expr(cond, true_expr, false_expr):
 
 def src(index):
     def body(env):
-        ret = TimingExprSrcReg()
-        ret.index = index
-        return ret
+        #ret = TimingExprSrcReg()
+        #ret.index = index
+        return index
     return body
 
 def int_reg(reg):
     def body(env):
         ret =  TimingExprSrcReg()
-        ret.reg = reg(env)
+        ret.index = reg(env)
         return ret
     return body
 
