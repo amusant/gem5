@@ -142,6 +142,7 @@ class AutoLockBase : public Base{
       panic("SHOULD NOT BE USED\n");
     }
     ReplaceableEntry* getBaseVictim(const ReplacementCandidates& candidates) const;
+    ReplaceableEntry* getInvalidEntries(const ReplacementCandidates& candidates) const;
 };
 
 class AutoLockL2: public AutoLockBase

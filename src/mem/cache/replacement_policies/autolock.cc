@@ -86,18 +86,34 @@ void AutoLockBase::reset(const std::shared_ptr<ReplacementData>& replacement_dat
 //replacementData trickery
 ReplaceableEntry* AutoLockBase::getBaseVictim(const ReplacementCandidates& candidates) const{
     std::map<ReplaceableEntry*, std::shared_ptr<ReplacementData>> restoremap;
-    ReplaceableEntry* victim;
+
     for (const auto& candidate : candidates) {
         AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(candidate->replacementData).get();
         restoremap[candidate]=candidate->replacementData;
+        //loading the defautl replacement Data
         candidate->replacementData=ptr->base_policy_data;
     }
-    victim=basePolicy->getVictim(candidates);
+    ReplaceableEntry* victim=basePolicy->getVictim(candidates);
     //reverting
     for (auto& item:restoremap) {
         item.first->replacementData=item.second;
     }
     return victim; 
+}
+ReplaceableEntry* AutoLockBase::getInvalidEntries(const ReplacementCandidates& candidates) const{
+    for (const auto& candidate : candidates) {
+        AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(candidate->replacementData).get();
+        if(ptr->isZomby() && ptr->evictable()){
+            return candidate;
+        }
+    }
+    for (const auto& candidate : candidates) {
+        AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(candidate->replacementData).get();
+        if(!ptr->valid && ptr->evictable()){
+            return candidate;
+        }
+    }
+    return nullptr;
 }
 
 
@@ -119,7 +135,7 @@ AutoLockL1::invalidate(const std::shared_ptr<ReplacementData>& replacement_data)
     ptr->addr,ptr->isZomby());
     
     if(!l2peer->reset_peer(ptr)){
-        panic("L2 peer not reset while                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                invalidating l1 repl_entry[%lx,%i]", 
+        panic("L2 peer not reset while invalidating l1 repl_entry[%lx,%i]", 
         ptr->addr,ptr->isZomby());
     }
     ptr->clear();
@@ -156,10 +172,10 @@ AutoLockL1::reset(const std::shared_ptr<ReplacementData>& replacement_data, cons
 ReplaceableEntry*
 AutoLockL1::getVictim(const ReplacementCandidates& candidates) const
 {
-
-    //for (const auto& candidate : candidates) {
-    //    AutoLockData* ptr=std::static_pointer_cast<AutoLockData>(candidate->replacementData).get();
-    //}
+    ReplaceableEntry* temp=getInvalidEntries(candidates);
+    if(temp){
+        return temp;
+    }
     return getBaseVictim(candidates);
 }
 
@@ -269,7 +285,15 @@ void AutoLockL2::reset(const std::shared_ptr<ReplacementData>& replacement_data 
 ReplaceableEntry* AutoLockL2::getVictim(const ReplacementCandidates& candidates) const
 {
     assert(candidates.size() > 0);
+
+    //if there are invalid entry we can directly chose them
+    ReplaceableEntry* temp=getInvalidEntries(candidates);
+    if(temp){
+        return temp;
+    }
     ReplacementCandidates filtered_candidates;
+
+
     for(auto& candidate: candidates){
             AutoLockL2Data* ptr=std::static_pointer_cast<AutoLockL2Data>(
         candidate->replacementData).get();
@@ -277,6 +301,7 @@ ReplaceableEntry* AutoLockL2::getVictim(const ReplacementCandidates& candidates)
             filtered_candidates.push_back(candidate);
     }
     ReplaceableEntry* victim=getBaseVictim(filtered_candidates);
+    //panic_if(!victim,"No Victim found! what happened?");
     if(!victim){
         victim=getBaseVictim(candidates);
     }
