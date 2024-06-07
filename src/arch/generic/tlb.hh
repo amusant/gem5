@@ -120,11 +120,12 @@ class BaseTLB : public SimObject
      */
     virtual Port* getTableWalkerPort() { return NULL; }
 
-    void memInvalidate() { flushAll(); }
 
     TypeTLB type() const { return _type; }
 
     BaseTLB* nextLevel() const { return _nextLevel; }
+    public:
+    void memInvalidate() { flushAll(); }
 };
 
 /** Implementing the "&" bitwise operator for TypeTLB allows us to handle

@@ -200,6 +200,9 @@ class BaseTags : public ClockedObject
      */
     virtual CacheBlk *findBlock(Addr addr, bool is_secure) const;
 
+
+    virtual uint32_t numSets()const;
+    virtual unsigned numWays()const;;
     /**
      * Find a block given set and way.
      *

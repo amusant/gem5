@@ -1829,6 +1829,15 @@ BaseCache::memInvalidate()
     tags->forEachBlk([this](CacheBlk &blk) { invalidateVisitor(blk); });
 }
 
+
+void 
+BaseCache::invalidateSetWay(int set, int way,bool clean){
+    CacheBlk* blk=dynamic_cast<CacheBlk*>(tags->findBlockBySetAndWay(set,way));
+    if(blk){
+        if(clean)writebackVisitor(*blk);
+        if(clean)invalidateVisitor(*blk);
+    }
+}
 void
 BaseCache::memEvict()
 {

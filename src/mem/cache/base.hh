@@ -854,21 +854,7 @@ class BaseCache : public ClockedObject
      */
     PacketPtr writecleanBlk(CacheBlk *blk, Request::Flags dest, PacketId id);
 
-    /**
-     * Write back dirty blocks in the cache using functional accesses.
-     */
-    virtual void memWriteback() override;
 
-    /**
-     * Invalidates all blocks in the cache.
-     *
-     * @warn Dirty cache lines will not be written back to
-     * memory. Make sure to call functionalWriteback() first if you
-     * want the to write them to memory.
-     */
-    virtual void memInvalidate() override;
-
-   
     /**
      * Determine if there are any dirty blocks in the cache.
      *
@@ -1393,7 +1379,19 @@ class BaseCache : public ClockedObject
     void applyCacheFilter(CacheBlk* blk);
 
     public:
+    /**
+     * Write back dirty blocks in the cache using functional accesses.
+     */
+    virtual void memWriteback() override;
 
+    /**
+     * Invalidates all blocks in the cache.
+     *
+     * @warn Dirty cache lines will not be written back to
+     * memory. Make sure to call functionalWriteback() first if you
+     * want the to write them to memory.
+     */
+    virtual void memInvalidate() override;
     /**
      * Evict all the block that can be evicted 
      * (often equivalent of Writeback+invalidate)
@@ -1403,6 +1401,10 @@ class BaseCache : public ClockedObject
      * Invalidate a specific address;
     */
     void invalidateAddr(Addr addr);
+
+    unsigned getNumWays()const{return tags->numWays();}
+    uint32_t  getNumSets()const{return tags->numSets();}
+    void invalidateSetWay(int set, int way,bool clean);
     bool registerFilter(Addr addr);
     bool unregisterFilter(Addr addr);
     

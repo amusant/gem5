@@ -102,6 +102,8 @@ class BaseIndexingPolicy : public SimObject
      */
     typedef BaseIndexingPolicyParams Params;
 
+    uint32_t getNumSets(){return numSets;}
+    unsigned getNumWays(){return assoc;}
     /**
      * Construct and initialize this policy.
      */

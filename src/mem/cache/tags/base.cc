@@ -197,7 +197,12 @@ BaseTags::computeStats()
 
     forEachBlk([this](CacheBlk &blk) { computeStatsVisitor(blk); });
 }
-
+uint32_t BaseTags::numSets()const{
+    return indexingPolicy->getNumSets();
+};
+unsigned BaseTags::numWays()const{
+    return indexingPolicy->getNumWays();
+};
 std::string
 BaseTags::printBlk(CacheBlk &blk) const 
 {

@@ -314,6 +314,8 @@ class SimObject : public EventManager, public Serializable, public Drainable,
      *
      * @ingroup api_simobject
      */
+    public:
+
     virtual void memWriteback() {};
 
     /**
