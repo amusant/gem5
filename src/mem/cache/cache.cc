@@ -1393,8 +1393,8 @@ Cache::recvFunctionalSnoop(PacketPtr pkt)
     if (!inRange(pkt->getAddr())) {
         return;
     }
-    CacheBlk *blk = tags->findBlock(pkt->getAddr(), pkt->isSecure());
-    handleSnoop(pkt, blk, false, false, false);
+    //CacheBlk *blk = tags->findBlock(pkt->getAddr(), pkt->isSecure());
+    //handleSnoop(pkt, blk, false, false, false);
     BaseCache::recvFunctionalSnoop(pkt);
 }
 
