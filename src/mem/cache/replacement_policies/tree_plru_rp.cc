@@ -35,6 +35,7 @@
 #include "mem/cache/replacement_policies/tree_plru_rp.hh"
 
 #include <cmath>
+#include <algorithm>
 
 #include "base/intmath.hh"
 #include "base/logging.hh"
@@ -167,6 +168,41 @@ const
     // A reset has the same functionality of a touch
     touch(replacement_data);
 }
+uint64_t TreePLRU::tree_find_victim(const PLRUTree* tree,uint64_t tree_index,
+const std::vector<uint64_t> candidates_index)const
+{
+    if(tree_index < tree->size()){
+        uint64_t right_index=rightSubtreeIndex(tree_index);
+        uint64_t left_index=leftSubtreeIndex(tree_index);
+
+        // Go to the next tree entry
+        if (tree->at(tree_index)) {//prefer right
+            tree_index = tree_find_victim(tree,right_index,candidates_index);
+            if(tree_index >= tree->size()){//index outside of tree are leaf index
+                return tree_index;
+            }else{//righ don't exist so we chose left
+                return tree_find_victim(tree,left_index,candidates_index);
+            }
+        } else {//prefer left
+             tree_index = tree_find_victim(tree,left_index,candidates_index);
+            if(tree_index >=tree->size()){//index outside of tree are leaf index
+                return tree_index;
+            }else{//left don't exist so we chose right
+                return tree_find_victim(tree,right_index,candidates_index);
+            }
+        }
+    }else{//we reached a leaf we just have to check t exist 
+        // The tree index is currently at the leaf of the victim displaced by the
+        // number of non-leaf nodes
+        //uint64_t out=tree_index - (numLeaves - 1);
+        if(std::find(candidates_index.begin(),candidates_index.end(),tree_index)!=candidates_index.end()){
+            return tree_index;
+        }else{
+            return 0;//illegal leaf index
+        }
+        
+    }
+}
 
 ReplaceableEntry*
 TreePLRU::getVictim(const ReplacementCandidates& candidates) const
@@ -177,23 +213,22 @@ TreePLRU::getVictim(const ReplacementCandidates& candidates) const
     // Get tree
     const PLRUTree* tree = std::static_pointer_cast<TreePLRUReplData>(
             candidates[0]->replacementData)->tree.get();
-
+    std::vector<uint64_t> candidates_index(candidates.size());
+    std::transform(candidates.begin(),candidates.end(),candidates_index.begin(),
+        [](auto c){return std::static_pointer_cast<TreePLRUReplData>(
+            c->replacementData)->index;});
     // Index of the tree entry we are currently checking. Start with root.
     uint64_t tree_index = 0;
 
     // Parse tree
-    while (tree_index < tree->size()) {
-        // Go to the next tree entry
-        if (tree->at(tree_index)) {
-            tree_index = rightSubtreeIndex(tree_index);
-        } else {
-            tree_index = leftSubtreeIndex(tree_index);
-        }
-    }
+    tree_index=tree_find_victim(tree,tree_index,candidates_index);
 
-    // The tree index is currently at the leaf of the victim displaced by the
-    // number of non-leaf nodes
-    return candidates[tree_index - (numLeaves - 1)];
+    auto candidate=std::find_if(candidates.begin(),candidates.end(),
+    [&](auto c){return std::static_pointer_cast<TreePLRUReplData>(
+            c->replacementData)->index==tree_index;});
+
+    panic_if(candidate==candidates.end(), "Candidates outside of list:%ul",tree_index);
+    return *candidate;
 }
 
 std::shared_ptr<ReplacementData>

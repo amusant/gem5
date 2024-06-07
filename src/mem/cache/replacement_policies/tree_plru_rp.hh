@@ -186,7 +186,8 @@ class TreePLRU : public Base
      */
     void reset(const std::shared_ptr<ReplacementData>& replacement_data) const
                                                                      override;
-
+    uint64_t tree_find_victim(const PLRUTree* tree,uint64_t tree_index,
+      const std::vector<uint64_t> candidates_index) const;
     /**
      * Find replacement victim using TreePLRU bits. It is assumed that all
      * candidates share the same replacement data tree.
