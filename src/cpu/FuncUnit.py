@@ -95,6 +95,7 @@ class OpClass(Enum):
         "FloatMemWrite",
         "IprAccess",
         "InstPrefetch",
+        "MiscReg"
     ]
 
 
