@@ -36,7 +36,7 @@
 
 #include "mem/cache/replacement_policies/base.hh"
 #include "sim/system.hh"
-
+#include <numeric>
 namespace gem5 {
 struct AutoLockL1Params;
 struct AutoLockL2Params;
@@ -71,6 +71,9 @@ struct AutoLockData : public ReplacementData
   AutoLockData(Base * basePolicy) :  basePolicy(basePolicy),addr(-1),valid(false){
     base_policy_data=basePolicy->instantiateEntry();
   }
+  virtual std::string debug_info(){
+     return csprintf("");
+  }
 };
 struct AutoLockL2Data : public AutoLockData
 {
@@ -81,18 +84,23 @@ struct AutoLockL2Data : public AutoLockData
          */
         bool evictable()override{return peers.empty();}
         AutoLockL2Data(Base * basePolicy) : AutoLockData(basePolicy),peers(){}
-        
+        std::string debug_info()override;
 };
 struct AutoLockL1Data : public AutoLockData
 {
         AutoLockL2Data* l2peer;
+        std::string l1name;
         /**
          * Default constructor. Invalidate data.
          */
         void zombify();
         void clear();
         
-        AutoLockL1Data(Base * basePolicy) : AutoLockData(basePolicy),l2peer(nullptr){}
+        AutoLockL1Data(Base * basePolicy,std::string _l1name) : 
+        AutoLockData(basePolicy),l2peer(nullptr),l1name(_l1name)
+        {
+          
+        }
 };
 
 

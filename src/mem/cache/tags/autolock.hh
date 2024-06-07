@@ -102,7 +102,7 @@ class AutoLockTags : public BaseTags
     virtual std::string printBlk(CacheBlk &blk)const override
     {
         replacement_policy::AutoLockData* ptr=std::static_pointer_cast<replacement_policy::AutoLockData>(blk.replacementData).get();
-        return csprintf("autolocked: %i ",!ptr->evictable())+integratedTags->printBlk(blk);
+        return ptr->debug_info()+integratedTags->printBlk(blk);
     }
     /**
      * Initialize blocks as CacheBlk instances.

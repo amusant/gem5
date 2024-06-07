@@ -60,6 +60,21 @@ void AutoLockL1Data::clear(){
     //invalidating
     basePolicy->invalidate(base_policy_data);
 }
+std::string AutoLockL2Data::debug_info(){
+    std::vector<std::string> n_vec{};
+    for(auto p: peers){
+      if(std::find(n_vec.begin(),n_vec.end(),p->l1name)
+      == n_vec.end()){
+        n_vec.push_back(p->l1name);
+      }
+    }
+    std::string al_src{""};
+    for(auto s:n_vec){
+        al_src+=(s+", ");
+    }
+      return csprintf("autolocked: %i, (%s)",!evictable(),al_src);
+}
+        
 
 AutoLockBase:: AutoLockBase(const Params &p):Base(p){
     assert(p.policy);
@@ -321,7 +336,18 @@ AutoLockL2::instantiateEntry()
 std::shared_ptr<ReplacementData>
 AutoLockL1::instantiateEntry()
 {
-    return std::shared_ptr<ReplacementData>(new AutoLockL1Data(basePolicy));
+    std::string l1name{""};
+    //only keeping the first letter and figure in SimObject
+    for(auto c:name()){
+        if(c=='.' || l1name.size()==0){
+            l1name.push_back(c);
+        }else if(l1name.back()=='.'){
+             l1name.push_back(c);
+        }else if(std::isdigit(c)){
+          l1name.push_back(c);
+        }
+    }
+    return std::shared_ptr<ReplacementData>(new AutoLockL1Data(basePolicy,l1name));
 }
 
 
