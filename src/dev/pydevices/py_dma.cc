@@ -64,8 +64,7 @@ PyDmaPort::dmaAction(Packet::Command cmd, Addr addr, int size,
       do{
         delay+=sendFunctionalReq(&state);
        }while (state.gen.next());
-    }else
-    {
+    }else{
          const bool bypass = sys->bypassCaches();
         do{
              delay+=bypass ? sendAtomicBdReq(&state) : sendAtomicReq(&state);
