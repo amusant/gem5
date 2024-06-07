@@ -35,12 +35,11 @@
 
 from m5.params import *
 from m5.proxy import *
-
 from m5.SimObject import SimObject
 from m5.objects.ArmPMU import ArmPMU
 from m5.objects.ArmSystem import SveVectorLength, ArmRelease
 from m5.objects.BaseISA import BaseISA
-
+from m5.objects.Cache import Cache
 # Enum for DecoderFlavor
 class DecoderFlavor(Enum):
     vals = ["Generic"]
@@ -70,6 +69,9 @@ class ArmISA(BaseISA):
 
     system = Param.System(Parent.any, "System this ISA object belongs to")
 
+    icache=Param.Cache(NULL, "icache associated with this CPU")
+    dcaches=VectorParam.Cache([],"list of dcaches for DC CSW instructions")
+    #
     pmu = Param.ArmPMU(NULL, "Performance Monitoring Unit")
     decoderFlavor = Param.DecoderFlavor(
         "Generic", "Decoder flavor specification"
@@ -79,6 +81,7 @@ class ArmISA(BaseISA):
         ArmDefaultSERelease(), "Set of features/extensions to use in SE mode"
     )
 
+    
     # If no MIDR value is provided, 0x0 is treated by gem5 as follows:
     # When 'highest_el_is_64' (AArch64 support) is:
     #   True  -> Cortex-A57 TRM r0p0 MIDR is used

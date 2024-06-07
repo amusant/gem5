@@ -79,7 +79,7 @@ RegClass floatRegClass(FloatRegClass, FloatRegClassName, 0, debug::FloatRegs);
 } // anonymous namespace
 
 ISA::ISA(const Params &p) : BaseISA(p), system(NULL),
-    _decoderFlavor(p.decoderFlavor), pmu(p.pmu), impdefAsNop(p.impdef_nop),
+    _decoderFlavor(p.decoderFlavor), pmu(p.pmu), icache(p.icache),dcaches(p.dcaches),impdefAsNop(p.impdef_nop),
     afterStartup(false)
 {
     _regClasses.push_back(&flatIntRegClass);
@@ -1179,6 +1179,7 @@ ISA::setMiscReg(RegIndex idx, RegVal val)
         idx = redirectRegVHE(idx);
 
         switch (unflattenMiscReg(idx)) {
+        
           case MISCREG_CPACR:
             {
 
@@ -1764,6 +1765,44 @@ ISA::setMiscReg(RegIndex idx, RegVal val)
           case MISCREG_HIFAR: // alias for secure IFAR
             idx = MISCREG_IFAR_S;
             break;
+          case MISCREG_ICIALLUIS:
+          case MISCREG_ICIALLU:
+          case MISCREG_IC_IALLUIS:
+          case MISCREG_IC_IALLU:
+            
+            if(icache){
+              DPRINTF(MiscRegs,"ICIALLU(IS) icache: %s\n",icache->name());
+              icache->memInvalidate();
+            }
+          break;
+          case MISCREG_DCCSW:
+          case MISCREG_DCISW:
+          case MISCREG_DC_CSW_Xt:
+          case MISCREG_DC_CISW_Xt:
+          case MISCREG_DC_ISW_Xt:
+          case MISCREG_DCCISW:
+            {
+              bool clean= true;
+              Cache* dcache=nullptr;
+              int level=(val>>1)&0x7;
+              if(level<dcaches.size()){
+               dcache=dcaches[level];
+              }
+              if(dcache){
+                int line=system->cacheLineSize();
+                int assoc=dcache->getNumWays();
+                int numSets=dcache->getNumSets();
+                int set=((val/line)%numSets);
+                int way=(val/(0x100000000/assoc)%assoc);
+                dcache->invalidateSetWay(set,way,clean);
+                DPRINTF(MiscRegs,"Clean Invalidate Set Way:%lx, set:%x way:%x level:%i\n"
+                ,val,set,way,level);
+              }else{
+                warn("dcache(l:%i) undefined for DC CSW, CISW, ISW definition\n",level);
+              }
+              
+            }
+          break;
           case MISCREG_ATS1CPR:
             addressTranslation(MMU::S1CTran, BaseMMU::Read, 0, val);
             return;

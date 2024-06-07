@@ -55,6 +55,7 @@
 #include "debug/Checkpoint.hh"
 #include "enums/DecoderFlavor.hh"
 #include "sim/sim_object.hh"
+#include "mem/cache/cache.hh"
 
 namespace gem5
 {
@@ -80,6 +81,9 @@ namespace ArmISA
 
         // PMU belonging to this ISA
         BaseISADevice *pmu;
+        //icache and dcaches for ICIALLU(IS) and DC CSW
+        Cache* icache;
+        std::vector<Cache*> dcaches;
 
         // Generic timer interface belonging to this ISA
         std::unique_ptr<BaseISADevice> timer;
