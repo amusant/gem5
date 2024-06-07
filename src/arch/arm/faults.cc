@@ -618,8 +618,9 @@ ArmFault::invoke32(ThreadContext *tc, const StaticInstPtr &inst)
     }
 
     Addr new_pc = getVector(tc);
-    DPRINTF(Faults, "Invoking Fault:%s cpsr:%#x PC:%#x lr:%#x newVec: %#x "
-            "%s\n", name(), cpsr, cur_pc, tc->getReg(int_reg::Lr),
+    DPRINTFS(Faults,tc->getCpuPtr(),"Invoking Fault:%s cpsr:%#x PC:%#x lr:%#x newVec: %#x "
+            "%s\n",
+            name(), cpsr, cur_pc, tc->getReg(int_reg::Lr),
             new_pc, arm_inst ? csprintf("inst: %#x", arm_inst->encoding()) :
             std::string());
     PCState pc(new_pc);
@@ -713,8 +714,9 @@ ArmFault::invoke64(ThreadContext *tc, const StaticInstPtr &inst)
 
     // Set PC to start of exception handler
     Addr new_pc = purifyTaggedAddr(vec_address, tc, toEL, true);
-    DPRINTF(Faults, "Invoking Fault (AArch64 target EL):%s cpsr:%#x PC:%#x "
-            "elr:%#x newVec: %#x %s\n", name(), cpsr, curr_pc, ret_addr,
+    DPRINTFS(Faults,tc->getCpuPtr(), "Invoking Fault (AArch64 target EL):%s cpsr:%#x PC:%#x "
+            "elr:%#x newVec: %#x %s\n",
+             name(), cpsr, curr_pc, ret_addr,
             new_pc, arm_inst ? csprintf("inst: %#x", arm_inst->encoding()) :
             std::string());
     PCState pc(new_pc);
@@ -780,7 +782,7 @@ Reset::invoke(ThreadContext *tc, const StaticInstPtr &inst)
         tc->getCpuPtr()->clearInterrupts(tc->threadId());
         tc->clearArchRegs();
     }
-    DPRINTF(Faults, "Invoking Fault : Reset\n");
+    DPRINTFS(Faults,tc->getCpuPtr(),"Invoking Fault : Reset\n");
     if (!ArmSystem::highestELIs64(tc)) {
         ArmFault::invoke(tc, inst);
         tc->setMiscReg(MISCREG_VMPIDR,
@@ -1084,7 +1086,7 @@ AbortFault<T>::invoke(ThreadContext *tc, const StaticInstPtr &inst)
             } else {
                 // Unimplemented code option, not seen in testing.  May need
                 // extension according to the manual exceprt above.
-                DPRINTF(Faults, "Warning: Incomplete translation method "
+                DPRINTFS(Faults,tc->getCpuPtr(), "Warning: Incomplete translation method "
                         "override detected.\n");
             }
             if (override_LPAE)
@@ -1128,7 +1130,7 @@ AbortFault<T>::invoke(ThreadContext *tc, const StaticInstPtr &inst)
             tc->setMiscReg(T::FsrIndex, fsr);
             tc->setMiscReg(T::FarIndex, faultAddr);
         }
-        DPRINTF(Faults, "Abort Fault source=%#x fsr=%#x faultAddr=%#x "\
+        DPRINTFS(Faults,tc->getCpuPtr(), "Abort Fault source=%#x fsr=%#x faultAddr=%#x "\
                 "tranMethod=%#x\n", source, fsr, faultAddr, tranMethod);
     } else {  // AArch64
         // Set the FAR register.  Nothing else to do if we are in AArch64 state
@@ -1139,7 +1141,7 @@ AbortFault<T>::invoke(ThreadContext *tc, const StaticInstPtr &inst)
             tc->setMiscReg(AbortFault<T>::getFaultAddrReg64(), OVAddr);
             tc->setMiscReg(MISCREG_HPFAR_EL2, bits(faultAddr, 47, 12) << 4);
 
-            DPRINTF(Faults, "Abort Fault (Stage 2) VA: 0x%x IPA: 0x%x\n",
+            DPRINTFS(Faults,tc->getCpuPtr(), "Abort Fault (Stage 2) VA: 0x%x IPA: 0x%x\n",
                     OVAddr, faultAddr);
         } else {
             tc->setMiscReg(AbortFault<T>::getFaultAddrReg64(), faultAddr);
@@ -1783,7 +1785,7 @@ SoftwareStepFault::iss() const
 void
 ArmSev::invoke(ThreadContext *tc, const StaticInstPtr &inst)
 {
-    DPRINTF(Faults, "Invoking ArmSev Fault\n");
+    DPRINTFS(Faults, tc->getCpuPtr(),"Invoking ArmSev Fault\n");
     if (!FullSystem)
         return;
 

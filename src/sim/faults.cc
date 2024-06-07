@@ -59,7 +59,7 @@ FaultBase::invoke(ThreadContext *tc, const StaticInstPtr &inst)
 {
     panic_if(!FullSystem, "fault (%s) detected @ PC %s",
              name(), tc->pcState());
-    DPRINTF(Faults, "Fault %s at PC: %s\n", name(), tc->pcState());
+    DPRINTFS(Faults,tc->getCpuPtr(), "Fault %s at PC: %s\n", name(), tc->pcState());
 }
 
 void

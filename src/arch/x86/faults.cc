@@ -67,7 +67,7 @@ X86FaultBase::invoke(ThreadContext *tc, const StaticInstPtr &inst)
     }
 
     PCState pc = tc->pcState().as<PCState>();
-    DPRINTF(Faults, "RIP %#x: vector %d: %s\n", pc.pc(), vector, describe());
+    DPRINTFS(Faults,tc->getCpuPtr(), "%s:RIP %#x: vector %d: %s\n",name(), pc.pc(), vector, describe());
     using namespace X86ISAInst::rom_labels;
     HandyM5Reg m5reg = tc->readMiscRegNoEffect(misc_reg::M5Reg);
     MicroPC entry;
@@ -182,7 +182,7 @@ PageFault::describe() const
 void
 InitInterrupt::invoke(ThreadContext *tc, const StaticInstPtr &inst)
 {
-    DPRINTF(Faults, "Init interrupt.\n");
+    DPRINTFS(Faults,tc->getCpuPtr(), "%s:Init interrupt.\n",name());
     // The otherwise unmodified integer registers should be set to 0.
     for (int index = 0; index < int_reg::NumArchRegs; index++) {
         tc->setReg(intRegClass[index], (RegVal)0);
@@ -300,7 +300,7 @@ InitInterrupt::invoke(ThreadContext *tc, const StaticInstPtr &inst)
 void
 StartupInterrupt::invoke(ThreadContext *tc, const StaticInstPtr &inst)
 {
-    DPRINTF(Faults, "Startup interrupt with vector %#x.\n", vector);
+    DPRINTFS(Faults,tc->getCpuPtr(), "%s:Startup interrupt with vector %#x.\n",name(), vector);
     HandyM5Reg m5Reg = tc->readMiscReg(misc_reg::M5Reg);
     if (m5Reg.mode != LegacyMode || m5Reg.submode != RealMode) {
         panic("Startup IPI recived outside of real mode. "
