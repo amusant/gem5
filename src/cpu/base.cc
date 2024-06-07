@@ -698,12 +698,14 @@ BaseCPU::getCurrentInstCount(ThreadID tid)
 void
 BaseCPU::resume(ThreadID tid)
 {
-    return threadContexts[tid]->activate();
+    if(!switchedOut())
+        return threadContexts[tid]->activate();
 }
 void
 BaseCPU::suspend(ThreadID tid)
 {
-    return threadContexts[tid]->suspend();
+    if(!switchedOut())
+        return threadContexts[tid]->suspend();
 }
 
 AddressMonitor::AddressMonitor()
