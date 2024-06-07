@@ -329,7 +329,8 @@ let {{
         XDest = MiscOp1_ud;
     '''
     mrsIop = ArmInstObjParams("mrs", "Mrs64", "RegMiscRegImmOp64",
-                              mrsCode,
+                              {"code": mrsCode,
+                              "op_class": "MiscRegOp"},
                               ["IsSerializeBefore"])
     header_output += RegMiscRegOp64Declare.subst(mrsIop)
     decoder_output += RegMiscRegOp64Constructor.subst(mrsIop)
@@ -347,7 +348,8 @@ let {{
         MiscDest_ud = XOp1;
     '''
     msrIop = ArmInstObjParams("msr", "Msr64", "MiscRegRegImmOp64",
-                              msrCode,
+                              {"code": msrCode,
+                              "op_class": "MiscRegOp"},
                               ["IsSerializeAfter", "IsNonSpeculative"])
     header_output += MiscRegRegOp64Declare.subst(msrIop)
     decoder_output += MiscRegRegOp64Constructor.subst(msrIop)
@@ -541,7 +543,8 @@ let {{
 
         '''
         msrIop = ArmInstObjParams("msr", inst_name, "MiscRegImmOp64",
-                                  msrImmPermission + code,
+                                  {"code": msrImmPermission + code,
+                                  "op_class": "MiscRegOp"},
                                   ["IsSerializeAfter", "IsNonSpeculative"])
         header_output += MiscRegOp64Declare.subst(msrIop)
         decoder_output += MiscRegOp64Constructor.subst(msrIop)
