@@ -99,6 +99,8 @@ MemCmd::commandInfo[] =
      * dirty. */
     { {IsWrite, IsRequest, IsEviction, HasData, FromCache},
             InvalidCmd, "WritebackClean" },
+    { {IsWrite, IsRequest, IsEviction, HasData,IsInvalidate, FromCache},
+            InvalidCmd, "WritebackInvalidate" },
     /* WriteClean - This allows a cache to write a dirty block to a memory
        below without evicting its copy. */
     { {IsWrite, IsRequest, HasData, FromCache}, InvalidCmd, "WriteClean" },

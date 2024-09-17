@@ -92,6 +92,7 @@ class MemCmd
         WriteCompleteResp,
         WritebackDirty,
         WritebackClean,
+        WritebackInvalidate,
         WriteClean,            // writes dirty data below without evicting
         CleanEvict,
         SoftPFReq,
