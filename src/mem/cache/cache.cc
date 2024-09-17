@@ -197,25 +197,30 @@ Cache::doWritebacks(PacketList& writebacks, Tick forward_time)
         // Call isCachedAbove for Writebacks, CleanEvicts and
         // WriteCleans to discover if the block is cached above.
         if (isCachedAbove(wbPkt)) {
-            if (wbPkt->cmd == MemCmd::CleanEvict) {
-                // Delete CleanEvict because cached copies exist above. The
-                // packet destructor will delete the request object because
-                // this is a non-snoop request packet which does not require a
-                // response.
-                delete wbPkt;
-            } else if (wbPkt->cmd == MemCmd::WritebackClean) {
-                // clean writeback, do not send since the block is
-                // still cached above
-                assert(writebackClean);
-                delete wbPkt;
-            } else {
-                assert(wbPkt->cmd == MemCmd::WritebackDirty ||
-                       wbPkt->cmd == MemCmd::WriteClean);
-                // Set BLOCK_CACHED flag in Writeback and send below, so that
-                // the Writeback does not reset the bit corresponding to this
-                // address in the snoop filter below.
-                wbPkt->setBlockCached();
+            if(wbInvalideAbove){
+                cleanInvalidateAbove(wbPkt);
                 allocateWriteBuffer(wbPkt, forward_time);
+            }else {
+                if (wbPkt->cmd == MemCmd::CleanEvict) {
+                    // Delete CleanEvict because cached copies exist above. The
+                    // packet destructor will delete the request object because
+                    // this is a non-snoop request packet which does not require a
+                    // response.
+                    delete wbPkt;
+                } else if (wbPkt->cmd == MemCmd::WritebackClean) {
+                    // clean writeback, do not send since the block is
+                    // still cached above
+                    assert(writebackClean);
+                    delete wbPkt;
+                } else {
+                    assert(wbPkt->cmd == MemCmd::WritebackDirty ||
+                           wbPkt->cmd == MemCmd::WriteClean);
+                    // Set BLOCK_CACHED flag in Writeback and send below, so that
+                    // the Writeback does not reset the bit corresponding to this
+                    // address in the snoop filter below.
+                    wbPkt->setBlockCached();
+                    allocateWriteBuffer(wbPkt, forward_time);
+                }
             }
         } else {
             // If the block is not cached above, send packet below. Both
@@ -237,7 +242,13 @@ Cache::doWritebacksAtomic(PacketList& writebacks)
         // isCachedAbove returns true we set BLOCK_CACHED flag in Writebacks
         // and discard CleanEvicts.
         if (isCachedAbove(wbPkt, false)) {
-            if (wbPkt->cmd == MemCmd::WritebackDirty ||
+            if(wbInvalideAbove){
+                
+                cleanInvalidateAbove(wbPkt,false);
+                //reseting BLOCK_CACHED (it is no longer the case)
+                wbPkt->clearBlockCached();
+                memSidePort.sendAtomic(wbPkt);
+            }else if (wbPkt->cmd == MemCmd::WritebackDirty ||
                 wbPkt->cmd == MemCmd::WriteClean) {
                 // Set BLOCK_CACHED flag in Writeback and send below,
                 // so that the Writeback does not reset the bit
@@ -1423,6 +1434,29 @@ Cache::isCachedAbove(PacketPtr pkt, bool is_timing)
     } else {
         cpuSidePort.sendAtomicSnoop(pkt);
         return pkt->isBlockCached();
+    }
+}
+void Cache::cleanInvalidateAbove(PacketPtr pkt, bool is_timing){
+  if (!forwardSnoops)
+        return;
+
+    if (is_timing) {
+        Packet snoop_pkt(pkt->req,MemCmd::WritebackInvalidate);
+        snoop_pkt.setExpressSnoop();
+        // Assert that packet is either Writeback or CleanEvict and not a
+        // prefetch request because prefetch requests need an MSHR and may
+        // generate a snoop response.
+        snoop_pkt.senderState = nullptr;
+        cpuSidePort.sendTimingSnoopReq(&snoop_pkt);
+        // Writeback/CleanEvict snoops do not generate a snoop response.
+        assert(!(snoop_pkt.cacheResponding()));
+        return ;
+    } else {
+        MemCmd cmd=pkt->cmd;
+        pkt->cmd=MemCmd::WritebackInvalidate;
+        cpuSidePort.sendAtomicSnoop(pkt);
+        pkt->cmd=cmd;
+        return ;
     }
 }
 

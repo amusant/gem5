@@ -159,6 +159,8 @@ class Cache : public BaseCache
      */
     bool isCachedAbove(PacketPtr pkt, bool is_timing = true);
 
+    void cleanInvalidateAbove(PacketPtr pkt, bool is_timing=true);
+
   public:
     /** Instantiates a basic cache object. */
     Cache(const CacheParams &p);

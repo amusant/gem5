@@ -680,6 +680,12 @@ class BaseCache : public ClockedObject
      */
     const bool writebackClean;
 
+    /*
+    Force writeback to invalidate the line in in all cache above
+    (on CPU side)
+    */
+
+    const bool  wbInvalideAbove;
     /**
      * Writebacks from the tempBlock, resulting on the response path
      * in atomic mode, must happen after the call to recvAtomic has
