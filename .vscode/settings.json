@@ -90,7 +90,8 @@
         "scoped_allocator": "cpp",
         "hash_set": "cpp",
         "*.in": "cpp",
-        "any": "cpp"
+        "any": "cpp",
+        "source_location": "cpp"
     },
     "C_Cpp.default.includePath": [
         "src",
