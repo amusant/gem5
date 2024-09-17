@@ -125,6 +125,7 @@ class WholeTranslationState
             }
             mainReq->setFlags(sreqLow->getFlags());
             mainReq->setFlags(sreqHigh->getFlags());
+            mainReq->_mmu_translation_info=sreqLow->_mmu_translation_info;
         }
         return outstanding == 0;
     }

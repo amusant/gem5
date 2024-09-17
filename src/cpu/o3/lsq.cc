@@ -911,9 +911,10 @@ LSQ::SplitDataRequest::finish(const Fault &fault, const RequestPtr &req,
     numInTranslationFragments--;
     numTranslatedFragments++;
 
-    if (fault == NoFault)
+    if (fault == NoFault){
         _mainReq->setFlags(req->getFlags());
-
+        _mainReq->_mmu_translation_info=req->_mmu_translation_info;
+    }
     if (numTranslatedFragments == _reqs.size()) {
         if (_inst->isSquashed()) {
             squashTranslation();
