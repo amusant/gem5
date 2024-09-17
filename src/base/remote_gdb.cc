@@ -209,47 +209,8 @@ class HardWatchpoint : public MMUWatchPoint
 {
   private:
     //this is the breakpoint that is setup by the watchpoint
-    class WatchBreakpoint : public PCEvent
-    {
-        BaseRemoteGDB *gdb;
-        HardWatchpoint * wtchpt;
-        public:
-        char stopReason[32];
-         WatchBreakpoint(BaseRemoteGDB *_gdb, PCEventScope *s, HardWatchpoint * _wtchpt,Addr pc)
-            : PCEvent(s, "WatchBreakPoint Event", pc),
-            gdb(_gdb),wtchpt(_wtchpt)
-        {
-            stopReason[0]=0;
-            DPRINTF(GDBMisc, "creating watchpoint breakpoint at %#x\n", evpc);
-        }
-
-        const std::string name() const override { return gdb->name() + ".wtbkpt"; }
-        void clean(){
-            if(wtchpt){
-                wtchpt->bkpt=nullptr;
-            }
-            //detaching the breakpoint from the watchpoint 
-            //avoiding any deletion that would come because of it
-            wtchpt=nullptr;
-        }
-        bool
-        process(ThreadContext *tc) override
-        {
-            DPRINTF(GDBMisc, "handling watchpoint breakpoint at %#x r:%s\n", pc(),stopReason);
-            //if (tc == gdb->tc)
-            clean();//anticipating the delete after the trap,
-            delete this;
-            return gdb->trap(tc->contextId(), GDBSignal::TRAP,stopReason);
-            
-        }
-        
-        ~WatchBreakpoint(){
-            clean();
-        }
-        };
     BaseRemoteGDB *gdb;
     BaseMMU::Mode triggering_access;
-    WatchBreakpoint *bkpt;
 
   public:
     int refcount;
@@ -260,7 +221,7 @@ class HardWatchpoint : public MMUWatchPoint
     HardWatchpoint(BaseRemoteGDB *_gdb, MMUWatchScope *s, AddrRange addrRange,
         BaseMMU::Mode access)
         : MMUWatchPoint(s, "HardWatchpoint Event", addrRange),
-          gdb(_gdb), triggering_access(access),bkpt(nullptr),refcount(0)
+          gdb(_gdb), triggering_access(access),refcount(0)
     {
         DPRINTF(GDBMisc, "creating hardware watchpoint at %#x\n", addr());
     }
@@ -274,21 +235,18 @@ class HardWatchpoint : public MMUWatchPoint
             DPRINTF(GDBMisc,
                 "handling hardware watchpoint at addr=%#x triggered at pc=%#x(%#x)\n",
                 addr(),pc,tc->pcState().instAddr());
-            if(!bkpt){
-                bkpt = new WatchBreakpoint(this->gdb, (PCEventScope*)tc,this, pc);
-            }else if(bkpt->pc()!=pc){
-                delete bkpt;//automatically removes it from its scope
-                bkpt = new WatchBreakpoint(this->gdb, (PCEventScope*)tc,this, pc);
-            }
-            if(stopReasonFmt)
-                    snprintf(bkpt->stopReason,32,stopReasonFmt,laddr);
+
+                char stopreason[32]="";
+                if(stopReasonFmt)
+                    snprintf(stopreason,32,stopReasonFmt,laddr);
+                gdb->scheduleTrapEvent(tc->contextId(),GDBSignal::TRAP,0,stopreason);
+
             return true;
         }
         return false;
     }
     ~HardWatchpoint(){
-        if(bkpt)
-            delete bkpt;//automatically removes it from its scope
+        
     }
 };
 namespace {
