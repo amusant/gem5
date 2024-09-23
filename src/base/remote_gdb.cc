@@ -639,8 +639,12 @@ BaseRemoteGDB::trap(ContextID id, GDBSignal sig,const std::string& stopReason)
             send("OK");
     }else{
         if(monitorPending){
-            send("OK");
-            monitorPending=false;
+            //postponing trap
+            scheduleTrapEvent(id,sig,1,stopReason);
+            DPRINTF(GDBMisc,"Postponing trap because of pending monitor\n");
+            //send("OK");
+            //monitorPending=false;
+            return true;
         }
         pendingStopReason=stopReason;
         sendTPacket(sig,id,stopReason);
@@ -1046,7 +1050,7 @@ BaseRemoteGDB::insertHardBreak(Addr addr, size_t kind)
     DPRINTF(GDBMisc, "Inserting hardware breakpoint at %#x\n", addr);
 
     HardBreakpoint *&bkpt = hardBreakMap[addr];
-    if (bkpt == 0){
+    if (bkpt == NULL){
         bkpt = new HardBreakpoint(this, sys, addr);
         bkpt->len=kind;
     }
