@@ -41,6 +41,7 @@
 #ifndef __ARCH_ARM_ISA_HH__
 #define __ARCH_ARM_ISA_HH__
 
+#include "base/gdb_signals.hh"
 #include "arch/arm/isa_device.hh"
 #include "arch/arm/mmu.hh"
 #include "arch/arm/pcstate.hh"
@@ -444,6 +445,9 @@ namespace ArmISA
 
         void globalClearExclusive() override;
         void globalClearExclusive(ExecContext *xc) override;
+        void gdbTrap(GDBSignal signal=GDBSignal::ILL){
+            system->workload->triggerGDB((int)signal,tc->contextId());
+        }
     };
 
 } // namespace ArmISA

@@ -535,6 +535,7 @@ ISA::setupThreadContext()
         gicv3CpuInterface.reset(gicv3->getCPUInterface(tc->contextId()));
 
     gicv3CpuInterface->setISA(this);
+    pmu->setISA(this);
     gicv3CpuInterface->setThreadContext(tc);
 }
 

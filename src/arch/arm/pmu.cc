@@ -190,7 +190,8 @@ PMU::setMiscReg(int misc_reg, RegVal val)
     DPRINTF(PMUVerbose, "setMiscReg(%s, 0x%x)\n",
             miscRegName[unflattenMiscReg(misc_reg)], val);
     if(isa->currEL()==EL0 && !reg_pmuserenr.en){
-        warn("Illegal acces to PMU, EL0 and PMUSERENR.EN is not enable");
+        warn("Illegal acces to PMU, EL0 and PMUSERENR.EN is not enable :%i",isa->currEL());
+        isa->gdbTrap();
     }
     switch (unflattenMiscReg(misc_reg)) {
       case MISCREG_PMCR_EL0:
@@ -310,7 +311,8 @@ PMU::readMiscRegInt(int misc_reg)
 {
     misc_reg = unflattenMiscReg(misc_reg);
     if(isa->currEL()==EL0 && !reg_pmuserenr.en){
-        warn("Illegal acces to PMU, EL0 and PMUSERENR.EN is not enable");
+        warn("Illegal acces to PMU, EL0 and PMUSERENR.EN is not enable :%i",isa->currEL());
+        isa->gdbTrap();
     }
     switch (misc_reg) {
       case MISCREG_PMCR_EL0:
