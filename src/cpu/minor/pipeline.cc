@@ -139,9 +139,11 @@ Pipeline::evaluate()
      *  later stages to earlier ones in the same cycle */
     execute.evaluate();
     decode.evaluate();
-    fetch2.evaluate();
-    fetch1.evaluate();
-
+    
+    if(cpu.checkPowerState()){//don't fetch if power state doesn't allow it
+        fetch2.evaluate();
+        fetch1.evaluate();
+    }
     if (debug::MinorTrace)
         minorTrace();
 

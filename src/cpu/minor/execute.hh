@@ -273,9 +273,12 @@ class Execute : public Named
     /** Try to act on MMU watch point */
     void tryMMUWatch(LSQ::LSQRequestPtr req,ThreadID thread_id);
 
+    /*return true if an event changed PC*/
+    bool tryComInstEvent(ThreadID thread_id);
+
     /** Do the stats handling and instruction count and PC event events
      *  related to the new instruction/op counts */
-    void doInstCommitAccounting(MinorDynInstPtr inst);
+    void doInstCommitAccounting(MinorDynInstPtr inst, BranchData& branch);
 
     /** Check all threads for possible interrupts. If interrupt is taken,
      *  returns the tid of the thread.  interrupted is set if any thread

@@ -723,6 +723,7 @@ Fetch1::wakeupFetch(ThreadID tid)
     thread.fetchAddr = thread.pc->instAddr();
     thread.state = FetchRunning;
     thread.wakeupGuard = true;
+    //thread.streamSeqNum+=1;
     DPRINTF(Fetch, "[tid:%d]: Changing stream wakeup %s\n", tid, *thread.pc);
 
     cpu.wakeupOnEvent(Pipeline::Fetch1StageId);

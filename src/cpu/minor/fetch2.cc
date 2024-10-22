@@ -293,8 +293,9 @@ Fetch2::evaluate()
     }
 
     ThreadID tid = getScheduledThread();
-    DPRINTF(Fetch, "Scheduled Thread: %d\n", tid);
-
+    if(tid!=-1)
+        DPRINTF(Fetch, "Scheduled Thread: %d\n", tid);
+    
     assert(insts_out.isBubble());
     if (tid != InvalidThreadID) {
         Fetch2ThreadInfo &fetch_info = fetchInfo[tid];
@@ -338,6 +339,8 @@ Fetch2::evaluate()
                     line_in->lineWidth);
                 set(fetch_info.pc, line_in->pc);
                 fetch_info.havePC = true;
+                //reseting predicition made for a previous PC value
+                //set(prediction.target, *line_in->pc);
                 decoder->reset();
             }
 
@@ -500,7 +503,9 @@ Fetch2::evaluate()
                     line with a prediction in it */
                 line_in->isFault() /* A line which is just a fault */)
             {
-                DPRINTF(Fetch, "Discarding all input on branch/fault\n");
+                DPRINTF(Fetch, 
+                    "Discarding all input on branch/fault, isfault=%i\n",
+                    line_in->isFault());
                 dumpAllInput(tid);
                 fetch_info.havePC = false;
                 line_in = NULL;

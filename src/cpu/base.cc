@@ -490,6 +490,9 @@ BaseCPU::activateContext(ThreadID thread_num)
         // For any active thread running, update CPU power state to active (ON)
         powerState->set(enums::PwrState::ON);
         updateCycleCounters(CPU_STATE_WAKEUP);
+    }else{
+         DPRINTF(Thread, "contextId %d; activation prevented\n",
+            threadContexts[thread_num]->contextId());
     }
 }
 
@@ -504,7 +507,7 @@ BaseCPU::suspendContext(ThreadID thread_num)
             return;
         }
     }
-
+    DPRINTF(Thread, "All the thread Context are suspended\n");
     // All CPU thread are suspended, update cycle count
     updateCycleCounters(CPU_STATE_SLEEP);
 
@@ -542,7 +545,7 @@ bool
 BaseCPU::checkPowerState(void){
     //verify if we power allow execution to progress or shutdown all thread.
      if(powerState->get() ==enums::PwrState::FORCE_OFF){
-            DPRINTF(Thread, "CPU is forced OFF, cannot fetch instruction\n");
+            //DPRINTF(Thread, "CPU is forced OFF, cannot fetch instruction\n");
             updateCycleCounters(BaseCPU::CPU_STATE_SLEEP);
             for(auto thread : threadContexts){
                 thread->suspend();

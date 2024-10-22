@@ -51,6 +51,7 @@
 #include "cpu/base.hh"
 #include "cpu/simple/base.hh"
 #include "cpu/thread_context.hh"
+#include "debug/Thread.hh"
 #include "mem/se_translating_port_proxy.hh"
 #include "mem/translating_port_proxy.hh"
 #include "params/BaseCPU.hh"
@@ -133,7 +134,7 @@ SimpleThread::activate()
 {
     if (status() == ThreadContext::Active)
         return;
-
+    DPRINTF(Thread, "SimpleThread::activate\n");
     lastActivate = curTick();
     _status = ThreadContext::Active;
     baseCpu->activateContext(_threadId);
@@ -144,7 +145,7 @@ SimpleThread::suspend()
 {
     if (status() == ThreadContext::Suspended)
         return;
-
+    DPRINTF(Thread, "SimpleThread::suspend\n");
     lastActivate = curTick();
     lastSuspend = curTick();
     _status = ThreadContext::Suspended;

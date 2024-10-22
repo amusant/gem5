@@ -411,7 +411,7 @@ Execute::handleMemResponse(MinorDynInstPtr inst,
     /* Generate output to account for branches */
     tryToBranch(inst, fault, branch);
 
-    doInstCommitAccounting(inst);
+    doInstCommitAccounting(inst,branch);
 
 }
 
@@ -778,7 +778,7 @@ Execute::issue(ThreadID thread_id)
             } while (fu_index != numFuncUnits && !issued);
 
             if (!issued)
-                DPRINTF(MinorExecute, "Didn't issue inst: %s\n", *inst);
+                DPRINTF(MinorExecute, "Didn't issue inst: %s:%s\n", *inst,  enums::OpClassStrings[inst->staticInst->opClass()]);
         }
 
         if (issued) {
@@ -862,6 +862,19 @@ Execute::tryPCEvents(ThreadID thread_id)
 
     return num_pc_event_checks > 1;
 }
+
+bool
+Execute::tryComInstEvent(ThreadID thread_id){
+    MinorThread *thread = cpu.threads[thread_id];
+    Addr oldPC = thread->pcState().instAddr();
+    /* Act on events related to instruction counts */
+    thread->comInstEventQueue.serviceEvents(thread->numInst);
+    if(oldPC!=thread->pcState().instAddr()){
+        //PC got changed by events -> updating branch for Fetch2
+        return true;
+    }
+    return false;
+}
 void
 Execute::tryMMUWatch(LSQ::LSQRequestPtr req,ThreadID thread_id)
 {
@@ -883,12 +896,12 @@ Execute::tryMMUWatch(LSQ::LSQRequestPtr req,ThreadID thread_id)
 }
 
 void
-Execute::doInstCommitAccounting(MinorDynInstPtr inst)
+Execute::doInstCommitAccounting(MinorDynInstPtr inst, BranchData& branch)
 {
     assert(!inst->isFault());
 
     MinorThread *thread = cpu.threads[inst->id.threadId];
-
+    
     /* Increment the many and various inst and op counts in the
      *  thread and system */
     if (!inst->staticInst->isMicroop() || inst->staticInst->isLastMicroop())
@@ -896,9 +909,12 @@ Execute::doInstCommitAccounting(MinorDynInstPtr inst)
         thread->numInst++;
         thread->threadStats.numInsts++;
         cpu.stats.numInsts++;
+        
+        if(tryComInstEvent(inst->id.threadId)){
+            updateBranchData(inst->id.threadId, BranchData::UnpredictedBranch,
+                MinorDynInst::bubble(), thread->pcState(), branch);
+        }
 
-        /* Act on events related to instruction counts */
-        thread->comInstEventQueue.serviceEvents(thread->numInst);
     }
     thread->numOp++;
     thread->threadStats.numOps++;
@@ -1055,7 +1071,7 @@ Execute::commitInst(MinorDynInstPtr inst, bool early_memory_issue,
         }
 
         tryToBranch(inst, fault, branch);
-        doInstCommitAccounting(inst);
+        doInstCommitAccounting(inst,branch);
     }
 
     if (completed_inst) {
@@ -1132,34 +1148,39 @@ Execute::commit(ThreadID thread_id, bool only_commit_microops, bool discard,
      *  memCommitLimit */
     unsigned int num_mem_refs_committed = 0;
 
+    bool cpu_not_fetching=!cpu.checkPowerState();
+
     if (only_commit_microops && !ex_info.inFlightInsts->empty()) {
         DPRINTF(MinorInterrupt, "Only commit microops %s %d\n",
             *(ex_info.inFlightInsts->front().inst),
             ex_info.lastCommitWasEndOfMacroop);
     }
-
-    while (!ex_info.inFlightInsts->empty() && /* Some more instructions to process */
+    
+    while (( cpu_not_fetching || /* CPU is locked from fetching new instructions*/
+        !ex_info.inFlightInsts->empty()) && /* Some more instructions to process */
         !branch.isStreamChange() && /* No real branch */
         fault == NoFault && /* No faults */
         completed_inst && /* Still finding instructions to execute */
         num_insts_committed != commitLimit /* Not reached commit limit */
         )
     {
-        if (only_commit_microops) {
+        //about current head instuction
+        QueuedInst *head_inflight_inst = !ex_info.inFlightInsts->empty()? 
+            &(ex_info.inFlightInsts->front()):NULL;
+        InstSeqNum head_exec_seq_num =(head_inflight_inst)?
+            head_inflight_inst->inst->id.execSeqNum:0;
+
+        if (only_commit_microops && head_inflight_inst) {
             DPRINTF(MinorInterrupt, "Committing tail of insts before"
                 " interrupt: %s\n",
-                *(ex_info.inFlightInsts->front().inst));
+                *(head_inflight_inst->inst));
         }
-
-        QueuedInst *head_inflight_inst = &(ex_info.inFlightInsts->front());
-
-        InstSeqNum head_exec_seq_num =
-            head_inflight_inst->inst->id.execSeqNum;
 
         /* The instruction we actually process if completed_inst
          *  remains true to the end of the loop body.
          *  Start by considering the the head of the in flight insts queue */
-        MinorDynInstPtr inst = head_inflight_inst->inst;
+        MinorDynInstPtr inst = (head_inflight_inst)? head_inflight_inst->inst:
+            MinorDynInstPtr(nullptr);
 
         bool committed_inst = false;
         bool discard_inst = false;
@@ -1178,7 +1199,7 @@ Execute::commit(ThreadID thread_id, bool only_commit_microops, bool discard,
 
         /* Can we find a mem response for this inst */
         LSQ::LSQRequestPtr mem_response =
-            (inst->inLSQ ? lsq.findResponse(inst) : NULL);
+            (inst?(inst->inLSQ ? lsq.findResponse(inst) : NULL):NULL);
 
         DPRINTF(MinorExecute, "Trying to commit canCommitInsts: %d\n",
             can_commit_insts);
@@ -1382,6 +1403,12 @@ Execute::commit(ThreadID thread_id, bool only_commit_microops, bool discard,
         } else {
             DPRINTF(MinorExecute, "No instructions to commit\n");
             completed_inst = false;
+            //trying PCComEvent
+            if(tryComInstEvent(thread_id)){
+                ThreadContext *thread = cpu.getContext(thread_id);
+                updateBranchData(thread_id, BranchData::UnpredictedBranch,
+                    MinorDynInst::bubble(), thread->pcState(), branch);
+            }
         }
 
         /* All discardable instructions must also be 'completed' by now */
@@ -1470,6 +1497,13 @@ Execute::commit(ThreadID thread_id, bool only_commit_microops, bool discard,
 
             if (num_mem_refs_committed == memoryCommitLimit)
                 DPRINTF(MinorExecute, "Reached mem ref commit limit\n");
+        }
+    }
+    if(completed_inst){
+        if(tryComInstEvent(thread_id)){
+                ThreadContext *thread = cpu.getContext(thread_id);
+                updateBranchData(thread_id, BranchData::UnpredictedBranch,
+                    MinorDynInst::bubble(), thread->pcState(), branch);
         }
     }
 }
