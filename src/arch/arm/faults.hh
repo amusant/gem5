@@ -317,6 +317,7 @@ class Reset : public ArmFaultVals<Reset>
     Addr getVector(ThreadContext *tc) override;
 
   public:
+    void _invoke(ThreadContext *tc, const StaticInstPtr &inst); 
     void invoke(ThreadContext *tc, const StaticInstPtr &inst =
                 nullStaticInstPtr) override;
 };
