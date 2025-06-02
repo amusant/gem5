@@ -8,7 +8,7 @@
 #include <memory>
 /*
 This types are used to overide C++ types and communicate data with python without breaking compatibility
- with code suing the std types
+ with code using the std types
 */
 namespace gem5{
     template<class K,class V>

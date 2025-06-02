@@ -78,9 +78,12 @@ SimObject::PyObj& SimObject::pyObj(){
     /*trying the ugly workaroud*/
     py::module_ m5 = py::module_::import("m5.object.SimObject");
     py::object obj=m5.attr("instanceDict").attr("__getitem__")(name());
+    if(!obj)
+        panic("failed to extract obj from instanceDict"); 
+
     _pyObj=new py::object(std::move(obj));
     return *_pyObj;
-    panic("_pyObj is not defined");     
+
 }
 void SimObject::setPyObj(PyObj & obj){
     _pyObj=new py::object(std::move(obj));

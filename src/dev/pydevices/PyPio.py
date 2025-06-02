@@ -15,16 +15,17 @@ class PyPioDevice(BasicPioDevice):
     cxx_header = "dev/pydevices/py_pio.hh"
     cxx_class = "gem5::PyPioDevice"
     #from BasicPioDevice
-    #pio_addr = Param.Addr("Device Address")
-    #pio_latency = Param.Latency("100ns", "Programmed IO latency")
+    #   pio_addr = Param.Addr("Device Address")
+    #   pio_latency = Param.Latency("100ns", "Programmed IO latency")
     pio_size=Param.Addr("Device Size")
+    
     #these are serialized variable that can be modified from python
     regs=Param.RegDict({},"Device registers")
     saved=Param.StrDict({},"Device saved strings")
     
     #From Pio device
-    #pio = ResponsePort("Programmed I/O port")
-    #system = Param.System(Parent.any, "System this device is part of")
+    #   pio = ResponsePort("Programmed I/O port")
+    #   system = Param.System(Parent.any, "System this device is part of")
 
     #def generateBasicPioDeviceNode(
     #    self, state, name, pio_addr, size, interrupts=None

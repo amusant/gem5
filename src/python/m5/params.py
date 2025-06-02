@@ -2016,7 +2016,7 @@ class PyDict(ParamValue):
         return self.value.__contains__(a)
     @classmethod
     def cxx_predecls(cls, code):
-        code('#include "base/py_types.hh"')
+        code('#include "python/pybind11/py_types.hh"')
 
     @classmethod
     def cxx_ini_predecls(cls, code):
