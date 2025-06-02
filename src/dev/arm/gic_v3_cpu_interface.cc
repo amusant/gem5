@@ -2030,7 +2030,7 @@ Gicv3CPUInterface::updateDistributor()
 }
 
 void
-Gicv3CPUInterface::update()
+Gicv3CPUInterface::update(bool delayed)
 {
     if (gic->blockIntUpdate())
         return;
@@ -2052,17 +2052,24 @@ Gicv3CPUInterface::update()
                 "posting int as %d!\n", int_type);
         int_type == INT_IRQ ? signal_IRQ = true : signal_FIQ = true;
     }
-
+    Tick int_delay=gic->getInterruptDelay(hppi.intid);
     if (signal_IRQ) {
-        gic->postInt(cpuId, INT_IRQ);
+        if(delayed)//Interrupt are not posted if not delayed
+            gic->postInt(cpuId, INT_IRQ);
     } else {
         gic->deassertInt(cpuId, INT_IRQ);
     }
 
     if (signal_FIQ) {
-        gic->postInt(cpuId, INT_FIQ);
+        if(delayed)//Interrupt are not posted if not delayed
+            gic->postInt(cpuId, INT_FIQ);
     } else {
         gic->deassertInt(cpuId, INT_FIQ);
+    }
+    if((signal_FIQ || signal_IRQ ) && !delayed){
+        //posting a delayed update
+        Event* schevent= new EventFunctionWrapper([this](){update(true);},"Delayed GIC CPU ITF update",true);//auto del
+        gic->schedule(schevent,curTick()+int_delay);
     }
 }
 

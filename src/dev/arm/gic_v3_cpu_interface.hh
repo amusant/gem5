@@ -337,7 +337,7 @@ class Gicv3CPUInterface : public ArmISA::BaseISADevice, public Serializable
     void resetHppi(uint32_t intid);
     void serialize(CheckpointOut & cp) const override;
     void unserialize(CheckpointIn & cp) override;
-    void update();
+    void update(bool delayed=false);
     void updateDistributor();
     void virtualActivateIRQ(uint32_t lrIdx);
     void virtualDeactivateIRQ(int lrIdx);

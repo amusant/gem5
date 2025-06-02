@@ -170,6 +170,10 @@ class Gicv3 : public BaseGic, public Gicv3Registers
   public:
 
     Gicv3(const Params &p);
+    Tick getInterruptDelay(uint32_t int_id){
+      return params().interrupts_latency;
+    };
+
     void deassertInt(uint32_t cpu, ArmISA::InterruptTypes int_type);
     void deassertAll(uint32_t cpu);
     bool haveAsserted(uint32_t cpu) const;

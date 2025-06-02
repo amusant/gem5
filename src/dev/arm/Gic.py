@@ -314,6 +314,8 @@ class Gicv3(BaseGic):
     )
 
     gicv4 = Param.Bool(False, "GIC is GICv4 compatible")
+    
+    interrupts_latency = Param.Latency("0ns", "Delay for interrupt trigger between Gic and CPUs")
 
     def interruptCells(self, int_type, int_num, int_trigger, partition=None):
         """
