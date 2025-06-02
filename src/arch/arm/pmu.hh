@@ -50,11 +50,11 @@
 #include "sim/eventq.hh"
 #include "sim/sim_object.hh"
 #include "sim/system.hh"
-
+#include "params/ArmPMU.hh"
 namespace gem5
 {
 
-struct ArmPMUParams;
+//struct ArmPMUParams;
 class Platform;
 class ThreadContext;
 class ArmInterruptPin;
@@ -96,9 +96,10 @@ namespace ArmISA {
 class PMU : public SimObject, public ArmISA::BaseISADevice
 {
   public:
+    PARAMS(ArmPMU);
     PMU(const ArmPMUParams &p);
     ~PMU();
-
+    void startup(void) override;
     void addEventProbe(unsigned int id, SimObject *obj, const char *name);
     void addSoftwareIncrementEvent(unsigned int id);
 
@@ -589,7 +590,7 @@ class PMU : public SimObject, public ArmISA::BaseISADevice
   protected: /* State that needs to be serialized */
     /** Performance Monitor Count Enable Register */
     RegVal reg_pmcnten;
-    /*erformance Monitors User Enable Register*/
+    /*Performance Monitors User Enable Register*/
     PMUSERENR_t reg_pmuserenr;
     /** Performance Monitor Control Register */
     PMCR_t reg_pmcr;
@@ -656,7 +657,10 @@ class PMU : public SimObject, public ArmISA::BaseISADevice
        cycleCounter.setValue(0);
        updateCounter(cycleCounter);
        };
-    uint64_t get_PMCCNTR(){ return cycleCounter.getValue();};
+    uint64_t cycleCounter_value(void){
+      return (cycleCounter.getValue()*params().pmccntr_correction_factor)/params().pmccntr_correction_divider;
+    }
+    uint64_t get_PMCCNTR(){ return cycleCounter_value();};
 
 };
 

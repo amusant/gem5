@@ -224,6 +224,8 @@ class ArmPMU(SimObject):
     eventCounters = Param.Int(31, "Number of supported PMU counters")
     interrupt = Param.ArmInterruptPin("PMU interrupt")
     
+    pmccntr_correction_factor=Param.UInt64(1,"Correction Factor")
+    pmccntr_correction_divider=Param.UInt64(1,"Correction Factor")
     @cxxMethod 
     def get_PMCCNTR(self):
         """
