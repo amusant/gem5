@@ -1094,14 +1094,14 @@ Commit::commitInsts()
                 bool onInstBoundary = !head_inst->isMicroop() ||
                                       head_inst->isLastMicroop() ||
                                       !head_inst->isDelayedCommit();
-
-                if (onInstBoundary) {
+                bool noStateUpdate=((!thread[tid]->noSquashFromTC && !thread[tid]->trapPending) || 
+                    !cpu->checkPowerState());//if the CPU is stopped we don't have any risk from pending trap
+                if (onInstBoundary && noStateUpdate) {
                     int count = 0;
                     Addr oldpc;
                     // Make sure we're not currently updating state while
                     // handling PC events.
-                    assert(!thread[tid]->noSquashFromTC &&
-                           !thread[tid]->trapPending);
+                    assert(noStateUpdate);
                     
                     DPRINTF(PCEvent,
                                 "O3 Boundary on pc=0x%lx: µop:%i, last_µop:%i delayed:%i\n",

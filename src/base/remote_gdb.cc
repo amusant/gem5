@@ -683,13 +683,25 @@ BaseRemoteGDB::incomingConnection(int revent)
 void
 BaseRemoteGDB::incomingData(int revent)
 {
-    TrapEvent& trapEvent=getTrapEvent(tc->contextId());
 
+    ThreadContext* target_tc=tc;
+    TrapEvent& trapEvent=getTrapEvent(target_tc->contextId());
+    //QF: todo> change target_tc if current thread won't wake up.
+    if(trapEvent.scheduled()){
+        for(auto pair: threads){
+            trapEvent=getTrapEvent(pair.first);
+            if(!trapEvent.scheduled()){
+                target_tc=pair.second;
+                break;
+            }
+        }
+    }
     if (revent & POLLIN) {
-        scheduleTrapEvent(tc->contextId(),GDBSignal::ILL,0,"");
+        scheduleTrapEvent(target_tc->contextId(),GDBSignal::ILL,0,"");
     } else if (revent & POLLNVAL) {
-        descheduleInstCommitEvent(&trapEvent,tc);
-        scheduleInstCommitEvent(&disconnectEvent, 0,tc);
+        trapEvent=getTrapEvent(target_tc->contextId());
+        descheduleInstCommitEvent(&trapEvent,target_tc);
+        scheduleInstCommitEvent(&disconnectEvent, 0,target_tc);
     }
 }
 
