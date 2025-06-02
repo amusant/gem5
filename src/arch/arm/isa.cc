@@ -842,7 +842,8 @@ ISA::readMiscReg(RegIndex idx)
         //warn_once("The clidr register always reports 0 caches.\n");
         //warn_once("clidr LoUIS field of 0b001 to match current "
         //          "ARM implementations.\n");
-        warn("reading CLIDR from params: %x\n",params().clidr);
+        if(GEM5_UNLIKELY(TRACING_ON))
+            warn("reading CLIDR from params: %x\n",params().clidr);
         return params().clidr;
       case MISCREG_CCSIDR_EL1:
       case MISCREG_CCSIDR:
@@ -854,7 +855,8 @@ ISA::readMiscReg(RegIndex idx)
           uint32_t csselr=readMiscRegNoEffect(MISCREG_CSSELR);
           if (params().ccsidr.contains(csselr)){
               uint32_t cssidr=params().ccsidr.getitem(csselr);
-              warn("reading CCSIDR for csselr=%x from params: %x\n",csselr,cssidr);
+              if(GEM5_UNLIKELY(TRACING_ON))
+                warn("%s: reading CCSIDR for csselr=%x from params: %x\n",name().c_str(),csselr,cssidr);
               return cssidr;
           }else{
             warn("unknow CCSIDR value for csselr=%x\n",csselr);
@@ -1774,7 +1776,9 @@ ISA::setMiscReg(RegIndex idx, RegVal val)
             if(icache){
               DPRINTF(MiscRegs,"ICIALLU(IS) icache: %s\n",icache->name());
               icache->memInvalidate();
-            }
+            }else{
+                warn("icache undefined for ICIALLU(IS)\n");
+              }
           break;
           case MISCREG_DCCSW:
           case MISCREG_DCISW:
