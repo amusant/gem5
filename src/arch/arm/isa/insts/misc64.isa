@@ -166,13 +166,14 @@ let {{
     decoder_output += BasicConstructor64.subst(unknown64Iop)
     exec_output += BasicExecute.subst(unknown64Iop)
 
-    isbIop = ArmInstObjParams("isb", "Isb64", "ArmStaticInst", "",
+    isbIop = ArmInstObjParams("isb", "Isb64", "ArmStaticInst", {"code":"","op_class": "InstBarrierOp"},
                               ['IsSquashAfter'])
     header_output += BasicDeclare.subst(isbIop)
     decoder_output += BasicConstructor64.subst(isbIop)
     exec_output += BasicExecute.subst(isbIop)
 
-    dsbLocalIop = ArmInstObjParams("dsb", "Dsb64Local", "ArmStaticInst", "",
+    dsbLocalIop = ArmInstObjParams("dsb", "Dsb64Local", "ArmStaticInst", 
+                            {"code":"","op_class": "MemBarrierOp"},
                                    ['IsReadBarrier', 'IsWriteBarrier',
                                    'IsSerializeAfter'])
     header_output += BasicDeclare.subst(dsbLocalIop)
@@ -194,7 +195,8 @@ let {{
         }
     '''
     dsbShareableIop = ArmInstObjParams("dsb", "Dsb64Shareable", "ArmStaticInst",
-                                       { "code" : "", "dvm_code" : dvmCode },
+                                       { "code" : "", "dvm_code" : dvmCode ,
+                                       "op_class": "MemBarrierOp"},
                                        ['IsReadBarrier', 'IsWriteBarrier',
                                         'IsSerializeAfter'])
     header_output += DvmDeclare.subst(dsbShareableIop)

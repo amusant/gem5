@@ -106,6 +106,8 @@ static const OpClass FloatMemWriteOp = enums::FloatMemWrite;
 static const OpClass IprAccessOp = enums::IprAccess;
 static const OpClass InstPrefetchOp = enums::InstPrefetch;
 static const OpClass MiscRegOp = enums::MiscReg;
+static const OpClass InstBarrierOp = enums::InstBarrier;
+static const OpClass MemBarrierOp = enums::MemBarrier;
 static const OpClass Num_OpClasses = enums::Num_OpClass;
 
 } // namespace gem5

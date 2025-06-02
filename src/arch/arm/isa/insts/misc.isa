@@ -271,7 +271,7 @@ let {{
         }
     '''
     mrsBankedRegIop = ArmInstObjParams("mrs", "MrsBankedReg", "MrsOp",
-                                       { "code": mrsBankedRegCode,
+                                       { "code": mrsBankedRegCode, "op_class": "MiscRegOp",
                                          "predicate_test": predicateTest },
                                        ["IsSerializeBefore"])
     header_output += MrsBankedRegDeclare.subst(mrsBankedRegIop)
@@ -303,7 +303,7 @@ let {{
         }
     '''
     msrBankedRegIop = ArmInstObjParams("msr", "MsrBankedReg", "MsrRegOp",
-                                       { "code": msrBankedRegCode,
+                                       { "code": msrBankedRegCode, "op_class": "MiscRegOp",
                                          "predicate_test": predicateTest },
                                        ["IsSerializeAfter",
                                         "IsNonSpeculative"])
@@ -329,7 +329,7 @@ let {{
         CondCodesGE = new_cpsr.ge;
     '''
     msrCpsrRegIop = ArmInstObjParams("msr", "MsrCpsrReg", "MsrRegOp",
-                                     { "code": msrCpsrRegCode,
+                                     { "code": msrCpsrRegCode,"op_class": "MiscRegOp",
                                        "predicate_test": condPredicateTest },
                                      ["IsSerializeAfter","IsNonSpeculative"])
     header_output += MsrRegDeclare.subst(msrCpsrRegIop)
@@ -338,7 +338,7 @@ let {{
 
     msrSpsrRegCode = "Spsr = spsrWriteByInstr(Spsr, Op1, byteMask, false);"
     msrSpsrRegIop = ArmInstObjParams("msr", "MsrSpsrReg", "MsrRegOp",
-                                     { "code": msrSpsrRegCode,
+                                     { "code": msrSpsrRegCode,"op_class": "MiscRegOp",
                                        "predicate_test": predicateTest },
                                      ["IsSerializeAfter","IsNonSpeculative"])
     header_output += MsrRegDeclare.subst(msrSpsrRegIop)
@@ -362,7 +362,7 @@ let {{
         CondCodesGE = new_cpsr.ge;
     '''
     msrCpsrImmIop = ArmInstObjParams("msr", "MsrCpsrImm", "MsrImmOp",
-                                     { "code": msrCpsrImmCode,
+                                     { "code": msrCpsrImmCode,"op_class": "MiscRegOp",
                                        "predicate_test": condPredicateTest },
                                      ["IsSerializeAfter","IsNonSpeculative"])
     header_output += MsrImmDeclare.subst(msrCpsrImmIop)
@@ -371,7 +371,7 @@ let {{
 
     msrSpsrImmCode = "Spsr = spsrWriteByInstr(Spsr, imm, byteMask, false);"
     msrSpsrImmIop = ArmInstObjParams("msr", "MsrSpsrImm", "MsrImmOp",
-                                     { "code": msrSpsrImmCode,
+                                     { "code": msrSpsrImmCode,"op_class": "MiscRegOp",
                                        "predicate_test": predicateTest },
                                      ["IsSerializeAfter","IsNonSpeculative"])
     header_output += MsrImmDeclare.subst(msrSpsrImmIop)
@@ -1201,7 +1201,7 @@ let {{
         }
     '''
     isbIop = ArmInstObjParams("isb", "Isb", "ImmOp",
-                              { "code": isbCode,
+                              { "code": isbCode,"op_class": "InstBarrierOp",
                                 "predicate_test": predicateTest},
                               ['IsSquashAfter'])
     header_output += ImmOpDeclare.subst(isbIop)
@@ -1217,7 +1217,7 @@ let {{
         }
     '''
     dsbIop = ArmInstObjParams("dsb", "Dsb", "ImmOp",
-                              {"code": dsbCode,
+                              {"code": dsbCode,"op_class": "MemBarrierOp",
                                "predicate_test": predicateTest},
                               ['IsReadBarrier', 'IsWriteBarrier',
                                'IsSerializeAfter'])
