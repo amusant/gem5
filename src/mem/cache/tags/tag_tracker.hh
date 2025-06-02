@@ -77,12 +77,16 @@ class TagTracker : public BaseTags
     //Tracking enable switch
     bool tracking=false;
     struct TrackingEntry{
+        enum EntryState_E{
+            IN, OUT, ACCESS
+        };
+        Tick tick;
         uint32_t set;
         uint32_t way;
         bool secure;
         Addr pa;
         std::string pk_info;
-        bool inserted;//if false it implies that this entry is leaving cache
+        EntryState_E state;//if false it implies that this entry is leaving cache
     };
     std::vector<TrackingEntry> track_buffer;
 
@@ -119,12 +123,17 @@ class TagTracker : public BaseTags
         return integratedTags->printBlk(blk);
     }
     std::string finishTracking(){
+        std::map<TrackingEntry::EntryState_E,std::string> entry_st_str={
+            {TrackingEntry::IN,"IN"},
+            {TrackingEntry::OUT,"OUT"},
+            {TrackingEntry::ACCESS,"ACC"}
+        };
         std::string out="";
         if(tracking){
-            
             for(auto e:track_buffer){
-                out+=csprintf("%s way:0x%x set:0x%x secure:%i pa:0x%llx info:%s\n",
-                (e.inserted)?"IN":"OUT",e.way,e.set,e.secure,
+                out+=csprintf("%i:%s way:0x%x set:0x%x secure:%i pa:0x%llx info:%s\n",
+                e.tick,
+                entry_st_str[e.state].c_str(),e.way,e.set,e.secure,
                 e.pa,e.pk_info);
             };
             tracking=false;
@@ -150,12 +159,13 @@ class TagTracker : public BaseTags
     void invalidate(CacheBlk *blk) override {
         if(tracking && blk->isValid()){
             TrackingEntry te={
+                .tick=curTick(),
                 .set=blk->getSet(),
                 .way=blk->getWay(),
                 .secure=blk->isSecure(),
                 .pa=regenerateBlkAddr(blk),
                 .pk_info=blk->_mmu_translation_info,
-                .inserted=false};
+                .state=TrackingEntry::OUT};
                 track_buffer.push_back(te);
         }
         integratedTags->invalidate(blk);
@@ -173,7 +183,20 @@ class TagTracker : public BaseTags
      */
     CacheBlk* accessBlock(const PacketPtr pkt, Cycles &lat) override
     {
-        return integratedTags->accessBlock(pkt,lat);
+        CacheBlk* blk=integratedTags->accessBlock(pkt,lat);
+        //tracking ACCESS HERE
+        if(tracking && blk!=nullptr && blk->isValid()){
+            TrackingEntry te={
+            .tick=curTick(),
+            .set=blk->getSet(),
+            .way=blk->getWay(),
+            .secure=pkt->isSecure(),
+            .pa=pkt->getAddr(),
+            .pk_info=pkt->req->_mmu_translation_info,
+            .state=TrackingEntry::ACCESS};
+            track_buffer.push_back(te);
+        }
+        return blk;
     }
     /**
      * Finds the block in the cache without touching it.
@@ -213,12 +236,13 @@ class TagTracker : public BaseTags
         //tracking INSERT HERE
         if(tracking){
             TrackingEntry te={
+            .tick=curTick(),
             .set=blk->getSet(),
             .way=blk->getWay(),
             .secure=pkt->isSecure(),
             .pa=pkt->getAddr(),
             .pk_info=pkt->req->_mmu_translation_info,
-            .inserted=true};
+            .state=TrackingEntry::IN};
             track_buffer.push_back(te);
         }
 
