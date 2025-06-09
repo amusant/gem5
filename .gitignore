@@ -4,6 +4,7 @@ parsetab.py
 cscope.files
 cscope.out
 *.pyc
+*.tmp.log
 *~
 .*.swp
 .*.swo
