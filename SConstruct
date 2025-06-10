@@ -425,6 +425,7 @@ for variant_path in variant_paths:
         # want to allow (e.g., deprecation warnings).
         env.Append(CCFLAGS=['-Werror',
                              '-Wno-error=deprecated-declarations',
+                             '-Wno-error=overloaded-virtual',
                              '-Wno-error=deprecated',
                              '-Wno-error=array-bounds'
                             ])

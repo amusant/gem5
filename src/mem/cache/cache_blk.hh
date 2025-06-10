@@ -517,7 +517,7 @@ class TempCacheBlk final : public CacheBlk
         data = new uint8_t[size];
     }
     TempCacheBlk(const TempCacheBlk&) = delete;
-    TempCacheBlk& operator=(const TempCacheBlk&) = delete;
+    virtual TempCacheBlk& operator=(const TempCacheBlk&) = delete;
     ~TempCacheBlk() { delete [] data; };
 
     /**
