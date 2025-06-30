@@ -97,9 +97,9 @@ class OpClass(Enum):
         "InstPrefetch",
         "MiscReg",
         "InstBarrier",
-        "MemBarrier"
+        "MemBarrier",
+        "Branch"
     ]
-
 
 class OpDesc(SimObject):
     type = "OpDesc"
@@ -113,7 +113,6 @@ class OpDesc(SimObject):
         "set to true when the functional unit for"
         "this op is fully pipelined. False means not pipelined at all.",
     )
-
 
 class FUDesc(SimObject):
     type = "FUDesc"

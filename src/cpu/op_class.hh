@@ -108,6 +108,7 @@ static const OpClass InstPrefetchOp = enums::InstPrefetch;
 static const OpClass MiscRegOp = enums::MiscReg;
 static const OpClass InstBarrierOp = enums::InstBarrier;
 static const OpClass MemBarrierOp = enums::MemBarrier;
+static const OpClass BranchOp = enums::Branch;
 static const OpClass Num_OpClasses = enums::Num_OpClass;
 
 } // namespace gem5
