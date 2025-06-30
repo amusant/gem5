@@ -31,7 +31,7 @@
 #define __MEM_RUBY_COMMON_TYPEDEFINES_HH__
 
 #include <string>
-
+#include <cstdint>
 namespace gem5
 {
 
