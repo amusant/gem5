@@ -461,6 +461,7 @@ BaseRemoteGDB::name()
     return sys->name() + ".remote_gdb";
 }
 
+extern void setRemoteGDBPort(int port);
 void
 BaseRemoteGDB::listen()
 {
@@ -473,7 +474,7 @@ BaseRemoteGDB::listen()
         DPRINTF(GDBMisc, "Can't bind port %d\n", _port);
         _port++;
     }
-
+    setRemoteGDBPort(_port);
     incomingConnectionEvent =
             new IncomingConnectionEvent(this, listener.getfd(), POLLIN);
     pollQueue.schedule(incomingConnectionEvent);

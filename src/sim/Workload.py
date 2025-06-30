@@ -37,6 +37,12 @@ class Workload(SimObject):
 
     wait_for_remote_gdb = Param.Bool(False, "Wait for a remote GDB connection")
 
+
+    @cxxMethod
+    def getRemoteGdbPort(self):
+        """get the current GDB port in service
+        """
+        pass
     @cxxMethod
     def sendToGdb(self, message):
         """send a message to the GDB client

@@ -46,7 +46,7 @@ namespace gem5
 class BaseRemoteGDB;
 class System;
 class ThreadContext;
-
+extern int getRemoteGDBPort();
 class Workload : public SimObject
 {
   protected:
@@ -95,6 +95,7 @@ class Workload : public SimObject
     bool trapToGdb(GDBSignal signal, ContextID ctx_id);
 
     bool triggerGDB(int signal,ContextID ctx_id,std::string stopReason="",int skipped_inst=0);
+    int getRemoteGdbPort(){return getRemoteGDBPort();}
     bool sendToGdb(std::string message);
     Addr translateAddr(ContextID thread_id, Addr addr);
     void setPhysicalWatch(bool val);
