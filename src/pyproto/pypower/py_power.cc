@@ -1,4 +1,4 @@
-#include "dev/pydevices/py_power.hh"
+#include "pyproto/pypower/py_power.hh"
 #include "cpu/base.hh"
 #include "pybind11/pybind11.h"
 #include "debug/PyPower.hh"

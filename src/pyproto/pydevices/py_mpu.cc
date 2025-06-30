@@ -1,7 +1,7 @@
 
 
 #include "mem/port.hh"
-#include "dev/pydevices/py_pio.hh"
+#include "pyproto/pydevices/py_pio.hh"
 #include "params/PyMemProtect.hh"
 
 namespace gem5

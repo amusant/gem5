@@ -51,7 +51,7 @@
 #include "dev/arm/gic_v2.hh"
 #include "mem/physical.hh"
 #include "params/ArmRelease.hh"
-#include "dev/pydevices/arm/py_amba_power.hh"
+#include "pyproto/pypower/arm/py_amba_power.hh"
 #include "cpu/base.hh"
 
 namespace gem5

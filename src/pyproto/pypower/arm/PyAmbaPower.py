@@ -9,7 +9,7 @@ from m5.objects.PowerState import PowerState
 class PyAmbaPowerState(PyPowerState):
     type = "PyAmbaPowerState"
     abstract = False
-    cxx_header = "dev/pydevices/arm/py_amba_power.hh"
+    cxx_header = "pyproto/pypower/arm/py_amba_power.hh"
     cxx_class = "gem5::PyAmbaPowerState"
     @cxxMethod
     def cpuResume(self):

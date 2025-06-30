@@ -59,7 +59,8 @@ let {{
 
 
         bIop = ArmInstObjParams(mnem, mnem.capitalize(), "BranchImmCond",
-                { "code" : bCode, "predicate_test" : predicateTest,
+                { "code" : bCode, "predicate_test" : predicateTest, 
+                    "op_class" : "BranchOp",
                   "brTgtCode" : br_tgt_code }, instFlags)
         header_output += BranchImmCondDeclare.subst(bIop)
         decoder_output += BranchImmCondConstructor.subst(bIop) + \
@@ -139,6 +140,7 @@ let {{
                           "branch": branchStr}
         blxIop = ArmInstObjParams(mnem, Name, base,
                 { "code" : code, "brTgtCode" : br_tgt_code,
+                "op_class":"BranchOp",
                   "predicate_test": predicateTest,
                   "is_ras_pop" : isRasPop }, instFlags)
         header_output += declare.subst(blxIop)
@@ -159,7 +161,7 @@ let {{
     '''
 
     bxjIop = ArmInstObjParams("bxj", "BxjReg", "BranchRegCond",
-                              { "code": bxjcode,
+                              { "code": bxjcode, "op_class" : "BranchOp",
                                 "predicate_test": predicateTest,
                                 "is_ras_pop": "op1 == int_reg::Lr" },
                               ["IsIndirectControl"])
@@ -174,6 +176,7 @@ let {{
         predTest = "Op1 %(test)s 0" % {"test": test}
         iop = ArmInstObjParams(mnem, mnem.capitalize(), "BranchImmReg",
                                { "code" : code, "predicate_test" : predTest,
+                               "op_class" : "BranchOp",
                                  "brTgtCode" : br_tgt_code},
                                ["IsDirectControl"])
         header_output += BranchImmRegDeclare.subst(iop)
@@ -201,6 +204,7 @@ let {{
             mnem = "tbb"
         iop = ArmInstObjParams(mnem, mnem.capitalize(), "BranchRegReg",
                                { 'ea_code' : eaCode,
+                               "op_class" : "BranchOp",
                                  'memacc_code' : accCode,
                                  'predicate_test' : predicateTest},
                                ["IsIndirectControl"])

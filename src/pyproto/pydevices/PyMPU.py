@@ -8,7 +8,7 @@ from m5.SimObject import cxxMethod
 class PyMemProtect(PyPioDevice): 
     type = "PyMemProtect"
     abstract = False
-    cxx_header = "dev/pydevices/py_mpu.hh"
+    cxx_header = "pyproto/pydevices/py_mpu.hh"
     cxx_class = "gem5::PyMemProtect"
     #From PyPioDevice
     #pio_addr = Param.Addr("Device Address")

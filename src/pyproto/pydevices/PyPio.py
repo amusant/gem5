@@ -12,7 +12,7 @@ from m5.SimObject import cxxMethod
 class PyPioDevice(BasicPioDevice):
     type = "PyPioDevice"
     abstract = False
-    cxx_header = "dev/pydevices/py_pio.hh"
+    cxx_header = "pyproto/pydevices/py_pio.hh"
     cxx_class = "gem5::PyPioDevice"
     #from BasicPioDevice
     #   pio_addr = Param.Addr("Device Address")
@@ -42,7 +42,7 @@ class PyPioDevice(BasicPioDevice):
 class PyDmaDevice(PyPioDevice):
     type = "PyDmaDevice"
     abstract = False
-    cxx_header = "dev/pydevices/py_dma.hh"
+    cxx_header = "pyproto/pydevices/py_dma.hh"
     cxx_class = "gem5::PyDmaDevice"
     dma = RequestPort("DMA port")
     sid = Param.Unsigned(

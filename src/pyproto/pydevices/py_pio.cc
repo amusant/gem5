@@ -1,6 +1,6 @@
 
 
-#include "dev/pydevices/py_pio.hh"
+#include "pyproto/pydevices/py_pio.hh"
 #include "debug/PyPio.hh"
 #include <string>
 #include <stdlib.h>

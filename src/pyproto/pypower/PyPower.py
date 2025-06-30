@@ -9,7 +9,7 @@ from m5.objects.PowerState import PowerState
 class PyPowerState(PowerState):
     type = "PyPowerState"
     abstract = False
-    cxx_header = "dev/pydevices/py_power.hh"
+    cxx_header = "pyproto/pypower/py_power.hh"
     cxx_class = "gem5::PyPowerState"
     cxx_exports = [
         PyBindMethod("pySet"),

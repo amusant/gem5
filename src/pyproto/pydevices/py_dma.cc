@@ -1,4 +1,4 @@
-#include "dev/pydevices/py_dma.hh"
+#include "pyproto/pydevices/py_dma.hh"
 
 
 #include <algorithm>

@@ -1,4 +1,4 @@
-#include "dev/pydevices/py_power.hh"
+#include "pyproto/pypower/py_power.hh"
 #include "params/PyAmbaPowerState.hh"
 
 namespace gem5{

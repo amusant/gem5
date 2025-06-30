@@ -28,9 +28,10 @@
 
 Import('*')
 
-SimObject('PyAmba.py', sim_objects=[
-    'PyAmbaPioDevice','PyAmbaIntDevice','PyAmbaDevice','PyAmbaDmaDevice'])
-SimObject('PyAmbaPower.py', sim_objects=[
-    'PyAmbaPowerState'])
-Source('py_amba.cc')
-Source('py_amba_power.cc')
+SimObject('PyPio.py', sim_objects=[
+    'PyPioDevice','PyDmaDevice'])
+Source('py_pio.cc')
+DebugFlag('PyPio')
+Source('py_dma.cc')
+DebugFlag('PyDMA')
+DebugFlag('PyInterrupt')

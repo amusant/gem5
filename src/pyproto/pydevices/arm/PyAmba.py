@@ -9,7 +9,7 @@ from m5.SimObject import cxxMethod
 class PyAmbaPioDevice(PyPioDevice):
     type = "PyAmbaPioDevice"
     abstract = False
-    cxx_header = "dev/pydevices/arm/py_amba.hh"
+    cxx_header = "pyproto/pydevices/arm/py_amba.hh"
     cxx_class = "gem5::PyAmbaPioDevice"
     amba_id = Param.UInt32("ID of AMBA device for kernel detection")
 
@@ -17,7 +17,7 @@ class PyAmbaPioDevice(PyPioDevice):
 class PyAmbaIntDevice(PyAmbaPioDevice):
     type = "PyAmbaIntDevice"
     abstract = False
-    cxx_header = "dev/pydevices/arm/py_amba.hh"
+    cxx_header = "pyproto/pydevices/arm/py_amba.hh"
     cxx_class = "gem5::PyAmbaIntDevice"
     interrupt = Param.ArmInterruptPin("Interrupt that connects to GIC")
     @cxxMethod
@@ -33,7 +33,7 @@ class PyAmbaIntDevice(PyAmbaPioDevice):
 class PyAmbaDmaDevice(PyDmaDevice):
     type = "PyAmbaDmaDevice"
     abstract = False
-    cxx_header ="dev/pydevices/arm/py_amba.hh"
+    cxx_header ="pyproto/pydevices/arm/py_amba.hh"
     cxx_class = "gem5::PyAmbaDmaDevice"
     
     amba_id = Param.UInt32("ID of AMBA device for kernel detection")
@@ -42,7 +42,7 @@ class PyAmbaDmaDevice(PyDmaDevice):
 class PyAmbaDevice(PyAmbaDmaDevice):
     type = "PyAmbaDevice"
     abstract = False
-    cxx_header ="dev/pydevices/arm/py_amba.hh"
+    cxx_header ="pyproto/pydevices/arm/py_amba.hh"
     cxx_class = "gem5::PyAmbaDevice"
     
     interrupt = Param.ArmInterruptPin("Interrupt that connects to GIC")

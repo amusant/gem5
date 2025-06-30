@@ -1,4 +1,4 @@
-#include "dev/pydevices/arm/py_amba_power.hh"
+#include "pyproto/pypower/arm/py_amba_power.hh"
 #include "cpu/base.hh"
 #include "arch/arm/isa.hh"
 #include "pybind11/pybind11.h"

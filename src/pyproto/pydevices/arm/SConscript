@@ -28,16 +28,6 @@
 
 Import('*')
 
-SimObject('PyPio.py', sim_objects=[
-    'PyPioDevice','PyDmaDevice'])
-Source('py_pio.cc')
-DebugFlag('PyPio')
-Source('py_dma.cc')
-DebugFlag('PyDMA')
-DebugFlag('PyInterrupt')
-DebugFlag('PyPower')
-#Source('datavec.cc')
-#Source('py_map.cc')
-Source('py_power.cc')
-SimObject('PyPower.py', sim_objects=[
-    'PyPowerState'])
+SimObject('PyAmba.py', sim_objects=[
+    'PyAmbaPioDevice','PyAmbaIntDevice','PyAmbaDevice','PyAmbaDmaDevice'])
+Source('py_amba.cc')

@@ -51,7 +51,9 @@ let {{
             instFlags += ['IsCall']
 
         bIop = ArmInstObjParams(mnem, mnem.capitalize() + "64",
-                                "BranchImm64", bCode, instFlags)
+                                "BranchImm64", 
+                                {"code":bCode,"op_class" : "BranchOp"}
+                                , instFlags)
         header_output += BranchImm64Declare.subst(bIop)
         decoder_output += BranchImm64Constructor.subst(bIop)
         exec_output += BasicExecute.subst(bIop)
@@ -66,7 +68,9 @@ let {{
             instFlags += ['IsCall']
 
         bIop = ArmInstObjParams(mnem, mnem.capitalize() + "64",
-                                "BranchReg64", bCode, instFlags)
+                                "BranchReg64", 
+                                {"code":bCode,"op_class" : "BranchOp"}
+                                , instFlags)
         header_output += BranchReg64Declare.subst(bIop)
         decoder_output += BranchReg64Constructor.subst(bIop)
         exec_output += BasicExecute.subst(bIop)
@@ -83,7 +87,9 @@ let {{
             instFlags += ['IsCall']
 
         bIop = ArmInstObjParams(mnem, mnem.capitalize(),
-                                "BranchRegReg64", bCode, instFlags)
+                                "BranchRegReg64",
+                                {"code":bCode,"op_class" : "BranchOp"}
+                                , instFlags)
         header_output += BranchRegReg64Declare.subst(bIop)
         decoder_output += BranchRegReg64Constructor.subst(bIop)
         exec_output += BasicExecute.subst(bIop)
@@ -102,7 +108,9 @@ let {{
             instFlags += ['IsCall']
 
         bIop = ArmInstObjParams(mnem, mnem.capitalize(),
-                                "BranchReg64", bCode, instFlags)
+                                "BranchReg64", 
+                                {"code":bCode,"op_class" : "BranchOp"}
+                                , instFlags)
         header_output += BranchReg64Declare.subst(bIop)
         decoder_output += BranchReg64Constructor.subst(bIop)
         exec_output += BasicExecute.subst(bIop)
@@ -119,7 +127,9 @@ let {{
             instFlags += ['IsCall']
 
         bIop = ArmInstObjParams(mnem, mnem.capitalize(),
-                                "BranchRegReg64", bCode, instFlags)
+                                "BranchRegReg64", 
+                                {"code":bCode,"op_class" : "BranchOp"}
+                                , instFlags)
         header_output += BranchRegReg64Declare.subst(bIop)
         decoder_output += BranchRegReg64Constructor.subst(bIop)
         exec_output += BasicExecute.subst(bIop)
@@ -138,7 +148,9 @@ let {{
             instFlags += ['IsCall']
 
         bIop = ArmInstObjParams(mnem, mnem.capitalize(),
-                                "BranchReg64", bCode, instFlags)
+                                "BranchReg64",
+                                {"code":bCode,"op_class" : "BranchOp"}
+                                , instFlags)
         header_output += BranchReg64Declare.subst(bIop)
         decoder_output += BranchReg64Constructor.subst(bIop)
         exec_output += BasicExecute.subst(bIop)
@@ -152,7 +164,8 @@ let {{
         else
             NPC = NPC;
     '''
-    bIop = ArmInstObjParams("b", "BCond64", "BranchImmCond64", bCode,
+    bIop = ArmInstObjParams("b", "BCond64", "BranchImmCond64",
+                            {"code":bCode,"op_class" : "BranchOp"},
                             ['IsCondControl', 'IsDirectControl'])
     header_output += BranchImmCond64Declare.subst(bIop)
     decoder_output += BranchImmCond64Constructor.subst(bIop)
@@ -163,7 +176,8 @@ let {{
              'currEL(xc->tcBase()), true);\n')
     instFlags = ['IsIndirectControl', 'IsUncondControl', 'IsReturn']
 
-    bIop = ArmInstObjParams('ret', 'Ret64', "BranchRet64", bCode, instFlags)
+    bIop = ArmInstObjParams('ret', 'Ret64', "BranchRet64",
+    {"code":bCode,"op_class" : "BranchOp"}, instFlags)
     header_output += BranchReg64Declare.subst(bIop)
     decoder_output += BranchReg64Constructor.subst(bIop)
     exec_output += BasicExecute.subst(bIop)
@@ -175,7 +189,8 @@ let {{
     bCode += (' if (fault == NoFault)\n'
               '    NPC = purifyTaggedAddr(XOp1, xc->tcBase(), '
              'currEL(xc->tcBase()), true);\n')
-    bIop = ArmInstObjParams('retaa', 'Retaa', "BranchRetA64", bCode, instFlags)
+    bIop = ArmInstObjParams('retaa', 'Retaa', "BranchRetA64",
+    {"code":bCode,"op_class" : "BranchOp"}, instFlags)
     header_output += BasicDeclare.subst(bIop)
     decoder_output += BasicConstructor64.subst(bIop)
     exec_output += BasicExecute.subst(bIop)
@@ -187,7 +202,9 @@ let {{
     bCode += (' if (fault == NoFault)\n'
               '    NPC = purifyTaggedAddr(XOp1, xc->tcBase(), '
              'currEL(xc->tcBase()), true);\n')
-    bIop = ArmInstObjParams('retab', 'Retab', "BranchRetA64", bCode, instFlags)
+    bIop = ArmInstObjParams('retab', 'Retab', "BranchRetA64", 
+    {"code":bCode,"op_class" : "BranchOp"}
+    , instFlags)
     header_output += BasicDeclare.subst(bIop)
     decoder_output += BasicConstructor64.subst(bIop)
     exec_output += BasicExecute.subst(bIop)
@@ -268,7 +285,8 @@ let {{
     '''
     instFlags = ['IsSerializeAfter', 'IsNonSpeculative', 'IsSquashAfter']
     bIop = ArmInstObjParams('eret', 'Eret64', "BranchEret64",
-                            bCode%{'op': ''}, instFlags)
+                            {"code":bCode % {'op': ''} 
+                            ,"op_class" : "BranchOp"}, instFlags)
     header_output += BasicDeclare.subst(bIop)
     decoder_output += BasicConstructor64.subst(bIop)
     exec_output += BasicExecute.subst(bIop)
@@ -278,7 +296,8 @@ let {{
                 fault = authIA(xc->tcBase(), newPc, XOp1, &newPc);
                 '''
     bIop = ArmInstObjParams('eretaa', 'Eretaa', "BranchEretA64",
-                            bCode % {'op': pac_code} , instFlags)
+                            {"code":bCode % {'op': pac_code} 
+                            ,"op_class" : "BranchOp"} , instFlags)
     header_output  += BasicDeclare.subst(bIop)
     decoder_output += BasicConstructor64.subst(bIop)
     exec_output    += BasicExecute.subst(bIop)
@@ -288,7 +307,9 @@ let {{
                 fault = authIB(xc->tcBase(), newPc, XOp1, &newPc);
                 '''
     bIop = ArmInstObjParams('eretab', 'Eretab', "BranchEretA64",
-                            bCode % {'op': pac_code} , instFlags)
+                            {"code":bCode % {'op': pac_code} 
+                            ,"op_class" : "BranchOp"}
+                            , instFlags)
     header_output += BasicDeclare.subst(bIop)
     decoder_output += BasicConstructor64.subst(bIop)
     exec_output += BasicExecute.subst(bIop)
@@ -300,7 +321,8 @@ let {{
                 'currEL(xc->tcBase()), true) : NPC;\n')
         code = code % {"test": test}
         iop = ArmInstObjParams(mnem, mnem.capitalize() + "64",
-                               "BranchImmReg64", code,
+                               "BranchImmReg64",
+                              {"code":code,"op_class" : "BranchOp"},
                                ['IsCondControl', 'IsDirectControl'])
         header_output += BranchImmReg64Declare.subst(iop)
         decoder_output += BranchImmReg64Constructor.subst(iop)
@@ -313,7 +335,8 @@ let {{
                 'currEL(xc->tcBase()), true) : NPC;\n')
         code = code % {"test": test}
         iop = ArmInstObjParams(mnem, mnem.capitalize() + "64",
-                               "BranchImmImmReg64", code,
+                               "BranchImmImmReg64",
+                               {"code":code,"op_class" : "BranchOp"},
                                ['IsCondControl', 'IsDirectControl'])
         header_output += BranchImmImmReg64Declare.subst(iop)
         decoder_output += BranchImmImmReg64Constructor.subst(iop)

@@ -1,4 +1,4 @@
-#include "dev/pydevices/arm/py_amba.hh"
+#include "pyproto/pydevices/arm/py_amba.hh"
 #include "debug/PyPio.hh"
 #include "debug/PyInterrupt.hh"
 

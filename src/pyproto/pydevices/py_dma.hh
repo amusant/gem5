@@ -1,4 +1,4 @@
-#include "dev/pydevices/py_pio.hh"
+#include "pyproto/pydevices/py_pio.hh"
 
 #include "base/addr_range_map.hh"
 #include "base/chunk_generator.hh"
