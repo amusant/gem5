@@ -6,7 +6,9 @@ from m5.util.fdthelper import *
 from m5.objects import *
 from m5.SimObject import cxxMethod,PyBindMethod
 from m5.objects.PowerState import PowerState
-class PyPowerState(PowerState):
+from m5.objects.PySimObject import PySimObject
+
+class PyPowerState(PowerState,metaclass=PySimObject):
     type = "PyPowerState"
     abstract = False
     cxx_header = "pyproto/pypower/py_power.hh"
@@ -19,6 +21,7 @@ class PyPowerState(PowerState):
         return self.pySet(pwrState)
     @cxxMethod
     def get(self):
+        #Access the current powerstate
         pass
     
     def updateCallback(self):

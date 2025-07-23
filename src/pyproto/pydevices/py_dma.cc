@@ -86,7 +86,7 @@ PyDmaDevice::getPort(const std::string &if_name, PortID idx)
     if (if_name == "dma") {
         return dmaPort;
     }
-    return PioDevice::getPort(if_name, idx);
+    return PyPioDevice::getPort(if_name, idx);
 }
 
 Tick PyDmaPort::handleRespPacket(PacketPtr pkt,Tick lat){

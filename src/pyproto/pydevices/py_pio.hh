@@ -1,26 +1,26 @@
-
 #pragma once
 
 #include "dev/dma_device.hh"
-#include "dev/io_device.hh"
 #include "mem/packet.hh"
 #include "mem/packet_access.hh"
-#include "params/PyPioDevice.hh"
-//#include "pyproto/py_sim_object.hh"
+#include "pyproto/pydevices/py_piobase.hh"
 #include "python/pybind11/py_types.hh"
-
+#include "params/PyPioDevice.hh"
 
 namespace gem5
 {
-class PyPioDevice : public BasicPioDevice
+class PyPioDevice : public PyBasicPioDevice
 {
   private:
+    /** Delay that the device experinces on an access. */
+    Tick pioDelay;
+
+
     PyMap<std::string,uint64_t>& regs;
     PyMap<std::string,std::string>& saved;
   public:
   PARAMS(PyPioDevice);
   public:
-    void startup() override;
     PyPioDevice(Params &p);
     virtual Tick read(PacketPtr pkt);
     virtual Tick write(PacketPtr pkt);

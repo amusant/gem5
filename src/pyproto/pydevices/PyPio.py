@@ -4,32 +4,57 @@ from m5.params import *
 from m5.proxy import *
 from m5.util.fdthelper import *
 
-from m5.objects.Device import BasicPioDevice
+#from m5.objects.Device import BasicPioDevice
+from m5.objects.PySimObject import PySimObject
 from m5.SimObject import cxxMethod
+from m5.objects.ClockedObject import ClockedObject
 
 
 
-class PyPioDevice(BasicPioDevice):
+class PyPioDevice(ClockedObject,metaclass=PySimObject):
     type = "PyPioDevice"
     abstract = False
     cxx_header = "pyproto/pydevices/py_pio.hh"
     cxx_class = "gem5::PyPioDevice"
-    #from BasicPioDevice
-    #   pio_addr = Param.Addr("Device Address")
-    #   pio_latency = Param.Latency("100ns", "Programmed IO latency")
-    pio_size=Param.Addr("Device Size")
+
+    #PIO interface
+    pio = ResponsePort("Programmed I/O port")
+    system = Param.System(Parent.any, "System this device is part of")
+    pio_addr = Param.Addr("Device Address")
+    pio_latency = Param.Latency("100ns", "Programmed IO latency")
+    pio_size = Param.Addr("Device Size")
     
     #these are serialized variable that can be modified from python
     regs=Param.RegDict({},"Device registers")
     saved=Param.StrDict({},"Device saved strings")
     
-    #From Pio device
-    #   pio = ResponsePort("Programmed I/O port")
-    #   system = Param.System(Parent.any, "System this device is part of")
+    def generateBasicPioDeviceNode(
+        self, state, name, pio_addr, size, interrupts=None
+    ):
+        node = FdtNode("%s@%x" % (name, int(pio_addr)))
+        node.append(
+            FdtPropertyWords(
+                "reg", state.addrCells(pio_addr) + state.sizeCells(size)
+            )
+        )
 
-    #def generateBasicPioDeviceNode(
-    #    self, state, name, pio_addr, size, interrupts=None
-    #)
+        if interrupts:
+            if any([i.num < 32 for i in interrupts]):
+                raise (
+                    ("Interrupt number smaller than 32 " + " in PioDevice %s")
+                    % name
+                )
+
+            gic = self._parent.unproxy(self).gic
+
+            node.append(
+                FdtPropertyWords(
+                    "interrupts",
+                    sum([i.generateFdtProperty(gic) for i in interrupts], []),
+                )
+            )
+
+        return node
     def startup(self):
         pass
     

@@ -12,12 +12,12 @@
 #include "sim/serialize.hh"
 #include "base/trace.hh"
 #include "params/PyPowerState.hh"
-//#include "pyproto/py_sim_object.hh"
+#include "pyproto/py_sim_object.hh"
 
 
 //Operation on power domain and power state
 namespace gem5 {
-class PyPowerState: public PowerState{
+class PyPowerState: public PySimObject<PowerState>{
     bool _incallback;
     protected:
     void callCallback();

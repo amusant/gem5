@@ -57,14 +57,6 @@
 #include "sim/port.hh"
 #include "sim/serialize.hh"
 
-namespace pybind11{
-    class object;class handle;
-    namespace detail{
-      template<class T> class object_api;
-      class pyobject_tag;
-    }
-}
-
 namespace gem5
 {
 
@@ -174,9 +166,6 @@ class SimObject : public EventManager, public Serializable, public Drainable,
      */
     const SimObjectParams &_params;
 
-    using PyObj=pybind11::object;
-    PyObj* _pyObj;
-
   public:
     typedef SimObjectParams Params;
     /**
@@ -186,14 +175,6 @@ class SimObject : public EventManager, public Serializable, public Drainable,
      */
     const Params &params() const { return _params; }
 
-    /**
-     * @return This function returns the associated Python Object
-     *
-     * @ingroup api_simobject
-     */
-    PyObj &pyObj();
-
-    void setPyObj(PyObj & obj);
     /**
      * @ingroup api_simobject
      */

@@ -13,7 +13,7 @@ struct bool_lock{
         _ref=false;
     }
 };
-PyPowerState::PyPowerState(Params& p):PowerState(p) {
+PyPowerState::PyPowerState(Params& p):PySimObject<PowerState>(p) {
     _incallback=false;
 };
 void

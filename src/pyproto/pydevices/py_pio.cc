@@ -12,18 +12,14 @@ PYBIND11_MAKE_OPAQUE(std::vector<uint8_t>);
 
 namespace gem5{
     namespace py= pybind11;
-    PyPioDevice::PyPioDevice(Params &p):BasicPioDevice(p,p.pio_size),
+    PyPioDevice::PyPioDevice(Params &p):
+        PyBasicPioDevice(p,p.system,p.pio_addr,p.pio_size), pioDelay(p.pio_latency),
             regs(p.regs),saved(p.saved)
         {
 
              DPRINTF(PyPio, "PyPioDevice created: r=%i, c=%i\n",p.regs.size(),p.saved.size());
     }
-    void PyPioDevice::startup(){
-        py::object& obj=pyObj();
-        py::object f=obj.attr("startup");
-        //calling startup python function
-        f.operator()<py::return_value_policy::reference>();
-    }
+
     
     Tick PyPioDevice::read(PacketPtr pkt){
         assert(pkt->getAddr() >= pioAddr && pkt->getAddr() < pioAddr + pioSize);

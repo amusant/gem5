@@ -1732,14 +1732,20 @@ ISA::setMiscReg(RegIndex idx, RegVal val)
           case MISCREG_ACTLR:
             warn("Not doing anything for write of miscreg ACTLR\n");
             break;
-
+          case MISCREG_CPUACTLR_EL1:
+            //warn("Not doing anything for write of miscreg CPUACTLR\n"
+            //  "Performance might be affected for %s\n",name());
+            break;
+          case MISCREG_CPUECTLR_EL1:
+              //warn("Not doing anything for write of miscreg CPUECTLR\n"
+              //"Performance might be affected for %s\n",name());
+                break;
           case MISCREG_PMXEVTYPER_PMCCFILTR:
           case MISCREG_PMINTENSET_EL1 ... MISCREG_PMOVSSET_EL0:
           case MISCREG_PMEVCNTR0_EL0 ... MISCREG_PMEVTYPER5_EL0:
           case MISCREG_PMCR ... MISCREG_PMOVSSET:
             pmu->setMiscReg(idx, newVal);
             break;
-
 
           case MISCREG_HSTR: // TJDBX, now redifined to be RES0
             {

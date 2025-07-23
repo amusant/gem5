@@ -4,7 +4,7 @@ namespace py = pybind11;
 
 namespace gem5
 {
-PySimObject::PyObj& PySimObject::pyObj(){
+PySimObjectBase::PyObj& PySimObjectBase::pyObj(){
     if(_pyObj!=nullptr)
         return *_pyObj; 
     /*trying the ugly workaroud*/
@@ -17,13 +17,15 @@ PySimObject::PyObj& PySimObject::pyObj(){
     return *_pyObj;
 
 }
-void PySimObject::setPyObj(PyObj & obj){
+void PySimObjectBase::setPyObj(PyObj & obj){
     _pyObj=new py::object(std::move(obj));
 }
-PySimObject::PySimObject():_pyObj(nullptr){
-    pyObj();
-}
-PySimObject::~PySimObject(){
-
-}
+//void PySimObjectBase::startup(){
+//        py::object& obj=pyObj();
+//        py::object f=obj.attr("startup");
+//        //calling startup python function
+//        f.operator()<py::return_value_policy::reference>();
+//}
+PySimObjectBase::PySimObjectBase():_pyObj(nullptr){}
+PySimObjectBase::~PySimObjectBase(){}
 };

@@ -36,8 +36,6 @@
 #include "base/trace.hh"
 #include "debug/Checkpoint.hh"
 #include "sim/probe/probe.hh"
-#include "pybind11/pybind11.h"
-namespace py = pybind11;
 namespace gem5
 {
 
@@ -59,7 +57,7 @@ SimObjectResolver *SimObject::_objNameResolver = NULL;
 SimObject::SimObject(const Params &p)
     : EventManager(getEventQueue(p.eventq_index)),
       statistics::Group(nullptr), Named(p.name),
-      _params(p),_pyObj(nullptr)
+      _params(p)
 {
 #ifdef DEBUG
     doDebugBreak = false;
@@ -72,23 +70,6 @@ SimObject::~SimObject()
 {
     delete probeManager;
 }
-SimObject::PyObj& SimObject::pyObj(){
-    if(_pyObj!=nullptr)
-        return *_pyObj; 
-    /*trying the ugly workaroud*/
-    py::module_ m5 = py::module_::import("m5.object.SimObject");
-    py::object obj=m5.attr("instanceDict").attr("__getitem__")(name());
-    if(!obj)
-        panic("failed to extract obj from instanceDict"); 
-
-    _pyObj=new py::object(std::move(obj));
-    return *_pyObj;
-
-}
-void SimObject::setPyObj(PyObj & obj){
-    _pyObj=new py::object(std::move(obj));
-}
-
 void
 SimObject::init()
 {

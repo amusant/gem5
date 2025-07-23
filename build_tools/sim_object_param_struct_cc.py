@@ -92,17 +92,18 @@ if use_python:
     code(
         """
 #include "sim/sim_object.hh"
-#include "pybind11/pybind11.h"
-#include "pybind11/stl.h"
 
 #include <type_traits>
 
 #include "base/compiler.hh"
 #include "params/$sim_object.hh"
-#include "sim/init.hh"
-
 
 #include "${{sim_object.cxx_header}}"
+
+#include "sim/init.hh"
+
+#include "pybind11/pybind11.h"
+#include "pybind11/stl.h"
 
 """
     )

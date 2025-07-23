@@ -27,10 +27,11 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Import('*')
-
+Source('py_piobase.cc')
+Source('py_pio.cc')
 SimObject('PyPio.py', sim_objects=[
     'PyPioDevice','PyDmaDevice'])
-Source('py_pio.cc')
+
 DebugFlag('PyPio')
 Source('py_dma.cc')
 DebugFlag('PyDMA')

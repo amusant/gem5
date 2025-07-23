@@ -635,10 +635,6 @@ class SimObject(object, metaclass=MetaSimObject):
     def loadState(self, cp):
         """Load SimObject state from a checkpoint"""
         pass
-    @cxxMethod
-    def setPyObj(self, obj):
-        """Load SimObject state from a checkpoint"""
-        pass
 
     # Returns a dict of all the option strings that can be
     # generated as command line options for this simobject instance
@@ -1246,7 +1242,6 @@ class SimObject(object, metaclass=MetaSimObject):
             if not self.abstract:
                 params = self.getCCParams()
                 self._ccObject = params.create()
-            self.setPyObj(self)
         elif self._ccObject == -1:
             raise RuntimeError(
                 "%s: Cycle found in configuration hierarchy." % self.path()
