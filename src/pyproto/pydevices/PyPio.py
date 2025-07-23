@@ -55,9 +55,7 @@ class PyPioDevice(ClockedObject,metaclass=PySimObject):
             )
 
         return node
-    def startup(self):
-        pass
-    
+
     def read(self,daddr,data,secure):
         print(self,"Default behavior for read")
 

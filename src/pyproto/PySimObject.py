@@ -13,10 +13,12 @@ class PySimObject(MetaSimObject):
             PyBindMethod("setPyObj"),
             PyBindMethod("CCstartup")
         ]
-        #this function ovveride a ccxMethod used in simulate
-        def startup(self):
-            #allow python function to override startup
-            self.CCstartup()
+        class PySimObjectBase:
+            #this function ovveride a ccxMethod used in simulate
+            def startup(self):
+                #allow python function to override startup
+                self.CCstartup()
+
         def getCCObject(self):
             #Override this function in order to highjack its result
             if not self._ccObject:
@@ -25,7 +27,8 @@ class PySimObject(MetaSimObject):
                 return res
             else:
                 return SimObject.getCCObject(self)
-        dict["startup"]=startup
+        bases=tuple(list(bases)+[PySimObjectBase])
+
         dict["getCCObject"]=getCCObject
         cls=super().__new__(mcls, name, bases, dict)
         return cls
