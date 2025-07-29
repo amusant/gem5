@@ -27,6 +27,7 @@ class PySimObject(MetaSimObject):
                 return res
             else:
                 return SimObject.getCCObject(self)
+        #adding PySimObjectBase to base classes
         bases=tuple(list(bases)+[PySimObjectBase])
 
         dict["getCCObject"]=getCCObject
